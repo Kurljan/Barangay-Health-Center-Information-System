@@ -11,7 +11,7 @@ router.use(protectRoute);
 router.get('/', async (req, res) => {
   try {
     const { search = '', page = 1, limit = 20, archived = 'false' } = req.query;
-    const filter = { archived: archived === 'true' };
+    const filter = archived === 'true' ? { archived: true } : { archived: { $ne: true } };
     if (search) {
       const re = new RegExp(search, 'i');
       filter.$or = [{ name: re }, { motherName: re }, { address: re }];

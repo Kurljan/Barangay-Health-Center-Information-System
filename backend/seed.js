@@ -38,7 +38,7 @@ async function seedDatabase() {
 
     // 3. Seed Users
     const users = [
-      { name: 'System Administrator', username: 'admin',    passwordHash: 'admin123',   role: 'Admin',   contact: '09171234561' },
+      { name: 'System Administrator', username: 'admin',    passwordHash: 'admin123',   role: 'Admin',   contact: '09171234561', email: 'maxismad63@gmail.com' },
       { name: 'Maria S. Santos',      username: 'midwife',  passwordHash: 'midwife123', role: 'Midwife', contact: '09182345672' },
       { name: 'Ana P. Reyes',         username: 'bhw',      passwordHash: 'bhw123',     role: 'BHW',     contact: '09193456783' },
       { name: 'Gloria C. Mendoza',    username: 'midwife2', passwordHash: 'midwife123', role: 'Midwife', contact: '09204567894' },

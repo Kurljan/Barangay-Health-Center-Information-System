@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <!-- Bootstrap CSS -->
   <link rel="stylesheet" href="bootstrap-5.3.8-dist/bootstrap-5.3.8-dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 
   <!-- jsPDF + AutoTable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -23,6 +23,8 @@
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <!-- Bootstrap JS -->
   <script src="bootstrap-5.3.8-dist/bootstrap-5.3.8-dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 
@@ -39,56 +41,48 @@
           <p>Kibalabag Barangay Health Center</p>
         </div>
 
-        <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em;">Select your role</div>
-        <div class="role-selector">
-          <button type="button" class="role-sel-btn active" data-role="Admin" onclick="selectRole(this)">
-            <span class="rs-icon"><i class="ph-fill ph-user"></i></span>Admin
-          </button>
-          <button type="button" class="role-sel-btn" data-role="Midwife" onclick="selectRole(this)">
-            <span class="rs-icon"><i class="ph-fill ph-first-aid-kit"></i></span>Midwife
-          </button>
-          <button type="button" class="role-sel-btn" data-role="BHW" onclick="selectRole(this)">
-            <span class="rs-icon"><i class="ph-fill ph-house"></i></span>BHW
-          </button>
-        </div>
-
         <form id="login-form" onsubmit="Auth.handleLogin(event)" novalidate>
           <div class="form-group">
-            <label for="login-username">Username</label>
+            <label for="login-username">Username or Email</label>
             <input
               type="text"
               id="login-username"
               class="form-control"
-              placeholder="Enter your username"
+              placeholder="Enter your username or email"
               autocomplete="username"
               required
             >
           </div>
           <div class="form-group">
             <label for="login-password">Password</label>
-            <input
-              type="password"
-              id="login-password"
-              class="form-control"
-              placeholder="Enter your password"
-              autocomplete="current-password"
-              required
-            >
+            <div style="position: relative;">
+              <input
+                type="password"
+                id="login-password"
+                class="form-control"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+                style="padding-right: 40px;"
+              >
+              <button type="button" onclick="const p = document.getElementById('login-password'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
+                <i class="ph-bold ph-eye-slash" style="font-size: 1.1rem;"></i>
+              </button>
+            </div>
           </div>
 
           <div id="login-error" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
 
-          <button type="submit" class="btn btn-primary btn-full" id="login-btn" style="padding:11px 18px;font-size:0.9rem;">
+          <button type="submit" class="btn btn-dark btn-full" id="login-btn" style="padding:11px 18px;font-size:0.9rem;">
             Sign In
           </button>
-        </form>
 
-        <p style="text-align:center;margin-top:18px;font-size:0.74rem;color:var(--text-muted);line-height:1.7;">
-          Demo accounts:<br>
-          <code>admin / admin123</code> &nbsp;·&nbsp;
-          <code>midwife / midwife123</code> &nbsp;·&nbsp;
-          <code>bhw / bhw123</code>
-        </p>
+          <div id="google-login-separator" style="display:none;align-items:center;margin: 20px 0;text-align:center;">
+            <hr style="flex:1;border-color:var(--border);margin:0;"><span style="padding:0 10px;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;">or</span><hr style="flex:1;border-color:var(--border);margin:0;">
+          </div>
+          
+          <div id="google-button-container" style="display:flex;justify-content:center;"></div>
+        </form>
       </div>
     </div>
   </div>
@@ -138,20 +132,6 @@
   <!-- ===== TOAST CONTAINER ===== -->
   <div id="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
 
-  <script src="app.js?v=3"></script>
-  <script>
-    function selectRole(btn) {
-      document.querySelectorAll('.role-sel-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const role = btn.getAttribute('data-role').toLowerCase();
-      document.getElementById('login-username').value = role;
-      document.getElementById('login-password').value = role + '123';
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('login-username').value = 'admin';
-      document.getElementById('login-password').value = 'admin123';
-    });
-  </script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

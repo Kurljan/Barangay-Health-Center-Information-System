@@ -2,9 +2,9 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
-/**
- * protectRoute — Verifies the JWT token in the Authorization header.
- * Attaches the decoded user to req.user.
+/*
+ protectRoute — Verifies the JWT token in the Authorization header.
+ Attaches the decoded user to req.user.
  */
 const protectRoute = async (req, res, next) => {
   try {
@@ -16,7 +16,6 @@ const protectRoute = async (req, res, next) => {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Attach full user document (without passwordHash)
     const user = await User.findById(decoded.id).select('-passwordHash');
     if (!user) {
       return res.status(401).json({ error: 'User no longer exists.' });
@@ -35,9 +34,9 @@ const protectRoute = async (req, res, next) => {
   }
 };
 
-/**
- * requireRole — Role-based access guard.
- * Usage: requireRole('Admin') or requireRole('Admin', 'Midwife')
+/*
+--requireRole — Role-based access guard.
+--Usage: requireRole('Admin') or requireRole('Admin', 'Midwife')
  */
 const requireRole = (...roles) => {
   return (req, res, next) => {

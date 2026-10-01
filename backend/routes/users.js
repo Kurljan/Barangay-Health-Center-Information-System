@@ -38,7 +38,7 @@ router.get('/', async (req, res) => {
 // ── POST /api/users — Create user ─────────────────────────────
 router.post('/', async (req, res) => {
   try {
-    const { name, username, password, role, contact } = req.body;
+    const { name, username, password, role, contact, email } = req.body;
     if (!name || !username || !password || !role) {
       return res.status(400).json({ error: 'Name, username, password, and role are required.' });
     }
@@ -47,7 +47,7 @@ router.post('/', async (req, res) => {
     if (exists) return res.status(400).json({ error: 'Username already taken.' });
 
     const user = await User.create({
-      name, username, passwordHash: password, role, contact: contact || '',
+      name, username, passwordHash: password, role, contact: contact || '', email: email ? email.trim().toLowerCase() : ''
     });
 
     await createAuditLog({
@@ -65,10 +65,17 @@ router.post('/', async (req, res) => {
 // ── PUT /api/users/:id — Update user ──────────────────────────
 router.put('/:id', async (req, res) => {
   try {
-    const { name, contact, role } = req.body;
+    const { name, contact, role, email, status } = req.body;
+    const updates = {};
+    if (name    !== undefined) updates.name    = name;
+    if (contact !== undefined) updates.contact = contact;
+    if (role    !== undefined) updates.role    = role;
+    if (email   !== undefined) updates.email   = email ? email.trim().toLowerCase() : '';
+    if (status  !== undefined) updates.status  = status;
+
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      { name, contact, role },
+      updates,
       { new: true, runValidators: true, select: '-passwordHash' }
     );
     if (!user) return res.status(404).json({ error: 'User not found.' });
@@ -132,6 +139,47 @@ router.put('/:id/reset-password', async (req, res) => {
 
     res.json({ message: 'Password reset successfully.' });
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /api/users/:id/temp-password ─────────────────────────
+// WAY 2 — Admin generates a secure temp password + flags mustChangePassword
+router.post('/:id/temp-password', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    // Generate: 4 chars lowercase + 4 chars uppercase + 4 digits + 2 symbols
+    const lower   = 'abcdefghjkmnpqrstuvwxyz';
+    const upper   = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const digits  = '23456789';
+    const symbols = '!@#$%';
+    const pick = (set, n) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join('');
+    const parts = pick(lower, 3) + pick(upper, 3) + pick(digits, 3) + pick(symbols, 2);
+    // Shuffle
+    const tempPassword = parts.split('').sort(() => Math.random() - 0.5).join('');
+
+    user.passwordHash = tempPassword;    // pre('save') hashes it
+    user.mustChangePassword = true;      // force change on next login
+    await user.save();
+
+    await createAuditLog({
+      userId:   req.user._id,
+      username: req.user.username,
+      role:     req.user.role,
+      action:   'reset_password',
+      target:   `User: ${user.username}`,
+      details:  `Admin generated temporary password — user must change on next login`,
+    });
+
+    res.json({
+      message:      `Temporary password generated. Share it securely with ${user.name}.`,
+      tempPassword,          // shown once, never stored in plain text again
+      mustChangePassword: true,
+    });
+  } catch (err) {
+    console.error('[temp-password]', err.message);
     res.status(500).json({ error: err.message });
   }
 });

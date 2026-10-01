@@ -215,23 +215,93 @@ const Auth = {
 
     errEl.style.display = 'none';
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Signing in…';
-    console.log('[DEBUG] Starting login flow');
+    btn.innerHTML = '<span class="spinner"></span> Signing in...';
     try {
-      console.log('[DEBUG] Calling API.post');
       const data = await API.post('/auth/login', { username: uname, password: pw });
-      console.log('[DEBUG] API returned successfully');
+
       Auth.setSession(data.token, data.user);
-      console.log('[DEBUG] Session set. Navigating to', Auth.defaultRoute(data.user.role));
+
+      // WAY 2 — Force password change on first login with temp password
+      if (data.mustChangePassword) {
+        document.getElementById('login-page').style.display = 'none';
+        Auth.showForceChangeModal();
+        btn.disabled = false;
+        btn.innerHTML = 'Sign In';
+        return;
+      }
+
       Router.navigate(Auth.defaultRoute(data.user.role));
-      console.log('[DEBUG] Navigation triggered');
     } catch (err) {
-      console.error('[DEBUG] Caught error:', err);
-      errEl.textContent = err.message;
+      errEl.textContent = err.message || 'Invalid username or password.';
       errEl.style.display = 'flex';
       btn.disabled = false;
       btn.innerHTML = 'Sign In';
     }
+  },
+
+  showForceChangeModal() {
+    const overlay = document.createElement('div');
+    overlay.id = 'force-pw-overlay';
+    overlay.innerHTML = `
+      <div class="force-pw-card">
+        <div class="force-pw-icon">&#x1F512;</div>
+        <h2>Set Your Password</h2>
+        <p>You logged in with a temporary password. You must set a permanent password before continuing.</p>
+        <form id="force-pw-form" onsubmit="Auth.submitForceChange(event)" novalidate>
+          <div class="form-group">
+            <label>New Password <span class="req">*</span></label>
+            <div class="pw-input-wrap">
+              <input type="password" class="form-control" id="fcp-new" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
+              <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('fcp-new', this)" tabindex="-1"><i data-lucide="eye"></i></button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Confirm Password <span class="req">*</span></label>
+            <div class="pw-input-wrap">
+              <input type="password" class="form-control" id="fcp-confirm" required placeholder="Repeat new password">
+              <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('fcp-confirm', this)" tabindex="-1"><i data-lucide="eye"></i></button>
+            </div>
+          </div>
+          <div id="fcp-error" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
+          <button type="submit" class="btn btn-dark" id="fcp-btn" style="width:100%;padding:11px;">Set Password &amp; Continue</button>
+        </form>
+        <button class="btn btn-outline" style="width:100%;margin-top:10px;" onclick="Auth.cancelForceChange()">Cancel &mdash; Sign Out</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    if (window.lucide) lucide.createIcons();
+  },
+
+  async submitForceChange(e) {
+    e.preventDefault();
+    const newPw  = document.getElementById('fcp-new').value;
+    const confPw = document.getElementById('fcp-confirm').value;
+    const errEl  = document.getElementById('fcp-error');
+    const btn    = document.getElementById('fcp-btn');
+    errEl.style.display = 'none';
+    if (newPw.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
+    if (newPw !== confPw) { errEl.textContent = 'Passwords do not match.'; errEl.style.display = 'block'; return; }
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      await API.put('/auth/force-change-password', { newPassword: newPw });
+      const sess = Auth.getSession();
+      if (sess) { sess.mustChangePassword = false; }
+      document.getElementById('force-pw-overlay')?.remove();
+      UI.toast('Password set! Welcome to BHIS.', 'success');
+      Router.navigate(Auth.defaultRoute(Auth.getSession()?.role));
+    } catch (err) {
+      errEl.textContent = err.message || 'Error saving password. Try again.';
+      errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Set Password & Continue';
+    }
+  },
+
+  cancelForceChange() {
+    Auth.clearSession();
+    document.getElementById('force-pw-overlay')?.remove();
+    document.getElementById('login-page').style.display = 'flex';
+    const btn = document.getElementById('login-btn');
+    if (btn) { btn.disabled = false; btn.innerHTML = 'Sign In'; }
   },
 
   async logout() {
@@ -264,6 +334,79 @@ const Auth = {
       return false;
     }
   },
+
+  renderResetPasswordPage(qs) {
+    const params = new URLSearchParams(qs);
+    const token = params.get('token');
+    const uid = params.get('uid');
+
+    if (!token || !uid) {
+      UI.toast('Invalid password reset link.', 'error');
+      window.location.hash = '';
+      return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'force-pw-overlay';
+    overlay.innerHTML = `
+      <div class="force-pw-card">
+        <div class="force-pw-icon">&#x1F512;</div>
+        <h2>Reset Your Password</h2>
+        <p>Please enter your new password below.</p>
+        <form id="reset-pw-form" onsubmit="Auth.submitResetPassword(event, '${token}', '${uid}')" novalidate>
+          <div class="form-group">
+            <label>New Password <span class="req">*</span></label>
+            <div class="pw-input-wrap">
+              <input type="password" class="form-control" id="reset-new" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
+              <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('reset-new', this)" tabindex="-1"><i data-lucide="eye"></i></button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Confirm Password <span class="req">*</span></label>
+            <div class="pw-input-wrap">
+              <input type="password" class="form-control" id="reset-confirm" required placeholder="Repeat new password">
+              <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('reset-confirm', this)" tabindex="-1"><i data-lucide="eye"></i></button>
+            </div>
+          </div>
+          <div id="reset-error" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
+          <button type="submit" class="btn btn-dark" id="reset-btn" style="width:100%;padding:11px;">Update Password</button>
+        </form>
+        <button type="button" class="btn btn-outline" style="width:100%;margin-top:10px;" onclick="window.location.hash='';document.getElementById('force-pw-overlay').remove()">Cancel</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    if (window.lucide) lucide.createIcons();
+  },
+
+  async submitResetPassword(e, token, uid) {
+    e.preventDefault();
+    const newPw  = document.getElementById('reset-new').value;
+    const confPw = document.getElementById('reset-confirm').value;
+    const errEl  = document.getElementById('reset-error');
+    const btn    = document.getElementById('reset-btn');
+    errEl.style.display = 'none';
+    if (newPw.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
+    if (newPw !== confPw) { errEl.textContent = 'Passwords do not match.'; errEl.style.display = 'block'; return; }
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      await fetch('/api/auth/reset-via-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: uid, token, newPassword: newPw })
+      }).then(async r => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Failed to reset password');
+      });
+
+      document.getElementById('force-pw-overlay')?.remove();
+      UI.toast('Password reset successfully! You can now sign in.', 'success');
+      window.location.hash = ''; // Back to login page
+    } catch (err) {
+      errEl.textContent = err.message || 'Error saving password. Link may have expired.';
+      errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Update Password';
+    }
+  }
 };
 
 // ================================================================
@@ -391,10 +534,19 @@ const UI = {
 
   // ---- Sidebar ----
   renderSidebar(session) {
-    const { role, name } = session;
+    const { role, name, profilePhoto } = session;
     document.getElementById('sidebar-name').textContent   = name;
     document.getElementById('sidebar-role').textContent   = role;
-    document.getElementById('sidebar-avatar').textContent = name.charAt(0).toUpperCase();
+    const avatarEl = document.getElementById('sidebar-avatar');
+    if (profilePhoto) {
+      avatarEl.style.backgroundImage = `url('${profilePhoto}')`;
+      avatarEl.style.backgroundSize = 'cover';
+      avatarEl.style.backgroundPosition = 'center';
+      avatarEl.textContent = '';
+    } else {
+      avatarEl.style.backgroundImage = '';
+      avatarEl.textContent = name.charAt(0).toUpperCase();
+    }
 
     const settings = Store.get(STORAGE.SETTINGS) || {};
     document.getElementById('sidebar-barangay').textContent = settings.barangayName || 'Kibalabag';
@@ -479,6 +631,21 @@ const UI = {
     h += `<button class="page-btn" ${page===totalPages?'disabled':''} onclick="${fnName}(${page+1})">›</button>`;
     return h + '</div>';
   },
+
+  updateSidebarAvatar(photoSrc) {
+    const avatarEl = document.getElementById('sidebar-avatar');
+    if (!avatarEl) return;
+    const sess = Auth.getSession();
+    if (photoSrc) {
+      avatarEl.style.backgroundImage = `url('${photoSrc}')`;
+      avatarEl.style.backgroundSize = 'cover';
+      avatarEl.style.backgroundPosition = 'center';
+      avatarEl.textContent = '';
+    } else {
+      avatarEl.style.backgroundImage = '';
+      avatarEl.textContent = sess ? sess.name.charAt(0).toUpperCase() : '?';
+    }
+  },
 };
 
 // ================================================================
@@ -503,7 +670,18 @@ const Router = {
   },
 
   resolve() {
-    const route = (window.location.hash.replace('#/', '') || '').split('?')[0];
+    const hashParts = (window.location.hash.replace('#/', '') || '').split('?');
+    const route = hashParts[0];
+    const qs = hashParts[1] || '';
+
+    // ALLOW UNAUTHENTICATED RESET PASSWORD PAGE
+    if (route === 'reset-password') {
+      document.getElementById('app-shell').style.display = 'none';
+      document.getElementById('login-page').style.display = 'none';
+      Auth.renderResetPasswordPage(qs);
+      return;
+    }
+
     const session = Auth.getSession();
 
     if (!session) {
@@ -669,7 +847,7 @@ const Pages = {
         <div class="card">
           <div class="section-header mb-16"><span class="section-title">Quick Actions</span></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button class="btn btn-primary" onclick="Router.navigate('admin-users')"><i data-lucide="user-plus"></i> Add User</button>
+            <button class="btn btn-dark" onclick="Router.navigate('admin-users')"><i data-lucide="user-plus"></i> Add User</button>
             <button class="btn btn-outline" onclick="Router.navigate('admin-prenatal')"><i data-lucide="heart-pulse"></i> Prenatal Records</button>
             <button class="btn btn-outline" onclick="Router.navigate('admin-immunization')"><i data-lucide="syringe"></i> Immunization</button>
             <button class="btn btn-outline" onclick="Router.navigate('admin-reports')"><i data-lucide="file-bar-chart"></i> Generate Report</button>
@@ -692,7 +870,7 @@ const Pages = {
     if (State.users.search) params.set('search', State.users.search);
     if (State.users.filter !== 'all') params.set('role', State.users.filter);
 
-    el.innerHTML = `<div class="page-header"><h1>User Management</h1><p>Create, update, and manage all system user accounts and roles.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-primary" onclick="Pages.showCreateUserModal()"><i data-lucide="user-plus"></i> Add User</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+    el.innerHTML = `<div class="page-header"><h1>User Management</h1><p>Create, update, and manage all system user accounts and roles.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showCreateUserModal()"><i data-lucide="user-plus"></i> Add User</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
     if (window.lucide) lucide.createIcons();
 
     let items = [], total = 0, pg = page, totalPages = 1;
@@ -716,7 +894,7 @@ const Pages = {
       <div class="page-content">
         <div class="section-header mb-16">
           <div></div>
-          <button class="btn btn-primary" onclick="Pages.showCreateUserModal()"><i data-lucide="user-plus"></i> Add User</button>
+          <button class="btn btn-dark" onclick="Pages.showCreateUserModal()"><i data-lucide="user-plus"></i> Add User</button>
         </div>
         <div class="table-wrapper">
           <div class="table-toolbar">
@@ -725,12 +903,12 @@ const Pages = {
               <input type="text" class="search-input" placeholder="Search name or username…" value="${esc(State.users.search)}"
                 oninput="State.users.search=this.value;Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1)">
             </div>
-            <select class="filter-select" onchange="State.users.filter=this.value;Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <option value="all" ${State.users.filter==='all'?'selected':''}>All Roles</option>
-              <option value="Admin"   ${State.users.filter==='Admin'?'selected':''}>Admin</option>
-              <option value="Midwife" ${State.users.filter==='Midwife'?'selected':''}>Midwife</option>
-              <option value="BHW"     ${State.users.filter==='BHW'?'selected':''}>BHW</option>
-            </select>
+            <div class="radio-pills" onchange="State.users.filter=event.target.value;Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1)">
+              <input type="radio" name="uf-filter" id="uf-all" value="all" ${State.users.filter==='all'?'checked':''}><label for="uf-all">All Roles</label>
+              <input type="radio" name="uf-filter" id="uf-admin" value="Admin" ${State.users.filter==='Admin'?'checked':''}><label for="uf-admin">Admin</label>
+              <input type="radio" name="uf-filter" id="uf-mw" value="Midwife" ${State.users.filter==='Midwife'?'checked':''}><label for="uf-mw">Midwife</label>
+              <input type="radio" name="uf-filter" id="uf-bhw" value="BHW" ${State.users.filter==='BHW'?'checked':''}><label for="uf-bhw">BHW</label>
+            </div>
           </div>
           <div style="overflow-x:auto;">
             <table>
@@ -767,95 +945,173 @@ const Pages = {
 
   showCreateUserModal() {
     UI.showModal(`
-      <div class="modal-header"><h3>Add New User</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
+      <div class="modal-header">
+        <h3>Add New User</h3>
+        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+      </div>
       <form onsubmit="Pages.createUser(event)" novalidate>
         <div class="form-row">
-          <div class="form-group"><label>Full Name *</label><input type="text" class="form-control" id="cu-name" required placeholder="Juan Dela Cruz"></div>
-          <div class="form-group"><label>Username *</label><input type="text" class="form-control" id="cu-uname" required placeholder="jdelacruz"></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label>Temporary Password *</label><input type="password" class="form-control" id="cu-pw" required minlength="6" placeholder="Min. 6 characters"></div>
-          <div class="form-group"><label>Role *</label>
-            <select class="form-control" id="cu-role" required>
-              <option value="">Select role…</option>
-              <option value="Admin">Admin</option><option value="Midwife">Midwife</option><option value="BHW">BHW</option>
-            </select>
+          <div class="form-group">
+            <label>Full Name <span class="req">*</span></label>
+            <input type="text" class="form-control" id="cu-name" required placeholder="Juan Dela Cruz">
+          </div>
+          <div class="form-group">
+            <label>Username <span class="req">*</span></label>
+            <input type="text" class="form-control" id="cu-uname" required placeholder="jdelacruz" autocomplete="off">
           </div>
         </div>
-        <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="cu-contact" placeholder="09XX XXX XXXX"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Temporary Password <span class="req">*</span></label>
+            <div class="pw-input-wrap">
+              <input type="password" class="form-control" id="cu-pw" required minlength="6" placeholder="Min. 6 characters" autocomplete="new-password">
+              <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('cu-pw', this)" tabindex="-1"><i data-lucide="eye"></i></button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Role <span class="req">*</span></label>
+            <div style="display:flex;gap:15px;margin-top:6px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="cu-role-radio" value="Admin" required> Admin
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="cu-role-radio" value="Midwife"> Midwife
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="cu-role-radio" value="BHW"> BHW
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Contact Number</label>
+            <input type="text" class="form-control" id="cu-contact" placeholder="09XX XXX XXXX">
+          </div>
+          <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" class="form-control" id="cu-email" placeholder="user@gmail.com">
+          </div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create User</button>
+          <button type="submit" class="btn btn-dark">Create User</button>
         </div>
       </form>`);
+    if (window.lucide) lucide.createIcons();
   },
 
   async createUser(e) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
     const name    = document.getElementById('cu-name').value.trim();
     const username= document.getElementById('cu-uname').value.trim().toLowerCase();
     const password= document.getElementById('cu-pw').value;
-    const role    = document.getElementById('cu-role').value;
+    const roleRadio = document.querySelector('input[name="cu-role-radio"]:checked');
+    const role    = roleRadio ? roleRadio.value : '';
     const contact = document.getElementById('cu-contact').value.trim();
+    const email   = (document.getElementById('cu-email')?.value || '').trim();
     
     if (!role) { UI.toast('Please select a role.', 'error'); return; }
-    
-    try {
-      await API.post('/users', { name, username, password, role, contact, status: 'Active' });
-      UI.closeModal();
-      UI.toast(`User "${name}" created!`, 'success');
-      await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), 1);
-    } catch(err) {
-      UI.toast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Create User'; }
-    }
+
+    UI.confirm('Create User', `Are you sure you want to create user "${name}"?`, async () => {
+      const btn = e.target.querySelector('[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        await API.post('/users', { name, username, password, role, contact, email, status: 'Active' });
+        UI.closeModal();
+        UI.toast(`User "${name}" created successfully!`, 'success');
+        await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), 1);
+      } catch(err) {
+        UI.toast('Error: ' + err.message, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = 'Create User'; }
+      }
+    });
   },
 
   showEditUserModal(userId) {
     const u = State.cache.users.find(u => u.id === userId);
     if (!u) { UI.toast('User not found. Please refresh.', 'error'); return; }
     UI.showModal(`
-      <div class="modal-header"><h3>Edit User — ${esc(u.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
+      <div class="modal-header">
+        <h3>Edit User</h3>
+        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+      </div>
       <form onsubmit="Pages.updateUser(event,'${userId}')" novalidate>
         <div class="form-row">
-          <div class="form-group"><label>Full Name *</label><input type="text" class="form-control" id="eu-name" value="${esc(u.name)}" required></div>
-          <div class="form-group"><label>Username</label><input class="form-control" value="${esc(u.username)}" disabled></div>
+          <div class="form-group">
+            <label>Full Name <span class="req">*</span></label>
+            <input type="text" class="form-control" id="eu-name" value="${esc(u.name)}" required>
+          </div>
+          <div class="form-group">
+            <label>Username</label>
+            <input class="form-control" value="${esc(u.username)}" disabled>
+          </div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Role *</label>
-            <select class="form-control" id="eu-role" required>
-              <option value="Admin"   ${u.role==='Admin'?'selected':''}>Admin</option>
-              <option value="Midwife" ${u.role==='Midwife'?'selected':''}>Midwife</option>
-              <option value="BHW"     ${u.role==='BHW'?'selected':''}>BHW</option>
-            </select>
+          <div class="form-group">
+            <label>Role <span class="req">*</span></label>
+            <div style="display:flex;gap:15px;margin-top:6px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="eu-role-radio" value="Admin" ${u.role==='Admin'?'checked':''} required> Admin
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="eu-role-radio" value="Midwife" ${u.role==='Midwife'?'checked':''}> Midwife
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="eu-role-radio" value="BHW" ${u.role==='BHW'?'checked':''}> BHW
+              </label>
+            </div>
           </div>
-          <div class="form-group"><label>Contact</label><input type="text" class="form-control" id="eu-contact" value="${esc(u.contact||'')}"></div>
+          <div class="form-group">
+            <label>Contact</label>
+            <input type="text" class="form-control" id="eu-contact" value="${esc(u.contact||'')}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Email Address <span style="font-size:0.72rem;color:var(--text-muted);font-weight:400;">(needed for email reset link)</span></label>
+          <input type="email" class="form-control" id="eu-email" value="${esc(u.email||'')}" placeholder="user@example.com">
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button type="submit" class="btn btn-dark">Save Changes</button>
         </div>
       </form>`);
+    if (window.lucide) lucide.createIcons();
   },
 
   async updateUser(e, userId) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
     const name    = document.getElementById('eu-name').value.trim();
-    const role    = document.getElementById('eu-role').value;
+    const roleRadio = document.querySelector('input[name="eu-role-radio"]:checked');
+    const role    = roleRadio ? roleRadio.value : '';
     const contact = document.getElementById('eu-contact').value.trim();
+    const email   = (document.getElementById('eu-email')?.value || '').trim();
     
-    try {
-      await API.put('/users/' + userId, { name, role, contact });
-      UI.closeModal();
-      UI.toast('User updated!', 'success');
-      await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
-    } catch(err) {
-      UI.toast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+    UI.confirm('Update User', `Are you sure you want to save changes for "${name}"?`, async () => {
+      const btn = e.target.querySelector('[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        await API.put('/users/' + userId, { name, role, contact, email });
+        UI.closeModal();
+        UI.toast('User updated successfully!', 'success');
+        await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
+      } catch(err) {
+        UI.toast('Error: ' + err.message, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      }
+    });
+  },
+
+  // togglePw — shared eye-toggle helper for all modals
+  togglePw(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const isHidden = inp.type === 'password';
+    inp.type = isHidden ? 'text' : 'password';
+    const icon = btn.querySelector('i[data-lucide]');
+    if (icon) {
+      icon.setAttribute('data-lucide', isHidden ? 'eye-off' : 'eye');
+      if (window.lucide) lucide.createIcons();
     }
   },
 
@@ -863,34 +1119,104 @@ const Pages = {
     const u = State.cache.users.find(u => u.id === userId);
     if (!u) { UI.toast('User not found. Please refresh.', 'error'); return; }
     UI.showModal(`
-      <div class="modal-header"><h3>Reset Password — ${esc(u.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
-      <p class="text-muted mb-16">Set a new temporary password for this user.</p>
-      <form onsubmit="Pages.resetUserPw(event,'${userId}')" novalidate>
-        <div class="form-group"><label>New Password *</label><input type="password" class="form-control" id="rp-pw" required minlength="6" placeholder="Min. 6 characters"></div>
-        <div class="form-group"><label>Confirm Password *</label><input type="password" class="form-control" id="rp-confirm" required placeholder="Repeat new password"></div>
+      <div class="modal-header">
+        <div>
+          <h3>Reset Password</h3>
+          <p class="modal-user-name">${esc(u.name)}</p>
+        </div>
+        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+      </div>
+
+      <!-- Two-tab toggle -->
+      <div class="reset-tabs">
+        <button class="reset-tab active" id="rtab-email" onclick="Pages._switchResetTab('email')">Way 1 &mdash; Email Link</button>
+        <button class="reset-tab" id="rtab-temp" onclick="Pages._switchResetTab('temp')">Way 2 &mdash; Temp Password</button>
+      </div>
+
+      <!-- WAY 1: Email reset link -->
+      <div id="rpanel-email">
+        <div class="reset-way-desc">
+          <strong>Secure Email Link</strong><br>
+          A one-time reset link (expires in 25 min) is emailed directly to the user. The admin never sees the new password.
+          ${u.email ? `<div class="reset-email-badge">${esc(u.email)}</div>` : '<div class="reset-warn">⚠️ No email on file. Edit the user first to add one.</div>'}
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Reset Password</button>
+          <button type="button" class="btn btn-dark" onclick="Pages.sendResetEmail('${u.id}')" ${!u.email ? 'disabled' : ''}>Send Reset Link</button>
         </div>
-      </form>`);
+      </div>
+
+      <!-- WAY 2: Temp password (internal exception) -->
+      <div id="rpanel-temp" style="display:none;">
+        <div class="reset-way-desc">
+          <strong>Temporary Password</strong><br>
+          The system generates a random secure password. The user must create a permanent password on their very next login &mdash; they cannot access any data until they do.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+          <button type="button" class="btn btn-dark" onclick="Pages.generateTempPassword('${u.id}')">Generate Temp Password</button>
+        </div>
+      </div>
+    `);
+    if (window.lucide) lucide.createIcons();
   },
 
-  async resetUserPw(e, userId) {
-    e.preventDefault();
-    const pw = document.getElementById('rp-pw').value;
-    const c  = document.getElementById('rp-confirm').value;
-    if (pw !== c) { UI.toast('Passwords do not match!', 'error'); return; }
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+  _switchResetTab(tab) {
+    document.getElementById('rtab-email').classList.toggle('active', tab === 'email');
+    document.getElementById('rtab-temp').classList.toggle('active', tab === 'temp');
+    document.getElementById('rpanel-email').style.display = tab === 'email' ? '' : 'none';
+    document.getElementById('rpanel-temp').style.display  = tab === 'temp'  ? '' : 'none';
+  },
+
+  async sendResetEmail(userId) {
     try {
-      await API.put('/users/' + userId + '/reset-password', { newPassword: pw });
+      const res = await API.post('/auth/forgot-password', { userId });
       UI.closeModal();
-      UI.toast('Password reset successfully.', 'success');
-    } catch(err) {
+      UI.toast(res.message || 'Reset link sent!', 'success');
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Reset Password'; }
     }
+  },
+
+  async generateTempPassword(userId) {
+    const genBtn = event?.target;
+    if (genBtn) { genBtn.disabled = true; genBtn.textContent = 'Generating...'; }
+    try {
+      const res = await API.post(`/users/${userId}/temp-password`, {});
+      UI.closeModal();
+      // Show the temp password in a "copy it now" modal
+      UI.showModal(`
+        <div class="modal-header">
+          <h3>Temporary Password Generated</h3>
+          <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        </div>
+        <div class="temp-pw-result">
+          <div class="temp-pw-warn">
+            ⚠️ This password is shown <strong>once only</strong>. Copy and share it securely with the user.
+          </div>
+          <div class="temp-pw-box">
+            <code id="temp-pw-val">${esc(res.tempPassword)}</code>
+            <button class="btn btn-outline btn-sm" onclick="Pages._copyTempPw()">Copy</button>
+          </div>
+          <p style="font-size:0.8rem;color:var(--text-muted);margin-top:12px;">
+            The user will be <strong>forced to change this password</strong> immediately upon their next login before they can access any data.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-dark" onclick="UI.closeModal()">Done</button>
+        </div>
+      `);
+      if (window.lucide) lucide.createIcons();
+    } catch (err) {
+      UI.toast('Error: ' + err.message, 'error');
+      if (genBtn) { genBtn.disabled = false; genBtn.textContent = 'Generate Temp Password'; }
+    }
+  },
+
+  _copyTempPw() {
+    const val = document.getElementById('temp-pw-val')?.textContent;
+    if (!val) return;
+    navigator.clipboard.writeText(val).then(() => UI.toast('Copied to clipboard!', 'success'));
   },
 
   async toggleUserStatus(userId) {
@@ -965,11 +1291,11 @@ const Pages = {
               <input type="text" class="search-input" placeholder="Search user, action, or target…" value="${esc(State.audit.search)}"
                 oninput="State.audit.search=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
             </div>
-            <select class="filter-select" onchange="State.audit.filterAction=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <option value="all">All Actions</option>
+            <div class="radio-pills" onchange="State.audit.filterAction=event.target.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+              <input type="radio" name="af-filter" id="af-all" value="all" ${State.audit.filterAction==='all'?'checked':''}><label for="af-all">All Actions</label>
               ${['login','logout','create','edit','view','archive','export','delete'].map(a =>
-                `<option value="${a}" ${State.audit.filterAction===a?'selected':''}>${a.charAt(0).toUpperCase()+a.slice(1)}</option>`).join('')}
-            </select>
+                `<input type="radio" name="af-filter" id="af-${a}" value="${a}" ${State.audit.filterAction===a?'checked':''}><label for="af-${a}">${a.charAt(0).toUpperCase()+a.slice(1)}</label>`).join('')}
+            </div>
             <div class="date-range-wrapper">
               <input type="date" value="${State.audit.dateFrom}" title="From date"
                 onchange="State.audit.dateFrom=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
@@ -1113,7 +1439,7 @@ const Pages = {
             <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="s-addr" value="${esc(s.address||'')}" required></div>
             <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="s-tel" value="${esc(s.contact||'')}"></div>
             <div style="margin-top:20px;">
-              <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save Settings</button>
+              <button type="submit" class="btn btn-dark"><i data-lucide="save"></i> Save Settings</button>
             </div>
           </form>
         </div>
@@ -1137,7 +1463,7 @@ const Pages = {
               </label>
             </div>
             <div style="margin-top:20px;">
-              <button type="submit" class="btn btn-primary"><i data-lucide="layout-dashboard"></i> Save Dashboard Preferences</button>
+              <button type="submit" class="btn btn-dark"><i data-lucide="layout-dashboard"></i> Save Dashboard Preferences</button>
             </div>
           </form>
         </div>
@@ -1147,30 +1473,34 @@ const Pages = {
 
   saveSettings(e) {
     e.preventDefault();
-    const settings = {
-      barangayName:     document.getElementById('s-bgy').value.trim(),
-      municipality:     document.getElementById('s-mun').value.trim(),
-      healthCenterName: document.getElementById('s-hcn').value.trim(),
-      address:          document.getElementById('s-addr').value.trim(),
-      contact:          document.getElementById('s-tel').value.trim(),
-    };
-    Store.set(STORAGE.SETTINGS, settings);
-    Audit.log('edit', 'System Settings', 'Updated barangay/health center information');
-    UI.toast('Settings saved successfully!', 'success');
-    document.getElementById('sidebar-barangay').textContent = settings.barangayName;
+    UI.confirm('System Settings', 'Are you sure you want to save these system settings?', () => {
+      const settings = {
+        barangayName:     document.getElementById('s-bgy').value.trim(),
+        municipality:     document.getElementById('s-mun').value.trim(),
+        healthCenterName: document.getElementById('s-hcn').value.trim(),
+        address:          document.getElementById('s-addr').value.trim(),
+        contact:          document.getElementById('s-tel').value.trim(),
+      };
+      Store.set(STORAGE.SETTINGS, settings);
+      Audit.log('edit', 'System Settings', 'Updated barangay/health center information');
+      UI.toast('Settings saved successfully!', 'success');
+      document.getElementById('sidebar-barangay').textContent = settings.barangayName;
+    });
   },
 
   saveDashPrefs(e) {
     e.preventDefault();
-    const prefs = {
-      showUsers:    document.getElementById('dp-users').checked,
-      showPrenatal: document.getElementById('dp-prenatal').checked,
-      showChildren: document.getElementById('dp-children').checked,
-      showAlerts:   document.getElementById('dp-alerts').checked,
-    };
-    Store.set(STORAGE.DASH_PREFS, prefs);
-    Audit.log('edit', 'Dashboard Preferences', 'Updated admin dashboard stat card visibility');
-    UI.toast('Dashboard preferences saved!', 'success');
+    UI.confirm('Dashboard Preferences', 'Are you sure you want to update your dashboard preferences?', () => {
+      const prefs = {
+        showUsers:    document.getElementById('dp-users').checked,
+        showPrenatal: document.getElementById('dp-prenatal').checked,
+        showChildren: document.getElementById('dp-children').checked,
+        showAlerts:   document.getElementById('dp-alerts').checked,
+      };
+      Store.set(STORAGE.DASH_PREFS, prefs);
+      Audit.log('edit', 'Dashboard Preferences', 'Updated admin dashboard stat card visibility');
+      UI.toast('Dashboard preferences saved successfully!', 'success');
+    });
   },
 
   // ──────────────────────────────────────────────────────────────
@@ -1268,7 +1598,7 @@ const Pages = {
     if (State.prenatal.search) params.set('search', State.prenatal.search);
     if (State.prenatal.filter !== 'all') params.set('status', State.prenatal.filter);
 
-    el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1><p>Register and track prenatal patients, log check-up visits, and record deliveries.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-primary" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+    el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1><p>Register and track prenatal patients, log check-up visits, and record deliveries.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
     if (window.lucide) lucide.createIcons();
 
     let items = [], total = 0, pg = page, totalPages = 1;
@@ -1292,7 +1622,7 @@ const Pages = {
       <div class="page-content">
         <div class="section-header mb-16">
           <div></div>
-          <button class="btn btn-primary" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button>
+          <button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button>
         </div>
         <div class="table-wrapper">
           <div class="table-toolbar">
@@ -1301,12 +1631,12 @@ const Pages = {
               <input type="text" class="search-input" placeholder="Search by name or address…" value="${esc(State.prenatal.search)}"
                 oninput="State.prenatal.search=this.value;Pages._prenatalList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
             </div>
-            <select class="filter-select" onchange="State.prenatal.filter=this.value;Pages._prenatalList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
-              <option value="all"       ${State.prenatal.filter==='all'?'selected':''}>All Status</option>
-              <option value="Active"    ${State.prenatal.filter==='Active'?'selected':''}>Active</option>
-              <option value="High-Risk" ${State.prenatal.filter==='High-Risk'?'selected':''}>High-Risk</option>
-              <option value="Delivered" ${State.prenatal.filter==='Delivered'?'selected':''}>Delivered</option>
-            </select>
+            <div class="radio-pills" onchange="State.prenatal.filter=event.target.value;Pages._prenatalList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
+              <input type="radio" name="pf-filter" id="pf-all" value="all" ${State.prenatal.filter==='all'?'checked':''}><label for="pf-all">All Status</label>
+              <input type="radio" name="pf-filter" id="pf-active" value="Active" ${State.prenatal.filter==='Active'?'checked':''}><label for="pf-active">Active</label>
+              <input type="radio" name="pf-filter" id="pf-hr" value="High-Risk" ${State.prenatal.filter==='High-Risk'?'checked':''}><label for="pf-hr">High-Risk</label>
+              <input type="radio" name="pf-filter" id="pf-del" value="Delivered" ${State.prenatal.filter==='Delivered'?'checked':''}><label for="pf-del">Delivered</label>
+            </div>
           </div>
           <div style="overflow-x:auto;">
             <table>
@@ -1374,7 +1704,7 @@ const Pages = {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Register Patient</button>
+          <button type="submit" class="btn btn-dark">Register Patient</button>
         </div>
       </form>`);
   },
@@ -1431,7 +1761,7 @@ const Pages = {
       ${p.highRisk?`<div class="alert alert-danger">⚠️ <strong>High-Risk:</strong> ${esc(p.highRiskNote)}</div>`:''}
       ${isPrenatalOverdue(p)&&p.status!=='Delivered'?`<div class="alert alert-warning">⏰ This patient is <strong>overdue</strong> for a prenatal check-up.</div>`:''}
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px;">
-        ${p.status!=='Delivered'?`<button class="btn btn-primary btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Visit</button>`:''}
+        ${p.status!=='Delivered'?`<button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Visit</button>`:''}
         ${p.status!=='Delivered'?`<button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showDeliveryModal('${p.id}','${routeKey}'),150)">Record Delivery</button>`:''}
         <button class="btn btn-${p.highRisk?'danger':'outline'} btn-sm" onclick="Pages.handleHighRisk('${p.id}','${routeKey}')">${p.highRisk?'✓ High-Risk (Remove)':'Mark High-Risk'}</button>
       </div>
@@ -1472,7 +1802,7 @@ const Pages = {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button type="submit" class="btn btn-dark">Save Changes</button>
         </div>
       </form>`);
   },
@@ -1538,7 +1868,7 @@ const Pages = {
         <div class="form-group"><label>Remarks / Notes</label><textarea class="form-control" id="lv-remarks" rows="2" placeholder="Any observations…"></textarea></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Visit</button>
+          <button type="submit" class="btn btn-dark">Save Visit</button>
         </div>
       </form>`);
   },
@@ -1600,7 +1930,7 @@ const Pages = {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Record Delivery</button>
+          <button type="submit" class="btn btn-dark">Record Delivery</button>
         </div>
       </form>`);
   },
@@ -1683,7 +2013,7 @@ const Pages = {
     const params = new URLSearchParams({ page, limit: 20 });
     if (State.children.search) params.set('search', State.children.search);
 
-    el.innerHTML = `<div class="page-header"><h1>Child Immunization</h1><p>Track vaccine schedules and immunization completion for all registered children.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-primary" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+    el.innerHTML = `<div class="page-header"><h1>Child Immunization</h1><p>Track vaccine schedules and immunization completion for all registered children.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
     if (window.lucide) lucide.createIcons();
 
     let items = [], total = 0, pg = page, totalPages = 1;
@@ -1712,7 +2042,7 @@ const Pages = {
       <div class="page-content">
         <div class="section-header mb-16">
           <div></div>
-          <button class="btn btn-primary" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button>
+          <button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button>
         </div>
         <div class="table-wrapper">
           <div class="table-toolbar">
@@ -1721,10 +2051,10 @@ const Pages = {
               <input type="text" class="search-input" placeholder="Search name, mother, or purok…" value="${esc(State.children.search)}"
                 oninput="State.children.search=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
             </div>
-            <select class="filter-select" onchange="State.children.filter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
-              <option value="all"     ${State.children.filter==='all'?'selected':''}>All Children</option>
-              <option value="overdue" ${State.children.filter==='overdue'?'selected':''}>Overdue Only</option>
-            </select>
+            <div class="radio-pills" onchange="State.children.filter=event.target.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
+              <input type="radio" name="cf-filter" id="cf-all" value="all" ${State.children.filter==='all'?'checked':''}><label for="cf-all">All Children</label>
+              <input type="radio" name="cf-filter" id="cf-overdue" value="overdue" ${State.children.filter==='overdue'?'checked':''}><label for="cf-overdue">Overdue Only</label>
+            </div>
           </div>
           <div style="overflow-x:auto;">
             <table>
@@ -1750,7 +2080,7 @@ const Pages = {
                     <td>
                       <div style="display:flex;gap:4px;">
                         <button class="btn btn-outline btn-sm" onclick="Pages.showChildDetail('${c.id}','${routeKey}')">View</button>
-                        <button class="btn btn-primary btn-sm" onclick="Pages.showLogVaccineModal('${c.id}','${routeKey}')">+ Vaccine</button>
+                        <button class="btn btn-dark btn-sm" onclick="Pages.showLogVaccineModal('${c.id}','${routeKey}')">+ Vaccine</button>
                         <button class="btn btn-danger btn-sm" onclick="Pages.archiveChild('${c.id}','${routeKey}')">Archive</button>
                       </div>
                     </td>
@@ -1779,9 +2109,14 @@ const Pages = {
         </div>
         <div class="form-row">
           <div class="form-group"><label>Sex *</label>
-            <select class="form-control" id="rc-sex" required>
-              <option value="">Select…</option><option value="Male">Male</option><option value="Female">Female</option>
-            </select>
+            <div style="display:flex;gap:15px;margin-top:6px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="rc-sex-radio" value="Male" required> Male
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="radio" name="rc-sex-radio" value="Female"> Female
+              </label>
+            </div>
           </div>
           <div class="form-group"><label>Mother's Name *</label><input type="text" class="form-control" id="rc-mother" required placeholder="Maria Dela Cruz"></div>
         </div>
@@ -1791,7 +2126,7 @@ const Pages = {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Register Child</button>
+          <button type="submit" class="btn btn-dark">Register Child</button>
         </div>
       </form>`);
   },
@@ -1800,9 +2135,16 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    const sex = document.getElementById('rc-sex').value;
+    const sexRadio = document.querySelector('input[name="rc-sex-radio"]:checked');
+    const sex = sexRadio ? sexRadio.value : '';
     if (!sex) { UI.toast('Please select the child\'s sex.', 'error'); if (btn) btn.disabled = false; return; }
     
+    const dob = document.getElementById('rc-dob').value;
+    if (!dob) { UI.toast('Please enter the Date of Birth.', 'error'); if (btn) btn.disabled = false; return; }
+
+    const name = document.getElementById('rc-name').value.trim();
+    if (!name) { UI.toast('Please enter the child\'s name.', 'error'); if (btn) btn.disabled = false; return; }
+
     const data = {
       name:       document.getElementById('rc-name').value.trim(),
       dob:        document.getElementById('rc-dob').value,
@@ -1864,7 +2206,7 @@ const Pages = {
         <div><span class="text-muted">Purok:</span> <strong>${esc(c.purok||c.address||'—')}</strong></div>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;">
-        <button class="btn btn-primary btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVaccineModal('${c.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Vaccine</button>
+        <button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVaccineModal('${c.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Vaccine</button>
         <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditChildModal('${c.id}','${routeKey}'),150)">Edit Info</button>
       </div>
       <h4 style="margin-bottom:10px;font-size:0.88rem;color:var(--text-secondary);">VACCINE SCHEDULE</h4>
@@ -1888,7 +2230,7 @@ const Pages = {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button type="submit" class="btn btn-dark">Save Changes</button>
         </div>
       </form>`);
   },
@@ -1933,7 +2275,7 @@ const Pages = {
         <div class="form-group"><label>Date Administered *</label><input type="date" class="form-control" id="lv2-date" value="${todayStr()}" required max="${todayStr()}"></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Log Vaccine</button>
+          <button type="submit" class="btn btn-dark">Log Vaccine</button>
         </div>
       </form>`, { size:'sm' });
   },
@@ -2045,7 +2387,7 @@ const Pages = {
                 </select>
               </div>
               <div style="margin-top:4px;">
-                <button class="btn btn-primary" onclick="Pages.generateReport('${routeKey}', this)"><i data-lucide="file-bar-chart"></i> Generate & Preview</button>
+                <button class="btn btn-dark" onclick="Pages.generateReport('${routeKey}', this)"><i data-lucide="file-bar-chart"></i> Generate & Preview</button>
               </div>
             </div>
             <div id="rpt-preview-area" style="flex:1;min-width:300px;"></div>
@@ -2053,7 +2395,7 @@ const Pages = {
         ` : tab==='scanned' ? `
           <div class="section-header mb-16">
             <div></div>
-            <button class="btn btn-primary" onclick="Pages.showUploadScannedModal('${routeKey}')"><i data-lucide="upload"></i> Upload Scanned Report</button>
+            <button class="btn btn-dark" onclick="Pages.showUploadScannedModal('${routeKey}')"><i data-lucide="upload"></i> Upload Scanned Report</button>
           </div>
           ${scanned.length ? `<div class="table-wrapper"><div style="overflow-x:auto;"><table>
             <thead><tr><th>Title / Description</th><th>Type</th><th>Uploaded By</th><th>Date Uploaded</th><th>Actions</th></tr></thead>
@@ -2197,7 +2539,7 @@ const Pages = {
       <div class="report-preview">${tableHtml}</div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="Pages.exportRptPDF('${r.id}')">Export PDF</button>
-        <button class="btn btn-primary" onclick="Pages.exportRptExcel('${r.id}')">Export Excel</button>
+        <button class="btn btn-dark" onclick="Pages.exportRptExcel('${r.id}')">Export Excel</button>
       </div>`, { size:'lg' });
   },
 
@@ -2263,40 +2605,264 @@ const Pages = {
   // ──────────────────────────────────────────────────────────────
   profilePage(el, session) {
     const s = Auth.getSession() || session;
+    const photoSrc = s.profilePhoto
+      ? s.profilePhoto
+      : null;
+    const avatarContent = photoSrc
+      ? `<img src="${photoSrc}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+      : `<span class="profile-avatar-initials">${(s.name||'U').charAt(0).toUpperCase()}</span>`;
+
     el.innerHTML = `
       <div class="page-header">
         <h1>My Profile</h1>
-        <p>View your account information and manage your credentials.</p>
+        <p>Manage your account information, credentials, and profile photo.</p>
       </div>
-      <div class="page-content">
-        <div class="card profile-card">
-          <div class="profile-avatar-lg">${(s.name||'U').charAt(0)}</div>
-          <h2 style="margin-bottom:6px;">${esc(s.name)}</h2>
-          <span class="badge badge-${s.role.toLowerCase()}" style="margin-bottom:18px;">${s.role}</span>
-          <div style="display:grid;gap:10px;font-size:0.85rem;margin-bottom:4px;">
-            <div><span class="text-muted">Username:</span> <strong><code>${esc(s.username)}</code></strong></div>
-            <div><span class="text-muted">Session started:</span> <strong>${fmtDT(s.loginTime)}</strong></div>
+      <div class="page-content profile-page-layout">
+
+        <!-- LEFT: Profile Card -->
+        <div class="profile-left-col">
+          <div class="card profile-identity-card">
+            <!-- Avatar with upload overlay -->
+            <div class="profile-photo-wrap" onclick="Pages.triggerPhotoUpload()">
+              <div class="profile-photo-circle" id="profile-photo-circle">
+                ${avatarContent}
+              </div>
+              <div class="profile-photo-overlay">
+                <i data-lucide="camera"></i>
+                <span>Change Photo</span>
+              </div>
+            </div>
+            <input type="file" id="profile-photo-input" accept="image/*" style="display:none;" onchange="Pages.handlePhotoUpload(event)">
+
+            <div class="profile-identity-info">
+              <h2 class="profile-name" id="profile-display-name">${esc(s.name)}</h2>
+              <span class="badge badge-${s.role.toLowerCase()} profile-role-badge">${s.role}</span>
+            </div>
+
+            <div class="profile-meta-list">
+              <div class="profile-meta-item">
+                <i data-lucide="user" class="profile-meta-icon"></i>
+                <div>
+                  <div class="profile-meta-label">Username</div>
+                  <div class="profile-meta-value"><code>${esc(s.username)}</code></div>
+                </div>
+              </div>
+              <div class="profile-meta-item">
+                <i data-lucide="mail" class="profile-meta-icon"></i>
+                <div>
+                  <div class="profile-meta-label">Email</div>
+                  <div class="profile-meta-value">${esc(s.email||'—')}</div>
+                </div>
+              </div>
+              <div class="profile-meta-item">
+                <i data-lucide="phone" class="profile-meta-icon"></i>
+                <div>
+                  <div class="profile-meta-label">Contact</div>
+                  <div class="profile-meta-value">${esc(s.contact||'—')}</div>
+                </div>
+              </div>
+              <div class="profile-meta-item">
+                <i data-lucide="clock" class="profile-meta-icon"></i>
+                <div>
+                  <div class="profile-meta-label">Session Started</div>
+                  <div class="profile-meta-value">${fmtDT(s.loginTime)}</div>
+                </div>
+              </div>
+            </div>
+
+            ${photoSrc ? `
+            <button class="btn btn-danger btn-sm btn-full" style="margin-top:12px;" onclick="Pages.removePhoto()">
+              <i data-lucide="trash-2"></i> Remove Photo
+            </button>` : ''}
+          </div>
+        </div>
+
+        <!-- RIGHT: Settings Forms -->
+        <div class="profile-right-col">
+
+          <!-- Change Username -->
+          <div class="card profile-form-card">
+            <div class="profile-form-header">
+              <div class="profile-form-icon" style="background:rgba(58,130,247,0.12);color:var(--primary);">
+                <i data-lucide="at-sign"></i>
+              </div>
+              <div>
+                <h3 class="profile-form-title">Change Username</h3>
+                <p class="profile-form-desc">Update your login username</p>
+              </div>
+            </div>
+            <form onsubmit="Pages.changeUsername(event)" novalidate>
+              <div class="form-group">
+                <label>New Username</label>
+                <input type="text" class="form-control" id="un-new" required autocomplete="username" placeholder="Enter new username">
+              </div>
+              <div class="form-group">
+                <label>Current Password <span style="color:var(--text-muted);font-weight:400;">(to confirm)</span></label>
+                <div class="pw-input-wrap">
+                  <input type="password" class="form-control" id="un-pw" required placeholder="Enter your current password">
+                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('un-pw', this)" tabindex="-1">
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-dark">
+                <i data-lucide="check"></i> Update Username
+              </button>
+            </form>
           </div>
 
-          <div class="divider"></div>
-          <h3 style="margin-bottom:16px;font-size:0.95rem;">Change Username</h3>
-          <form onsubmit="Pages.changeUsername(event)" novalidate style="max-width:380px;">
-            <div class="form-group"><label>New Username *</label><input type="text" class="form-control" id="un-new" required autocomplete="username" placeholder="Enter new username"></div>
-            <div class="form-group"><label>Current Password (to confirm) *</label><input type="password" class="form-control" id="un-pw" required placeholder="Enter your current password"></div>
-            <button type="submit" class="btn btn-outline"><i data-lucide="at-sign"></i> Update Username</button>
-          </form>
+          <!-- Change Email -->
+          <div class="card profile-form-card">
+            <div class="profile-form-header">
+              <div class="profile-form-icon" style="background:rgba(231,76,60,0.12);color:#e74c3c;">
+                <i data-lucide="mail"></i>
+              </div>
+              <div>
+                <h3 class="profile-form-title">Update Email</h3>
+                <p class="profile-form-desc">Link your Google account email</p>
+              </div>
+            </div>
+            <form onsubmit="Pages.changeEmail(event)" novalidate>
+              <div class="form-group">
+                <label>New Email Address</label>
+                <input type="email" class="form-control" id="em-new" required placeholder="user@gmail.com">
+              </div>
+              <div class="form-group">
+                <label>Current Password <span style="color:var(--text-muted);font-weight:400;">(to confirm)</span></label>
+                <div class="pw-input-wrap">
+                  <input type="password" class="form-control" id="em-pw" required placeholder="Enter your current password">
+                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('em-pw', this)" tabindex="-1">
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-dark" style="background:linear-gradient(135deg,#e74c3c,#c0392b);">
+                <i data-lucide="check"></i> Update Email
+              </button>
+            </form>
+          </div>
 
-          <div class="divider"></div>
-          <h3 style="margin-bottom:16px;font-size:0.95rem;">Change Password</h3>
-          <form onsubmit="Pages.changePw(event)" novalidate style="max-width:380px;">
-            <div class="form-group"><label>Current Password *</label><input type="password" class="form-control" id="pw-old" required placeholder="Enter current password"></div>
-            <div class="form-group"><label>New Password *</label><input type="password" class="form-control" id="pw-new" required minlength="6" placeholder="Min. 6 characters"></div>
-            <div class="form-group"><label>Confirm New Password *</label><input type="password" class="form-control" id="pw-conf" required placeholder="Repeat new password"></div>
-            <button type="submit" class="btn btn-primary"><i data-lucide="lock"></i> Update Password</button>
-          </form>
+          <!-- Change Password -->
+          <div class="card profile-form-card">
+            <div class="profile-form-header">
+              <div class="profile-form-icon" style="background:rgba(39,174,96,0.12);color:var(--success);">
+                <i data-lucide="lock"></i>
+              </div>
+              <div>
+                <h3 class="profile-form-title">Change Password</h3>
+                <p class="profile-form-desc">Keep your account secure with a strong password</p>
+              </div>
+            </div>
+            <form onsubmit="Pages.changePw(event)" novalidate>
+              <div class="form-group">
+                <label>Current Password</label>
+                <div class="pw-input-wrap">
+                  <input type="password" class="form-control" id="pw-old" required placeholder="Enter current password">
+                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('pw-old', this)" tabindex="-1">
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>New Password</label>
+                <div class="pw-input-wrap">
+                  <input type="password" class="form-control" id="pw-new" required minlength="6" placeholder="Minimum 6 characters">
+                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('pw-new', this)" tabindex="-1">
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Confirm New Password</label>
+                <div class="pw-input-wrap">
+                  <input type="password" class="form-control" id="pw-conf" required placeholder="Repeat new password">
+                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('pw-conf', this)" tabindex="-1">
+                    <i data-lucide="eye"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-dark" style="background:linear-gradient(135deg,var(--success),#2ecc71);">
+                <i data-lucide="shield-check"></i> Update Password
+              </button>
+            </form>
+          </div>
+
         </div>
       </div>`;
     if (window.lucide) lucide.createIcons();
+  },
+
+  togglePw(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const isHidden = inp.type === 'password';
+    inp.type = isHidden ? 'text' : 'password';
+    // swap icon
+    btn.innerHTML = isHidden
+      ? '<i data-lucide="eye-off"></i>'
+      : '<i data-lucide="eye"></i>';
+    if (window.lucide) lucide.createIcons();
+  },
+
+  triggerPhotoUpload() {
+    document.getElementById('profile-photo-input').click();
+  },
+
+  async handlePhotoUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { UI.toast('Please select an image file.', 'error'); return; }
+    if (file.size > 1.5 * 1024 * 1024) { UI.toast('Image must be under 1.5MB.', 'error'); return; }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const base64 = e.target.result;
+      try {
+        const result = await API.put('/auth/upload-photo', { photo: base64 });
+        // Update session
+        const sess = Auth.getSession();
+        if (sess) { sess.profilePhoto = base64; Store.set(STORAGE.SESSION, JSON.parse(sessionStorage.getItem(STORAGE.SESSION))); }
+        // Update in sessionStorage directly
+        const raw = sessionStorage.getItem(STORAGE.SESSION);
+        if (raw) {
+          const data = JSON.parse(raw);
+          data.user.profilePhoto = base64;
+          sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+        }
+        // Update avatar on page
+        const circle = document.getElementById('profile-photo-circle');
+        if (circle) {
+          circle.innerHTML = `<img src="${base64}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+        }
+        // Update sidebar avatar
+        UI.updateSidebarAvatar(base64);
+        UI.toast('Profile photo updated!', 'success');
+        // Refresh page to show remove button
+        setTimeout(() => Router.navigate(window.location.hash.replace('#','') || 'admin-profile'), 600);
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    };
+    reader.readAsDataURL(file);
+  },
+
+  async removePhoto() {
+    UI.confirm('Remove Photo', 'Are you sure you want to remove your profile photo?', async () => {
+      try {
+        await API.delete('/auth/remove-photo');
+        const raw = sessionStorage.getItem(STORAGE.SESSION);
+        if (raw) {
+          const data = JSON.parse(raw);
+          data.user.profilePhoto = null;
+          sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+        }
+        UI.updateSidebarAvatar(null);
+        UI.toast('Profile photo removed.', 'success');
+        setTimeout(() => Router.navigate(window.location.hash.replace('#','') || 'admin-profile'), 600);
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    }, 'danger');
   },
 
   async changeUsername(e) {
@@ -2304,18 +2870,55 @@ const Pages = {
     const newUname = document.getElementById('un-new').value.trim().toLowerCase();
     const pw       = document.getElementById('un-pw').value;
     if (!newUname) { UI.toast('Please enter a new username.', 'error'); return; }
-    try {
-      await API.put(`/auth/change-username`, { newUsername: newUname, password: pw });
-      // Update session locally
-      const sess = Auth.getSession();
-      if (sess) { sess.username = newUname; Store.set(STORAGE.SESSION, sess); }
-      UI.toast('Username updated! Please remember your new username.', 'success');
-      document.getElementById('un-new').value = '';
-      document.getElementById('un-pw').value = '';
-      UI.renderSidebar(Auth.getSession());
-    } catch (err) {
-      UI.toast(err.message, 'error');
-    }
+    
+    UI.confirm('Change Username', `Are you sure you want to change your username to "${newUname}"?`, async () => {
+      try {
+        await API.put(`/auth/change-username`, { newUsername: newUname, password: pw });
+        // Update session locally
+        const raw = sessionStorage.getItem(STORAGE.SESSION);
+        if (raw) {
+          const data = JSON.parse(raw);
+          data.user.username = newUname;
+          sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+        }
+        UI.toast('Username updated successfully!', 'success');
+        document.getElementById('un-new').value = '';
+        document.getElementById('un-pw').value = '';
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    });
+  },
+
+  async changeEmail(e) {
+    e.preventDefault();
+    const newEmail = document.getElementById('em-new').value.trim();
+    const pw = document.getElementById('em-pw').value;
+    const btn = e.target.querySelector('[type="submit"]');
+
+    if (!newEmail) { UI.toast('Please enter a new email.', 'error'); return; }
+    if (!pw) { UI.toast('Current password is required.', 'error'); return; }
+
+    UI.confirm('Change Email', `Are you sure you want to link the email "${newEmail}" to your account?`, async () => {
+      btn.disabled = true; btn.textContent = 'Updating...';
+      try {
+        await API.put(`/auth/change-email`, { email: newEmail, password: pw });
+        const raw = sessionStorage.getItem(STORAGE.SESSION);
+        if (raw) {
+          const data = JSON.parse(raw);
+          data.user.email = newEmail;
+          sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+        }
+        UI.toast('Email updated successfully! You can now use this for Google Login.', 'success');
+        document.getElementById('em-new').value = '';
+        document.getElementById('em-pw').value = '';
+        setTimeout(() => Router.navigate(window.location.hash.replace('#','') || 'admin-profile'), 300);
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+      btn.disabled = false; btn.innerHTML = '<i data-lucide="check"></i> Update Email';
+      if (window.lucide) lucide.createIcons();
+    });
   },
 
   async changePw(e) {
@@ -2325,15 +2928,18 @@ const Pages = {
     const conf = document.getElementById('pw-conf').value;
     if (nw !== conf) { UI.toast('Passwords do not match!', 'error'); return; }
     if (nw.length < 6) { UI.toast('Password must be at least 6 characters.', 'error'); return; }
-    try {
-      await API.put(`/auth/change-password`, { currentPassword: old, newPassword: nw });
-      UI.toast('Password updated successfully!', 'success');
-      document.getElementById('pw-old').value = '';
-      document.getElementById('pw-new').value = '';
-      document.getElementById('pw-conf').value = '';
-    } catch (err) {
-      UI.toast(err.message, 'error');
-    }
+    
+    UI.confirm('Change Password', 'Are you sure you want to update your password?', async () => {
+      try {
+        await API.put(`/auth/change-password`, { currentPassword: old, newPassword: nw });
+        UI.toast('Password updated successfully!', 'success');
+        document.getElementById('pw-old').value = '';
+        document.getElementById('pw-new').value = '';
+        document.getElementById('pw-conf').value = '';
+      } catch (err) {
+        UI.toast(err.message, 'error');
+      }
+    });
   },
 
   // ──────────────────────────────────────────────────────────────
@@ -2358,8 +2964,8 @@ const Pages = {
 
     el.innerHTML = `
       <div class="page-header">
-        <h1>BHW Dashboard</h1>
-        <p>Welcome, ${esc(session.name)}. Here's the community immunization summary.</p>
+        <h1>Welcome back, ${esc(session.name)} 👋</h1>
+        <p>Here is your community health summary for today.</p>
       </div>
       <div class="page-content">
         <div class="stats-grid">
@@ -2699,6 +3305,54 @@ function rk_esc(session) {
 // SECTION 12: INITIALIZATION
 // ================================================================
 
-document.addEventListener('DOMContentLoaded', () => {
+window.handleGoogleLogin = async function(response) {
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('login-btn');
+  try {
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Authenticating...';
+
+    const data = await API.post('/auth/google-login', { token: response.credential });
+    Auth.setSession(data.token, data.user);
+    if (data.mustChangePassword) {
+      document.getElementById('login-page').style.display = 'none';
+      Auth.showForceChangeModal();
+      return;
+    }
+    Router.navigate(Auth.defaultRoute(data.user.role));
+  } catch (err) {
+    errEl.textContent = err.message || 'Google Login failed.';
+    errEl.style.display = 'flex';
+    btn.disabled = false;
+    btn.innerHTML = 'Sign In';
+  }
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
   Router.init();
+  try {
+    const config = await API.get('/auth/google-config');
+    if (config.clientId) {
+      document.getElementById('google-login-separator').style.display = 'flex';
+      
+      const initGoogle = () => {
+        if (window.google && window.google.accounts) {
+          window.google.accounts.id.initialize({
+            client_id: config.clientId,
+            callback: window.handleGoogleLogin
+          });
+          window.google.accounts.id.renderButton(
+            document.getElementById('google-button-container'),
+            { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' }
+          );
+        } else {
+          setTimeout(initGoogle, 100);
+        }
+      };
+      initGoogle();
+    }
+  } catch (e) {
+    console.error('Google login initialization failed.', e);
+  }
 });

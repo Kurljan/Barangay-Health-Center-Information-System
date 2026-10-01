@@ -1,9 +1,9 @@
 'use strict';
 const AuditLog = require('../models/AuditLog');
 
-/**
- * createAuditLog — Helper to manually log an action.
- * Called directly in route handlers for fine-grained control.
+/*
+  --createAuditLog — Helper to manually log an action.
+  --Called directly in route handlers for fine-grained control.
  */
 const createAuditLog = async ({ userId, username, role, action, target, details }) => {
   try {
@@ -14,8 +14,8 @@ const createAuditLog = async ({ userId, username, role, action, target, details 
   }
 };
 
-/**
- * auditLog — Express middleware factory.
+/*
+ uditLog — Express middleware factory.
  * Usage: router.post('/...', protectRoute, auditLog('create', 'User'), handler)
  *
  * The action and target are static strings; you can also call createAuditLog()

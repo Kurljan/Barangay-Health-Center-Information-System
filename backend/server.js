@@ -1,18 +1,18 @@
 'use strict';
 require('dotenv').config();
 
-const express  = require('express');
-const cors     = require('cors');
-const path     = require('path');
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
 const connectDB = require('./config/db');
 
 // ── Route Imports ──────────────────────────────────────────────
-const authRoutes     = require('./routes/auth');
-const usersRoutes    = require('./routes/users');
+const authRoutes = require('./routes/auth');
+const usersRoutes = require('./routes/users');
 const prenatalRoutes = require('./routes/prenatal');
 const childrenRoutes = require('./routes/children');
-const auditRoutes    = require('./routes/audit');
-const reportsRoutes  = require('./routes/reports');
+const auditRoutes = require('./routes/audit');
+const reportsRoutes = require('./routes/reports');
 const settingsRoutes = require('./routes/settings');
 
 const app = express();
@@ -32,12 +32,12 @@ app.use((req, res, next) => {
 });
 
 // ── API Routes ────────────────────────────────────────────────
-app.use('/api/auth',     authRoutes);
-app.use('/api/users',    usersRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/users', usersRoutes);
 app.use('/api/prenatal', prenatalRoutes);
 app.use('/api/children', childrenRoutes);
-app.use('/api/audit',    auditRoutes);
-app.use('/api/reports',  reportsRoutes);
+app.use('/api/audit', auditRoutes);
+app.use('/api/reports', reportsRoutes);
 app.use('/api/settings', settingsRoutes);
 
 // ── Serve Frontend Static Files ───────────────────────────────
@@ -65,7 +65,7 @@ app.use((err, req, res, next) => {
 // ── Start Server ──────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 BHIS API running at http://localhost:${PORT}`);
+  console.log(`    BHIS API running at http://localhost:${PORT}`);
   console.log(`   Frontend served at  http://localhost:${PORT}`);
   console.log(`   API base:           http://localhost:${PORT}/api`);
 });

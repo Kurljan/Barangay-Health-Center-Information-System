@@ -18,6 +18,7 @@ const childSchema = new mongoose.Schema({
   contact:     { type: String, default: '' },
   vaccines:    [vaccineGivenSchema],               // Array of doses actually given
   createdBy:   { type: String, required: true },
+  archived:    { type: Boolean, default: false },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Child', childSchema);

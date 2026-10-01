@@ -3,13 +3,16 @@ const mongoose = require('mongoose');
 const bcrypt   = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
-  name:         { type: String, required: true, trim: true },
-  username:     { type: String, required: true, unique: true, trim: true, lowercase: true },
-  passwordHash: { type: String, required: true },
-  role:         { type: String, required: true, enum: ['Admin', 'Midwife', 'BHW'] },
-  contact:      { type: String, default: '' },
-  status:       { type: String, default: 'Active', enum: ['Active', 'Archived'] },
-  lastLogin:    { type: Date, default: null },
+  name:               { type: String, required: true, trim: true },
+  username:           { type: String, required: true, unique: true, trim: true, lowercase: true },
+  email:              { type: String, default: '', trim: true, lowercase: true },
+  passwordHash:       { type: String, required: true },
+  role:               { type: String, required: true, enum: ['Admin', 'Midwife', 'BHW'] },
+  contact:            { type: String, default: '' },
+  status:             { type: String, default: 'Active', enum: ['Active', 'Archived'] },
+  lastLogin:          { type: Date, default: null },
+  profilePhoto:       { type: String, default: null },  // base64 data URL or null
+  mustChangePassword: { type: Boolean, default: false }, // force change on next login
 }, { timestamps: true });
 
 // Hash password before saving
