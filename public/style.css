@@ -335,7 +335,8 @@ textarea { resize: vertical; }
   box-shadow: 0 0 0 3px rgba(13,115,119,0.14);
 }
 .form-control::placeholder { color: var(--text-muted); }
-.form-control option { background: #1a2535; color: var(--text-primary); }
+.form-control option { background: #ffffff; color: var(--text-primary); }
+.form-control option:checked, .form-control option:hover { background: #e2e8f0; color: var(--primary-dark); box-shadow: 0 0 10px 100px #e2e8f0 inset; }
 .form-control:disabled { opacity: 0.45; cursor: not-allowed; }
 .form-control[readonly] { opacity: 0.6; }
 
@@ -559,7 +560,8 @@ textarea.form-control { min-height: 80px; }
   transition: var(--transition);
 }
 .filter-select:focus { border-color: var(--primary); }
-.filter-select option { background: #1a2535; }
+.filter-select option { background: #ffffff; color: var(--text-primary); }
+.filter-select option:checked, .filter-select option:hover { background: #e2e8f0; color: var(--primary-dark); box-shadow: 0 0 10px 100px #e2e8f0 inset; }
 
 table { width: 100%; border-collapse: collapse; }
 thead th {
@@ -734,9 +736,10 @@ tbody tr.row-highrisk { background: rgba(245,166,35,0.04); }
   color: #1a2538;
   padding: 8px 12px;
 }
-.custom-select option:checked {
-  background: #e8eaed;
+.custom-select option:checked, .custom-select option:hover {
+  background: #e2e8f0;
   color: #1a2538;
+  box-shadow: 0 0 10px 100px #e2e8f0 inset;
 }
 
 /* ============ FORCE PW OVERLAY ============ */

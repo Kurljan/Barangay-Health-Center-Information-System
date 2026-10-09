@@ -180,12 +180,10 @@ router.get('/me', protectRoute, (req, res) => {
 // ── PUT /api/auth/change-username ─────────────────────────────
 router.put('/change-username', protectRoute, async (req, res) => {
   try {
-    const { newUsername, password } = req.body;
-    if (!newUsername || !password) return res.status(400).json({ error: 'Username and password are required.' });
+    const { newUsername } = req.body;
+    if (!newUsername) return res.status(400).json({ error: 'New username is required.' });
 
     const user = await User.findById(req.user._id);
-    const match = await user.comparePassword(password);
-    if (!match) return res.status(400).json({ error: 'Current password is incorrect.' });
 
     const exists = await User.findOne({ username: newUsername.toLowerCase().trim() });
     if (exists && exists._id.toString() !== user._id.toString()) {
@@ -212,16 +210,12 @@ router.put('/change-username', protectRoute, async (req, res) => {
 // ── PUT /api/auth/change-email ─────────────────────────────
 router.put('/change-email', protectRoute, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required.' });
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required.' });
     }
 
     const user = await User.findById(req.user._id);
-    const match = await user.comparePassword(password);
-    if (!match) {
-      return res.status(400).json({ error: 'Incorrect password.' });
-    }
 
     const old = user.email || 'None';
     user.email = email.toLowerCase().trim();

@@ -4,7 +4,8 @@ const mongoose = require('mongoose');
 const vaccineGivenSchema = new mongoose.Schema({
   vaccineId: { type: String, required: true },  // e.g. 'bcg', 'hepb', 'dpt'
   dose:      { type: Number, required: true },   // 1, 2, 3...
-  date:      { type: String, required: true },   // ISO date given
+  date:      { type: String, required: true },   // ISO date given or scheduled
+  status:    { type: String, enum: ['Scheduled', 'Given'], default: 'Given' },
   givenBy:   { type: String, default: '' },
 }, { _id: true });
 

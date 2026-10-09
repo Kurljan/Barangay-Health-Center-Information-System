@@ -1,4 +1,4 @@
-# PROJECT_MAP.md
+﻿# PROJECT_MAP.md
 # Barangay Health Information System (BHIS) — Repository Map
 
 > **Baseline Documentation** — Generated: 2026-09-28 | Status: Initial Draft
@@ -11,27 +11,30 @@ This document maps every file in the repository to its exact purpose, layer, and
 
 ```
 c:\Combined\
-├── index.html              ← Login page (legacy / standalone)
-├── app.html                ← SPA shell — served by Express as default page
-├── app.js                  ← All frontend JS logic (active)
-├── app_original.js         ← Previous/archived frontend JS (NEEDS HUMAN DECISION)
-├── style.css               ← Global CSS design system
-├── package.json            ← Root npm scripts (delegates to backend/)
+├── backend/                ← Backend application (Node.js API)
+├── docs/                   ← Project documentation files
+│   ├── ARCHITECTURE.md
+│   ├── API_Design.md
+│   ├── Design.md
+│   ├── PROJECT_MAP.md
+│   ├── PROJECT_CONTEXT.md
+│   ├── PROJECT_STATUS.md
+│   ├── SYSTEM_DEPENDENCY_MAP.md
+│   ├── implementation_plan.md
+│   └── requirements.md
+├── public/                 ← Frontend application files (SPA)
+│   ├── app.html
+│   ├── app.js
+│   ├── index.html
+│   ├── staff.html
+│   ├── style.css
+│   ├── component-diagram.html
+│   ├── component-diagram.css
+│   ├── assets/
+│   ├── bootstrap-5.3.8-dist/
+│   └── team/
 ├── README.md               ← Project overview + setup instructions
-├── requirements.md         ← Full functional & non-functional requirements
-├── implementation_plan.md  ← Original design plan (localStorage-only era)
-├── component-diagram.html  ← Architecture diagram (purpose unclear — NEEDS HUMAN DECISION)
-├── component-diagram.css   ← Styles for component-diagram.html
-│
-├── bootstrap-5.3.8-dist/   ← Local copy of Bootstrap 5 (CSS + JS)
-├── assets/
-│   ├── logo/               ← Barangay health center logos/branding
-│   └── photos/             ← Team or content photos
-└── team/
-    ├── RegineMae/          ← Team member folder (dev assets?)
-    ├── RizaJoy/
-    ├── beverly/
-    └── kerlJan/
+└── package.json            ← Root npm scripts (delegates to backend/)
 ```
 
 ---
@@ -269,17 +272,14 @@ c:\Combined\
 
 ---
 
-## Loose / Unknown Files (Needs Human Decision)
+## Legacy/Unknown Files
 
-| File | Size | Classification | Action Needed |
-|------|------|---------------|---------------|
-| `backend/refactor.js` | 1,799 bytes | Unknown — possibly a one-off migration script | Confirm safe to delete |
-| `backend/refactor1.js` | 4,358 bytes | Unknown — possibly a one-off migration script | Confirm safe to delete |
-| `component-diagram.html` | 3,549 bytes | Possibly an architecture visualization tool | Confirm purpose |
-| `component-diagram.css` | 2,618 bytes | Styles for the above | Confirm purpose |
-| `app_original.js` | 275,966 bytes | Previous version of app.js | Confirm safe to delete |
-| `index.html` | 32,870 bytes | May be legacy login page | Confirm if still used |
-| `team/` directory | — | Developer team assets | Confirm whether part of the app or just dev artifacts |
+| File | Classification | Status |
+|------|---------------|---------------|
+| `public/component-diagram.html` | Possibly an architecture visualization tool | Moved to public/ |
+| `public/component-diagram.css` | Styles for the above | Moved to public/ |
+| `public/index.html` | May be legacy login page | Moved to public/ |
+| `public/team/` directory | Developer team assets | Moved to public/ |
 
 ---
 
@@ -293,3 +293,14 @@ c:\Combined\
 | `backend/routes/residents.js` | FR-9 | Not Started |
 | `backend/routes/households.js` | FR-10 | Not Started |
 | `backend/routes/chronic.js` | FR-7 | Not Started |
+
+### `backend/models/Vaccine.js`
+| **Collection** | `vaccines` |
+| **Fields** | `name`, `description`, `isActive`, timestamps |
+
+### `backend/routes/vaccines.js` ? mounted at `/api/vaccines`
+| Method | Route | Auth | Role | Purpose |
+|---|---|---|---|---|
+| GET | `/` | JWT | Any | Get masterlist of vaccines |
+| POST | `/` | JWT | Midwife, Admin | Add new vaccine to masterlist |
+| DELETE | `/:id` | JWT | Midwife, Admin | Remove vaccine from masterlist |

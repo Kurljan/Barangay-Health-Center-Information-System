@@ -56,4 +56,4 @@ The system includes pre-loaded demo accounts for testing purposes:
 | **BHW** | `bhw` | `bhw123` |
 
 ## Documentation
-For full system details and requirements, refer to the [System Requirements Document](requirements.md).
+For full system details and requirements, refer to the [System Requirements Document](docs/requirements.md).

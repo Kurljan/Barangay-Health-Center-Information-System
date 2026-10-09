@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 /* ================================================================
    BHIS — Barangay Health Information System
    app.js — Full SPA Logic (Auth, Routing, CRUD, Reports, UI)
@@ -9,66 +9,61 @@
 // ================================================================
 
 const STORAGE = {
-  USERS:      'bhis_users',
-  SESSION:    'bhis_session',
-  PRENATAL:   'bhis_prenatal',
-  CHILDREN:   'bhis_children',
-  AUDIT:      'bhis_audit',
-  REPORTS:    'bhis_reports',
-  SCANNED:    'bhis_scanned_reports',
-  SETTINGS:   'bhis_settings',
+  USERS: 'bhis_users',
+  SESSION: 'bhis_session',
+  PRENATAL: 'bhis_prenatal',
+  CHILDREN: 'bhis_children',
+  AUDIT: 'bhis_audit',
+  REPORTS: 'bhis_reports',
+  SCANNED: 'bhis_scanned_reports',
+  SETTINGS: 'bhis_settings',
   DASH_PREFS: 'bhis_dash_prefs',
-  SEEDED:     'bhis_seeded_v2',
+  SEEDED: 'bhis_seeded_v2',
 };
 
 const Store = {
-  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch(e){return null;} },
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   arr(k) { const v = this.get(k); return Array.isArray(v) ? v : []; },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
   add(k, item) { const a = this.arr(k); a.push(item); this.set(k, a); },
-  update(k, id, payload) { 
-    const a = this.arr(k); 
-    const i = a.findIndex(x => x.id === id); 
-    if(i>-1) { a[i] = {...a[i], ...payload}; this.set(k, a); } 
+  update(k, id, payload) {
+    const a = this.arr(k);
+    const i = a.findIndex(x => x.id === id);
+    if (i > -1) { a[i] = { ...a[i], ...payload }; this.set(k, a); }
   },
-  remove(k, id) { 
-    const a = this.arr(k); 
-    this.set(k, a.filter(x => x.id !== id)); 
+  remove(k, id) {
+    const a = this.arr(k);
+    this.set(k, a.filter(x => x.id !== id));
   }
 };
 
-const VACCINE_SCHEDULE = [
-  { id: 'bcg',       name: 'BCG',              doses: [{ dose:1, dayOffset:0,   label:'At Birth'  }] },
-  { id: 'hepb',      name: 'Hepatitis B',       doses: [{ dose:1, dayOffset:0,   label:'At Birth'  }, { dose:2, dayOffset:42,  label:'6 weeks'  }, { dose:3, dayOffset:98,  label:'14 weeks' }] },
-  { id: 'dpt',       name: 'DPT (Pentavalent)', doses: [{ dose:1, dayOffset:42,  label:'6 weeks'  }, { dose:2, dayOffset:70,  label:'10 weeks' }, { dose:3, dayOffset:98,  label:'14 weeks' }] },
-  { id: 'opv',       name: 'OPV',               doses: [{ dose:1, dayOffset:42,  label:'6 weeks'  }, { dose:2, dayOffset:70,  label:'10 weeks' }, { dose:3, dayOffset:98,  label:'14 weeks' }] },
-  { id: 'rotavirus', name: 'Rotavirus',          doses: [{ dose:1, dayOffset:42,  label:'6 weeks'  }, { dose:2, dayOffset:70,  label:'10 weeks' }] },
-  { id: 'pcv',       name: 'PCV',               doses: [{ dose:1, dayOffset:42,  label:'6 weeks'  }, { dose:2, dayOffset:70,  label:'10 weeks' }, { dose:3, dayOffset:98,  label:'14 weeks' }] },
-  { id: 'mcv',       name: 'Measles (MCV)',      doses: [{ dose:1, dayOffset:274, label:'9 months' }] },
-];
+// Vaccine schedule loaded dynamically from DB — starts empty until admin adds vaccines
+let VACCINE_SCHEDULE = [];
 
-const TOTAL_VACCINE_DOSES = VACCINE_SCHEDULE.reduce((s, v) => s + v.doses.length, 0);
+let TOTAL_VACCINE_DOSES = 0;
 
 const ROUTES = {
-  'admin-dashboard':    ['Admin'],
-  'admin-users':        ['Admin'],
-  'admin-prenatal':     ['Admin'],
+  'admin-dashboard': ['Admin'],
+  'admin-users': ['Admin'],
+  'admin-prenatal': ['Admin'],
   'admin-immunization': ['Admin'],
-  'admin-reports':      ['Admin'],
-  'admin-audit':        ['Admin'],
-  'admin-settings':     ['Admin'],
-  'admin-profile':      ['Admin'],
-  'midwife-dashboard':  ['Midwife'],
-  'midwife-prenatal':   ['Midwife'],
-  'midwife-immunization':['Midwife'],
-  'midwife-reports':    ['Midwife'],
-  'midwife-profile':    ['Midwife'],
-  'bhw-dashboard':      ['BHW'],
-  'bhw-prenatal':       ['BHW'],
-  'bhw-children':       ['BHW'],
-  'bhw-profile':        ['BHW'],
+  'admin-reports': ['Admin'],
+  'admin-archives': ['Admin'],
+  'admin-audit': ['Admin'],
+  'admin-settings': ['Admin'],
+  'admin-profile': ['Admin'],
+  'midwife-dashboard': ['Midwife'],
+  'midwife-prenatal': ['Midwife'],
+  'midwife-immunization': ['Midwife'],
+  'midwife-reports': ['Midwife'],
+  'midwife-archives': ['Midwife'],
+  'midwife-profile': ['Midwife'],
+  'bhw-dashboard': ['BHW'],
+  'bhw-prenatal': ['BHW'],
+  'bhw-children': ['BHW'],
+  'bhw-profile': ['BHW'],
+  'bhw-profile': ['BHW'],
 };
-
 // ================================================================
 // SECTION 2: UTILITY FUNCTIONS
 // ================================================================
@@ -87,14 +82,14 @@ function fmtDate(d) {
   if (!d) return '—';
   const dt = new Date(d);
   if (isNaN(dt)) return '—';
-  return dt.toLocaleDateString('en-PH', { year:'numeric', month:'short', day:'numeric' });
+  return dt.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function fmtDT(d) {
   if (!d) return '—';
   const dt = new Date(d);
   if (isNaN(dt)) return '—';
-  return dt.toLocaleString('en-PH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  return dt.toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function daysDiff(a, b) {
@@ -114,15 +109,15 @@ function calcAOG(lmp) {
 function esc(s) {
   if (s == null) return '';
   return String(s)
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function todayStr() { return new Date().toISOString().split('T')[0]; }
 
 function monthName(n) {
-  return ['January','February','March','April','May','June',
-          'July','August','September','October','November','December'][n-1] || '';
+  return ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'][n - 1] || '';
 }
 
 
@@ -200,18 +195,18 @@ const Auth = {
         const data = JSON.parse(s);
         data.lastActivity = new Date().toISOString();
         sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
-      } catch(e) {}
+      } catch (e) { }
     }
   },
 
-  defaultRoute(role) { return { Admin:'admin-dashboard', Midwife:'midwife-dashboard', BHW:'bhw-dashboard' }[role] || 'admin-dashboard'; },
+  defaultRoute(role) { return { Admin: 'admin-dashboard', Midwife: 'midwife-dashboard', BHW: 'bhw-dashboard' }[role] || 'admin-dashboard'; },
 
   async handleLogin(e) {
     e.preventDefault();
     const uname = document.getElementById('login-username').value.trim();
-    const pw    = document.getElementById('login-password').value;
+    const pw = document.getElementById('login-password').value;
     const errEl = document.getElementById('login-error');
-    const btn   = document.getElementById('login-btn');
+    const btn = document.getElementById('login-btn');
 
     errEl.style.display = 'none';
     btn.disabled = true;
@@ -230,6 +225,7 @@ const Auth = {
         return;
       }
 
+      await Router.reloadVaccines();
       Router.navigate(Auth.defaultRoute(data.user.role));
     } catch (err) {
       errEl.textContent = err.message || 'Invalid username or password.';
@@ -274,10 +270,10 @@ const Auth = {
 
   async submitForceChange(e) {
     e.preventDefault();
-    const newPw  = document.getElementById('fcp-new').value;
+    const newPw = document.getElementById('fcp-new').value;
     const confPw = document.getElementById('fcp-confirm').value;
-    const errEl  = document.getElementById('fcp-error');
-    const btn    = document.getElementById('fcp-btn');
+    const errEl = document.getElementById('fcp-error');
+    const btn = document.getElementById('fcp-btn');
     errEl.style.display = 'none';
     if (newPw.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
     if (newPw !== confPw) { errEl.textContent = 'Passwords do not match.'; errEl.style.display = 'block'; return; }
@@ -306,16 +302,16 @@ const Auth = {
 
   async logout() {
     UI.confirm('Sign Out', 'Are you sure you want to log out of BHIS?', async () => {
-      try { await API.post('/auth/logout'); } catch(e) {}
+      try { await API.post('/auth/logout'); } catch (e) { }
       Auth.clearSession();
       document.getElementById('app-shell').style.display = 'none';
       document.getElementById('login-page').style.display = 'flex';
       const f = document.getElementById('login-form');
       if (f) f.reset();
-      
+
       const errEl = document.getElementById('login-error');
       if (errEl) errEl.style.display = 'none';
-      
+
       const btn = document.getElementById('login-btn');
       if (btn) {
         btn.disabled = false;
@@ -380,10 +376,10 @@ const Auth = {
 
   async submitResetPassword(e, token, uid) {
     e.preventDefault();
-    const newPw  = document.getElementById('reset-new').value;
+    const newPw = document.getElementById('reset-new').value;
     const confPw = document.getElementById('reset-confirm').value;
-    const errEl  = document.getElementById('reset-error');
-    const btn    = document.getElementById('reset-btn');
+    const errEl = document.getElementById('reset-error');
+    const btn = document.getElementById('reset-btn');
     errEl.style.display = 'none';
     if (newPw.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
     if (newPw !== confPw) { errEl.textContent = 'Passwords do not match.'; errEl.style.display = 'block'; return; }
@@ -427,14 +423,20 @@ const Imm = {
     VACCINE_SCHEDULE.forEach(v => {
       v.doses.forEach(d => {
         const due = new Date(dob.getTime() + d.dayOffset * 86400000);
-        const given = c.vaccines.find(cv => cv.vaccineId === v.id && cv.dose === d.dose);
+        const entry = c.vaccines.find(cv => cv.vaccineId === v.id && cv.dose === d.dose);
         const diffDays = (due - today) / 86400000;
         let status = 'upcoming';
-        if (given) status = 'given';
+        if (entry && (entry.status === 'Given' || !entry.status)) status = 'given';
+        else if (entry && entry.status === 'Scheduled') status = 'scheduled';
         else if (due < today) status = 'overdue';
         else if (diffDays <= 14) status = 'due';
-        rows.push({ vaccineId:v.id, vaccineName:v.name, dose:d.dose, doseLabel:d.label,
-          dueDate:due.toISOString().split('T')[0], dateGiven:given?.dateGiven||null, status });
+        rows.push({
+          vaccineId: v.id, vaccineName: v.name, dose: d.dose, doseLabel: d.label,
+          dueDate: due.toISOString().split('T')[0],
+          dateGiven: (entry && status === 'given') ? (entry.date || entry.dateGiven || null) : null,
+          dateScheduled: (entry && status === 'scheduled') ? (entry.date || null) : null,
+          status
+        });
       });
     });
     return rows;
@@ -446,7 +448,7 @@ const Imm = {
     const opts = [];
     VACCINE_SCHEDULE.forEach(v => v.doses.forEach(d => {
       if (!c.vaccines.find(cv => cv.vaccineId === v.id && cv.dose === d.dose))
-        opts.push({ vaccineId:v.id, dose:d.dose, label:`${v.name} — Dose ${d.dose} (${d.label})` });
+        opts.push({ vaccineId: v.id, dose: d.dose, label: `${v.name} — Dose ${d.dose} (${d.label})` });
     }));
     return opts;
   },
@@ -457,12 +459,12 @@ const Imm = {
 // ================================================================
 
 const State = {
-  cache:     {},
-  prenatal:  { page:1, search:'', filter:'all' },
-  children:  { page:1, search:'', filter:'all' },
-  users:     { page:1, search:'', filter:'all' },
-  audit:     { page:1, search:'', filterAction:'all', dateFrom:'', dateTo:'' },
-  reports:   { tab:'generate' },
+  cache: {},
+  prenatal: { page: 1, search: '', filter: 'all' },
+  children: { page: 1, search: '', filter: 'all' },
+  users: { page: 1, search: '', filter: 'all' },
+  audit: { page: 1, search: '', filterAction: 'all', dateFrom: '', dateTo: '' },
+  reports: { tab: 'generate' },
 };
 
 // ================================================================
@@ -474,12 +476,12 @@ const UI = {
 
   // ---- Toasts ----
   toast(msg, type = 'info', ms = 3800) {
-    const icons = { success:'✅', error:'❌', warning:'⚠️', info:'ℹ️' };
+    const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
     const id = uid();
     const el = document.createElement('div');
     el.className = `toast ${type}`;
     el.id = `t-${id}`;
-    el.innerHTML = `<span class="toast-icon">${icons[type]||icons.info}</span><span class="toast-message">${esc(msg)}</span><button class="toast-close" onclick="UI._rmToast('${id}')">✕</button>`;
+    el.innerHTML = `<span class="toast-icon">${icons[type] || icons.info}</span><span class="toast-message">${esc(msg)}</span><button class="toast-close" onclick="UI._rmToast('${id}')">✕</button>`;
     document.getElementById('toast-container').appendChild(el);
     setTimeout(() => UI._rmToast(id), ms);
   },
@@ -492,7 +494,7 @@ const UI = {
   // ---- Modal ----
   showModal(html, opts = {}) {
     const ov = document.getElementById('modal-overlay');
-    const c  = document.getElementById('modal-container');
+    const c = document.getElementById('modal-container');
     const sz = opts.size === 'lg' ? 'modal-lg' : opts.size === 'sm' ? 'modal-sm' : '';
     c.innerHTML = `<div class="modal ${sz}">${html}</div>`;
     ov.style.display = 'flex';
@@ -512,10 +514,10 @@ const UI = {
   // ---- Confirm ----
   confirm(title, msg, cb, type = 'danger') {
     UI._pendingConfirm = cb;
-    const icons = { danger:'🗑️', warning:'⚠️', info:'ℹ️' };
+    const icons = { danger: '🗑️', warning: '⚠️', info: 'ℹ️' };
     UI.showModal(`
       <div class="confirm-body">
-        <div class="confirm-icon ${type}">${icons[type]||'❓'}</div>
+        <div class="confirm-icon ${type}">${icons[type] || '❓'}</div>
         <h3>${esc(title)}</h3>
         <p>${esc(msg)}</p>
       </div>
@@ -523,7 +525,7 @@ const UI = {
         <button class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
         <button class="btn btn-${type === 'warning' ? 'outline' : 'danger'}" onclick="UI._doConfirm()">Confirm</button>
       </div>
-    `, { size:'sm' });
+    `, { size: 'sm' });
   },
 
   _doConfirm() {
@@ -535,8 +537,8 @@ const UI = {
   // ---- Sidebar ----
   renderSidebar(session) {
     const { role, name, profilePhoto } = session;
-    document.getElementById('sidebar-name').textContent   = name;
-    document.getElementById('sidebar-role').textContent   = role;
+    document.getElementById('sidebar-name').textContent = name;
+    document.getElementById('sidebar-role').textContent = role;
     const avatarEl = document.getElementById('sidebar-avatar');
     if (profilePhoto) {
       avatarEl.style.backgroundImage = `url('${profilePhoto}')`;
@@ -553,42 +555,44 @@ const UI = {
 
     const navMap = {
       Admin: [
-        { type:'section', label:'Main' },
-        { route:'admin-dashboard',    label:'Dashboard',        icon:'layout-dashboard' },
-        { type:'section', label:'Clinical' },
-        { route:'admin-prenatal',     label:'Prenatal Care',    icon:'heart-pulse' },
-        { route:'admin-immunization', label:'Child Immunization',icon:'syringe' },
-        { route:'admin-reports',      label:'Reports',          icon:'file-bar-chart' },
-        { type:'section', label:'Administration' },
-        { route:'admin-users',        label:'User Management',  icon:'users' },
-        { route:'admin-audit',        label:'Audit Logs',       icon:'shield-check' },
-        { route:'admin-settings',     label:'System Settings',  icon:'settings' },
-        { type:'section', label:'Account' },
-        { route:'admin-profile',      label:'My Profile',       icon:'user-circle' },
+        { type: 'section', label: 'Main' },
+        { route: 'admin-dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+        { type: 'section', label: 'Clinical' },
+        { route: 'admin-prenatal', label: 'Prenatal Care', icon: 'heart-pulse' },
+        { route: 'admin-immunization', label: 'Child Immunization', icon: 'syringe' },
+        { route: 'admin-reports', label: 'Reports', icon: 'file-bar-chart' },
+        { route: 'admin-archives', label: 'Data Archives', icon: 'archive' },
+        { type: 'section', label: 'Administration' },
+        { route: 'admin-users', label: 'User Management', icon: 'users' },
+        { route: 'admin-audit', label: 'Audit Logs', icon: 'shield-check' },
+        { route: 'admin-settings', label: 'System Settings', icon: 'settings' },
+        { type: 'section', label: 'Account' },
+        { route: 'admin-profile', label: 'My Profile', icon: 'user-circle' },
       ],
       Midwife: [
-        { type:'section', label:'Main' },
-        { route:'midwife-dashboard',    label:'Dashboard',        icon:'layout-dashboard' },
-        { type:'section', label:'Clinical' },
-        { route:'midwife-prenatal',     label:'Prenatal Care',    icon:'heart-pulse' },
-        { route:'midwife-immunization', label:'Child Immunization',icon:'syringe' },
-        { route:'midwife-reports',      label:'Reports',          icon:'file-bar-chart' },
-        { type:'section', label:'Account' },
-        { route:'midwife-profile',      label:'My Profile',       icon:'user-circle' },
+        { type: 'section', label: 'Main' },
+        { route: 'midwife-dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+        { type: 'section', label: 'Clinical' },
+        { route: 'midwife-prenatal', label: 'Prenatal Care', icon: 'heart-pulse' },
+        { route: 'midwife-immunization', label: 'Child Immunization', icon: 'syringe' },
+        { route: 'midwife-reports', label: 'Reports', icon: 'file-bar-chart' },
+        { route: 'midwife-archives', label: 'Data Archives', icon: 'archive' },
+        { type: 'section', label: 'Account' },
+        { route: 'midwife-profile', label: 'My Profile', icon: 'user-circle' },
       ],
       BHW: [
-        { type:'section', label:'Main' },
-        { route:'bhw-dashboard', label:'Dashboard',         icon:'layout-dashboard' },
-        { type:'section', label:'Clinical Records' },
-        { route:'bhw-prenatal',  label:'Prenatal Records',  icon:'heart-pulse' },
-        { route:'bhw-children',  label:'Search Children',   icon:'search' },
-        { type:'section', label:'Account' },
-        { route:'bhw-profile',   label:'My Profile',        icon:'user-circle' },
+        { type: 'section', label: 'Main' },
+        { route: 'bhw-dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+        { type: 'section', label: 'Clinical Records' },
+        { route: 'bhw-prenatal', label: 'Prenatal Records', icon: 'heart-pulse' },
+        { route: 'bhw-children', label: 'Search Children', icon: 'search' },
+        { type: 'section', label: 'Account' },
+        { route: 'bhw-profile', label: 'My Profile', icon: 'user-circle' },
       ],
     };
 
     const current = Router.currentRoute;
-    const items   = navMap[role] || [];
+    const items = navMap[role] || [];
     document.getElementById('sidebar-nav').innerHTML = items.map(item => {
       if (item.type === 'section') return `<div class="nav-section-label">${item.label}</div>`;
       const active = current === item.route ? 'active' : '';
@@ -615,20 +619,20 @@ const UI = {
     const total = arr.length;
     const totalPages = Math.max(1, Math.ceil(total / perPage));
     const pg = Math.min(Math.max(1, page), totalPages);
-    return { items: arr.slice((pg-1)*perPage, pg*perPage), page:pg, totalPages, total };
+    return { items: arr.slice((pg - 1) * perPage, pg * perPage), page: pg, totalPages, total };
   },
 
   paginationHtml(page, totalPages, fnName) {
     if (totalPages <= 1) return '';
     let h = '<div class="pagination">';
-    h += `<button class="page-btn" ${page===1?'disabled':''} onclick="${fnName}(${page-1})">‹</button>`;
+    h += `<button class="page-btn" ${page === 1 ? 'disabled' : ''} onclick="${fnName}(${page - 1})">‹</button>`;
     for (let i = 1; i <= totalPages; i++) {
-      if (i===1 || i===totalPages || Math.abs(i-page)<=1)
-        h += `<button class="page-btn ${i===page?'active':''}" onclick="${fnName}(${i})">${i}</button>`;
-      else if (Math.abs(i-page)===2)
+      if (i === 1 || i === totalPages || Math.abs(i - page) <= 1)
+        h += `<button class="page-btn ${i === page ? 'active' : ''}" onclick="${fnName}(${i})">${i}</button>`;
+      else if (Math.abs(i - page) === 2)
         h += `<button class="page-btn" disabled>…</button>`;
     }
-    h += `<button class="page-btn" ${page===totalPages?'disabled':''} onclick="${fnName}(${page+1})">›</button>`;
+    h += `<button class="page-btn" ${page === totalPages ? 'disabled' : ''} onclick="${fnName}(${page + 1})">›</button>`;
     return h + '</div>';
   },
 
@@ -655,9 +659,34 @@ const UI = {
 const Router = {
   currentRoute: null,
 
-  init() {
+  async init() {
+    // Load vaccine masterlist from DB (requires auth token)
+    await this.reloadVaccines();
     window.addEventListener('hashchange', () => this.resolve());
     this.resolve();
+  },
+
+  async reloadVaccines() {
+    try {
+      const s = sessionStorage.getItem(STORAGE.SESSION);
+      const token = s ? JSON.parse(s).token : null;
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch('/api/vaccines', { headers });
+      if (res.ok) {
+        const data = await res.json();
+        VACCINE_SCHEDULE = (data.vaccines || []).map(v => ({
+          id: v._id,
+          _id: v._id,
+          name: v.name,
+          description: v.description || '',
+          doses: v.doses || []
+        }));
+        TOTAL_VACCINE_DOSES = VACCINE_SCHEDULE.reduce((s, v) => s + v.doses.length, 0);
+      }
+    } catch (e) {
+      console.warn('Could not load vaccines from DB.', e);
+    }
   },
 
   navigate(route) {
@@ -712,23 +741,25 @@ const Router = {
     const rk = route; // routeKey passed to shared pages
 
     switch (route) {
-      case 'admin-dashboard':    Pages.adminDashboard(el, session); break;
-      case 'admin-users':        Pages.adminUsers(el, session); break;
-      case 'admin-audit':        Pages.adminAudit(el, session); break;
-      case 'admin-settings':     Pages.adminSettings(el, session); break;
-      case 'admin-prenatal':     Pages.prenatalPage(el, session, rk); break;
+      case 'admin-dashboard': Pages.adminDashboard(el, session); break;
+      case 'admin-users': Pages.adminUsers(el, session); break;
+      case 'admin-audit': Pages.adminAudit(el, session); break;
+      case 'admin-settings': Pages.adminSettings(el, session); break;
+      case 'admin-prenatal': Pages.prenatalPage(el, session, rk); break;
       case 'admin-immunization': Pages.immunizationPage(el, session, rk); break;
-      case 'admin-reports':      Pages.reportsPage(el, session, rk); break;
-      case 'admin-profile':      Pages.profilePage(el, session); break;
-      case 'midwife-dashboard':  Pages.midwifeDashboard(el, session); break;
-      case 'midwife-prenatal':   Pages.prenatalPage(el, session, rk); break;
-      case 'midwife-immunization':Pages.immunizationPage(el, session, rk); break;
-      case 'midwife-reports':    Pages.reportsPage(el, session, rk); break;
-      case 'midwife-profile':    Pages.profilePage(el, session); break;
-      case 'bhw-dashboard':      Pages.bhwDashboard(el, session); break;
-      case 'bhw-prenatal':       Pages.bhwPrenatal(el, session); break;
-      case 'bhw-children':       Pages.bhwChildren(el, session); break;
-      case 'bhw-profile':        Pages.profilePage(el, session); break;
+      case 'admin-reports': Pages.reportsPage(el, session, rk); break;
+      case 'admin-archives': Pages.archivesPage(el, session, rk); break;
+      case 'admin-profile': Pages.profilePage(el, session); break;
+      case 'midwife-dashboard': Pages.midwifeDashboard(el, session); break;
+      case 'midwife-prenatal': Pages.prenatalPage(el, session, rk); break;
+      case 'midwife-immunization': Pages.immunizationPage(el, session, rk); break;
+      case 'midwife-reports': Pages.reportsPage(el, session, rk); break;
+      case 'midwife-archives': Pages.archivesPage(el, session, rk); break;
+      case 'midwife-profile': Pages.profilePage(el, session); break;
+      case 'bhw-dashboard': Pages.bhwDashboard(el, session); break;
+      case 'bhw-prenatal': Pages.bhwPrenatal(el, session); break;
+      case 'bhw-children': Pages.bhwChildren(el, session); break;
+      case 'bhw-profile': Pages.profilePage(el, session); break;
       default: Pages.adminDashboard(el, session);
     }
     if (window.lucide) lucide.createIcons();
@@ -743,7 +774,7 @@ const Router = {
 function isPrenatalOverdue(p) {
   if (p.status === 'Delivered' || p.archived) return false;
   if (!p.visits.length) return daysDiff(p.createdAt, new Date()) > 28;
-  const last = [...p.visits].sort((a,b) => new Date(b.date)-new Date(a.date))[0];
+  const last = [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date))[0];
   return daysDiff(last.date, new Date()) > 28;
 }
 
@@ -773,7 +804,7 @@ const Pages = {
       prenatal = (pRes.records || []).filter(p => !p.archived);
       children = (cRes.records || []).filter(c => !c.archived);
       logs = lRes.logs || [];
-      
+
       activeUsers = users.filter(u => u.status === 'Active').length;
       overdueVaccine = children.filter(c => Imm.isOverdue(c)).length;
       highRiskCount = prenatal.filter(p => p.highRisk).length;
@@ -781,7 +812,7 @@ const Pages = {
       el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error: ${esc(err.message)}</div></div>`;
       return;
     }
-    const prefs = State.cache.dashPrefs || { showUsers:true, showPrenatal:true, showChildren:true, showAlerts:true };
+    const prefs = State.cache.dashPrefs || { showUsers: true, showPrenatal: true, showChildren: true, showAlerts: true };
 
     el.innerHTML = `
       <div class="page-header">
@@ -816,7 +847,7 @@ const Pages = {
             </div>
             ${logs.length ? logs.map(l => `
               <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:flex-start;">
-                <span class="badge badge-${{'login':'active','logout':'archived','create':'midwife','edit':'info','view':'admin','archive':'warning','export':'accent'}[l.action]||'info'}">${l.action}</span>
+                <span class="badge badge-${{ 'login': 'active', 'logout': 'archived', 'create': 'midwife', 'edit': 'info', 'view': 'admin', 'archive': 'warning', 'export': 'accent' }[l.action] || 'info'}">${l.action}</span>
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:0.8rem;font-weight:600;">${esc(l.username)} <span class="text-muted">(${l.role})</span></div>
                   <div class="text-muted">${esc(l.target)}</div>
@@ -830,17 +861,17 @@ const Pages = {
               <span class="section-title">User Summary by Role</span>
               <button class="btn btn-outline btn-sm" onclick="Router.navigate('admin-users')">Manage</button>
             </div>
-            ${['Admin','Midwife','BHW'].map(role => {
-              const cnt = users.filter(u => u.role===role && u.status==='Active').length;
-              return `<div style="padding:11px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+            ${['Admin', 'Midwife', 'BHW'].map(role => {
+      const cnt = users.filter(u => u.role === role && u.status === 'Active').length;
+      return `<div style="padding:11px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
                 <span class="badge badge-${role.toLowerCase()}">${role}</span>
                 <strong>${cnt} active</strong></div>`;
-            }).join('')}
+    }).join('')}
             <div style="padding:11px 0;display:flex;align-items:center;justify-content:space-between;">
               <span class="text-muted">Archived accounts</span>
-              <strong>${users.filter(u=>u.status==='Archived').length}</strong>
+              <strong>${users.filter(u => u.status === 'Archived').length}</strong>
             </div>
-            ${highRiskCount ? `<div class="alert alert-danger" style="margin:12px 0 0;">⚠️ <strong>${highRiskCount}</strong> high-risk prenatal patient${highRiskCount>1?'s':''}</div>` : ''}
+            ${highRiskCount ? `<div class="alert alert-danger" style="margin:12px 0 0;">⚠️ <strong>${highRiskCount}</strong> high-risk prenatal patient${highRiskCount > 1 ? 's' : ''}</div>` : ''}
           </div>
         </div>
 
@@ -870,8 +901,12 @@ const Pages = {
     if (State.users.search) params.set('search', State.users.search);
     if (State.users.filter !== 'all') params.set('role', State.users.filter);
 
-    el.innerHTML = `<div class="page-header"><h1>User Management</h1><p>Create, update, and manage all system user accounts and roles.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showCreateUserModal()"><i data-lucide="user-plus"></i> Add User</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
-    if (window.lucide) lucide.createIcons();
+    const isRefresh = !!el.querySelector('.search-input');
+
+    if (!isRefresh) {
+      el.innerHTML = `<div class="page-header"><h1>User Management</h1><p>Create, update, and manage all system user accounts and roles.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showCreateUserModal()"><i data-lucide="user-plus"></i> Add User</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      if (window.lucide) lucide.createIcons();
+    }
 
     let items = [], total = 0, pg = page, totalPages = 1;
     try {
@@ -881,10 +916,15 @@ const Pages = {
       pg = data.page || page;
       totalPages = data.pages || 1;
       State.cache.users = items; // Store in cache for modals
-    } catch(err) {
+    } catch (err) {
       el.innerHTML = `<div class="page-header"><h1>User Management</h1></div><div class="page-content"><div class="alert alert-danger">⚠️ Failed to load users: ${esc(err.message)}</div></div>`;
       return;
     }
+
+    const activeEl = document.activeElement;
+    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const selStart = wasSearchFocused ? activeEl.selectionStart : null;
+    const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
 
     el.innerHTML = `
       <div class="page-header">
@@ -901,13 +941,13 @@ const Pages = {
             <div class="search-input-wrapper">
               <span class="search-icon"><i data-lucide="search"></i></span>
               <input type="text" class="search-input" placeholder="Search name or username…" value="${esc(State.users.search)}"
-                oninput="State.users.search=this.value;Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1)">
+                oninput="State.users.search=this.value; clearTimeout(window._usrTmr); window._usrTmr=setTimeout(()=>Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1), 300);">
             </div>
             <div class="radio-pills" onchange="State.users.filter=event.target.value;Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <input type="radio" name="uf-filter" id="uf-all" value="all" ${State.users.filter==='all'?'checked':''}><label for="uf-all">All Roles</label>
-              <input type="radio" name="uf-filter" id="uf-admin" value="Admin" ${State.users.filter==='Admin'?'checked':''}><label for="uf-admin">Admin</label>
-              <input type="radio" name="uf-filter" id="uf-mw" value="Midwife" ${State.users.filter==='Midwife'?'checked':''}><label for="uf-mw">Midwife</label>
-              <input type="radio" name="uf-filter" id="uf-bhw" value="BHW" ${State.users.filter==='BHW'?'checked':''}><label for="uf-bhw">BHW</label>
+              <input type="radio" name="uf-filter" id="uf-all" value="all" ${State.users.filter === 'all' ? 'checked' : ''}><label for="uf-all">All Roles</label>
+              <input type="radio" name="uf-filter" id="uf-admin" value="Admin" ${State.users.filter === 'Admin' ? 'checked' : ''}><label for="uf-admin">Admin</label>
+              <input type="radio" name="uf-filter" id="uf-mw" value="Midwife" ${State.users.filter === 'Midwife' ? 'checked' : ''}><label for="uf-mw">Midwife</label>
+              <input type="radio" name="uf-filter" id="uf-bhw" value="BHW" ${State.users.filter === 'BHW' ? 'checked' : ''}><label for="uf-bhw">BHW</label>
             </div>
           </div>
           <div style="overflow-x:auto;">
@@ -919,14 +959,14 @@ const Pages = {
                     <td><strong>${esc(u.name)}</strong></td>
                     <td><code>${esc(u.username)}</code></td>
                     <td><span class="badge badge-${u.role.toLowerCase()}">${u.role}</span></td>
-                    <td class="text-muted">${esc(u.contact||'—')}</td>
-                    <td><span class="badge badge-${u.status==='Active'?'active':'archived'}">${u.status}</span></td>
+                    <td class="text-muted">${esc(u.contact || '—')}</td>
+                    <td><span class="badge badge-${u.status === 'Active' ? 'active' : 'archived'}">${u.status}</span></td>
                     <td class="text-muted" style="font-size:0.78rem;">${u.lastLogin ? fmtDT(u.lastLogin) : 'Never'}</td>
                     <td>
                       <div style="display:flex;gap:5px;flex-wrap:nowrap;">
                         <button class="btn btn-outline btn-sm" onclick="Pages.showEditUserModal('${u.id}')">Edit</button>
                         <button class="btn btn-outline btn-sm" onclick="Pages.showResetPwModal('${u.id}')">Reset PW</button>
-                        ${u.id !== session.id ? `<button class="btn btn-${u.status==='Active'?'danger':'outline'} btn-sm" onclick="Pages.toggleUserStatus('${u.id}','${rk_esc(session)}')">${u.status==='Active'?'Archive':'Restore'}</button>` : ''}
+                        ${u.id !== session.id ? `<button class="btn btn-${u.status === 'Active' ? 'danger' : 'outline'} btn-sm" onclick="Pages.toggleUserStatus('${u.id}','${rk_esc(session)}')">${u.status === 'Active' ? 'Archive' : 'Restore'}</button>` : ''}
                       </div>
                     </td>
                   </tr>`).join('') : `<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">👤</div><p>No users found</p></div></td></tr>`}
@@ -941,6 +981,14 @@ const Pages = {
       </div>`;
     window._UPg = p => Pages._usersPage(el, session, p);
     if (window.lucide) lucide.createIcons();
+
+    if (wasSearchFocused) {
+      const newSearch = el.querySelector('.search-input');
+      if (newSearch) {
+        newSearch.focus();
+        try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }
+      }
+    }
   },
 
   showCreateUserModal() {
@@ -1003,14 +1051,14 @@ const Pages = {
 
   async createUser(e) {
     e.preventDefault();
-    const name    = document.getElementById('cu-name').value.trim();
-    const username= document.getElementById('cu-uname').value.trim().toLowerCase();
-    const password= document.getElementById('cu-pw').value;
+    const name = document.getElementById('cu-name').value.trim();
+    const username = document.getElementById('cu-uname').value.trim().toLowerCase();
+    const password = document.getElementById('cu-pw').value;
     const roleRadio = document.querySelector('input[name="cu-role-radio"]:checked');
-    const role    = roleRadio ? roleRadio.value : '';
+    const role = roleRadio ? roleRadio.value : '';
     const contact = document.getElementById('cu-contact').value.trim();
-    const email   = (document.getElementById('cu-email')?.value || '').trim();
-    
+    const email = (document.getElementById('cu-email')?.value || '').trim();
+
     if (!role) { UI.toast('Please select a role.', 'error'); return; }
 
     UI.confirm('Create User', `Are you sure you want to create user "${name}"?`, async () => {
@@ -1021,7 +1069,7 @@ const Pages = {
         UI.closeModal();
         UI.toast(`User "${name}" created successfully!`, 'success');
         await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), 1);
-      } catch(err) {
+      } catch (err) {
         UI.toast('Error: ' + err.message, 'error');
         if (btn) { btn.disabled = false; btn.textContent = 'Create User'; }
       }
@@ -1052,24 +1100,24 @@ const Pages = {
             <label>Role <span class="req">*</span></label>
             <div style="display:flex;gap:15px;margin-top:6px;">
               <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                <input type="radio" name="eu-role-radio" value="Admin" ${u.role==='Admin'?'checked':''} required> Admin
+                <input type="radio" name="eu-role-radio" value="Admin" ${u.role === 'Admin' ? 'checked' : ''} required> Admin
               </label>
               <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                <input type="radio" name="eu-role-radio" value="Midwife" ${u.role==='Midwife'?'checked':''}> Midwife
+                <input type="radio" name="eu-role-radio" value="Midwife" ${u.role === 'Midwife' ? 'checked' : ''}> Midwife
               </label>
               <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                <input type="radio" name="eu-role-radio" value="BHW" ${u.role==='BHW'?'checked':''}> BHW
+                <input type="radio" name="eu-role-radio" value="BHW" ${u.role === 'BHW' ? 'checked' : ''}> BHW
               </label>
             </div>
           </div>
           <div class="form-group">
             <label>Contact</label>
-            <input type="text" class="form-control" id="eu-contact" value="${esc(u.contact||'')}">
+            <input type="text" class="form-control" id="eu-contact" value="${esc(u.contact || '')}">
           </div>
         </div>
         <div class="form-group">
           <label>Email Address <span style="font-size:0.72rem;color:var(--text-muted);font-weight:400;">(needed for email reset link)</span></label>
-          <input type="email" class="form-control" id="eu-email" value="${esc(u.email||'')}" placeholder="user@example.com">
+          <input type="email" class="form-control" id="eu-email" value="${esc(u.email || '')}" placeholder="user@example.com">
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
@@ -1081,12 +1129,12 @@ const Pages = {
 
   async updateUser(e, userId) {
     e.preventDefault();
-    const name    = document.getElementById('eu-name').value.trim();
+    const name = document.getElementById('eu-name').value.trim();
     const roleRadio = document.querySelector('input[name="eu-role-radio"]:checked');
-    const role    = roleRadio ? roleRadio.value : '';
+    const role = roleRadio ? roleRadio.value : '';
     const contact = document.getElementById('eu-contact').value.trim();
-    const email   = (document.getElementById('eu-email')?.value || '').trim();
-    
+    const email = (document.getElementById('eu-email')?.value || '').trim();
+
     UI.confirm('Update User', `Are you sure you want to save changes for "${name}"?`, async () => {
       const btn = e.target.querySelector('[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
@@ -1095,7 +1143,7 @@ const Pages = {
         UI.closeModal();
         UI.toast('User updated successfully!', 'success');
         await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
-      } catch(err) {
+      } catch (err) {
         UI.toast('Error: ' + err.message, 'error');
         if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
       }
@@ -1165,7 +1213,7 @@ const Pages = {
     document.getElementById('rtab-email').classList.toggle('active', tab === 'email');
     document.getElementById('rtab-temp').classList.toggle('active', tab === 'temp');
     document.getElementById('rpanel-email').style.display = tab === 'email' ? '' : 'none';
-    document.getElementById('rpanel-temp').style.display  = tab === 'temp'  ? '' : 'none';
+    document.getElementById('rpanel-temp').style.display = tab === 'temp' ? '' : 'none';
   },
 
   async sendResetEmail(userId) {
@@ -1226,13 +1274,13 @@ const Pages = {
     UI.confirm(
       toArchive ? 'Archive User' : 'Restore User',
       toArchive ? `Archive "${u.name}"? They will no longer be able to log in.`
-                : `Restore "${u.name}"? They will regain access to the system.`,
+        : `Restore "${u.name}"? They will regain access to the system.`,
       async () => {
         try {
           await API.put('/users/' + userId, { status: toArchive ? 'Archived' : 'Active' });
-          UI.toast(`"${u.name}" ${toArchive?'archived':'restored'}.`, 'success');
+          UI.toast(`"${u.name}" ${toArchive ? 'archived' : 'restored'}.`, 'success');
           await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
-        } catch(err) {
+        } catch (err) {
           UI.toast('Error: ' + err.message, 'error');
         }
       },
@@ -1253,8 +1301,25 @@ const Pages = {
     if (State.audit.dateFrom) params.set('dateFrom', State.audit.dateFrom);
     if (State.audit.dateTo) params.set('dateTo', State.audit.dateTo);
 
-    el.innerHTML = `<div class="page-header"><h1>Audit Logs</h1><p>Complete chronological record of all system actions for accountability.</p></div><div class="page-content"><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
-    if (window.lucide) lucide.createIcons();
+    const isRefresh = !!el.querySelector('.search-input');
+    const activeEl = document.activeElement;
+    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const selStart = wasSearchFocused ? activeEl.selectionStart : null;
+    const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
+
+    if (!isRefresh) {
+      el.innerHTML = `<div class="page-header"><h1>Audit Logs</h1><p>Complete chronological record of all system actions for accountability.</p></div><div class="page-content"><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      if (window.lucide) lucide.createIcons();
+
+      if (wasSearchFocused) {
+        const newSearch = el.querySelector('.search-input');
+        if (newSearch) {
+          newSearch.focus();
+          try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }
+        }
+      }
+    }
+
 
     let items = [], total = 0, pg = page, totalPages = 1;
     try {
@@ -1263,12 +1328,12 @@ const Pages = {
       total = data.total || 0;
       pg = data.page || page;
       totalPages = data.pages || 1;
-    } catch(err) {
+    } catch (err) {
       el.innerHTML = `<div class="page-header"><h1>Audit Logs</h1></div><div class="page-content"><div class="alert alert-danger">⚠️ Failed to load audit logs: ${esc(err.message)}</div></div>`;
       return;
     }
 
-    const actColor = { login:'active', logout:'archived', create:'midwife', edit:'info', view:'admin', archive:'warning', export:'accent', delete:'danger' };
+    const actColor = { login: 'active', logout: 'archived', create: 'midwife', edit: 'info', view: 'admin', archive: 'warning', export: 'accent', delete: 'danger' };
 
     el.innerHTML = `
       <div class="page-header">
@@ -1289,12 +1354,12 @@ const Pages = {
             <div class="search-input-wrapper">
               <span class="search-icon"><i data-lucide="search"></i></span>
               <input type="text" class="search-input" placeholder="Search user, action, or target…" value="${esc(State.audit.search)}"
-                oninput="State.audit.search=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+                oninput="State.audit.search=this.value; clearTimeout(window._sTmr); window._sTmr=setTimeout(()=>Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1), 300);">
             </div>
             <div class="radio-pills" onchange="State.audit.filterAction=event.target.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <input type="radio" name="af-filter" id="af-all" value="all" ${State.audit.filterAction==='all'?'checked':''}><label for="af-all">All Actions</label>
-              ${['login','logout','create','edit','view','archive','export','delete'].map(a =>
-                `<input type="radio" name="af-filter" id="af-${a}" value="${a}" ${State.audit.filterAction===a?'checked':''}><label for="af-${a}">${a.charAt(0).toUpperCase()+a.slice(1)}</label>`).join('')}
+              <input type="radio" name="af-filter" id="af-all" value="all" ${State.audit.filterAction === 'all' ? 'checked' : ''}><label for="af-all">All Actions</label>
+              ${['login', 'logout', 'create', 'edit', 'view', 'archive', 'export', 'delete'].map(a =>
+      `<input type="radio" name="af-filter" id="af-${a}" value="${a}" ${State.audit.filterAction === a ? 'checked' : ''}><label for="af-${a}">${a.charAt(0).toUpperCase() + a.slice(1)}</label>`).join('')}
             </div>
             <div class="date-range-wrapper">
               <input type="date" value="${State.audit.dateFrom}" title="From date"
@@ -1312,8 +1377,8 @@ const Pages = {
                   <tr>
                     <td class="text-muted" style="font-size:0.76rem;white-space:nowrap;">${fmtDT(l.timestamp)}</td>
                     <td><strong>${esc(l.username)}</strong></td>
-                    <td><span class="badge badge-${(l.role||'').toLowerCase()}">${l.role}</span></td>
-                    <td><span class="badge badge-${actColor[l.action]||'info'}">${l.action}</span></td>
+                    <td><span class="badge badge-${(l.role || '').toLowerCase()}">${l.role}</span></td>
+                    <td><span class="badge badge-${actColor[l.action] || 'info'}">${l.action}</span></td>
                     <td>${esc(l.target)}</td>
                     <td class="text-muted" style="font-size:0.78rem;">${esc(l.details)}</td>
                   </tr>`).join('') : `<tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon">📋</div><p>No audit logs found</p></div></td></tr>`}
@@ -1341,22 +1406,22 @@ const Pages = {
     try {
       const data = await API.get('/audit?' + params);
       logs = data.logs || [];
-    } catch(e) {
+    } catch (e) {
       UI.toast('Failed to fetch logs for export.', 'error');
       return;
     }
-    
-    const settings = Store.get(STORAGE.SETTINGS)||{};
+
+    const settings = Store.get(STORAGE.SETTINGS) || {};
     if (!window.jspdf) { UI.toast('PDF library not loaded. Check internet connection.', 'error'); return; }
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation:'landscape' });
-    doc.setFontSize(13); doc.text(`${settings.healthCenterName||'Health Center'} — System Audit Log`, 14, 14);
-    doc.setFontSize(9);  doc.text(`Generated: ${fmtDT(new Date().toISOString())} | ${settings.barangayName||''}`, 14, 21);
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(13); doc.text(`${settings.healthCenterName || 'Health Center'} — System Audit Log`, 14, 14);
+    doc.setFontSize(9); doc.text(`Generated: ${fmtDT(new Date().toISOString())} | ${settings.barangayName || ''}`, 14, 21);
     doc.autoTable({
-      startY:26, styles:{fontSize:7.5},
-      headStyles:{fillColor:[13,115,119]},
-      head:[['Timestamp','Username','Role','Action','Target','Details']],
-      body: logs.map(l=>[fmtDT(l.timestamp),l.username,l.role,l.action,l.target,l.details]),
+      startY: 26, styles: { fontSize: 7.5 },
+      headStyles: { fillColor: [13, 115, 119] },
+      head: [['Timestamp', 'Username', 'Role', 'Action', 'Target', 'Details']],
+      body: logs.map(l => [fmtDT(l.timestamp), l.username, l.role, l.action, l.target, l.details]),
     });
     doc.save('bhis-audit-log.pdf');
     UI.toast('Audit log exported to PDF!', 'success');
@@ -1373,14 +1438,14 @@ const Pages = {
     try {
       const data = await API.get('/audit?' + params);
       logs = data.logs || [];
-    } catch(e) {
+    } catch (e) {
       UI.toast('Failed to fetch logs for export.', 'error');
       return;
     }
-    
+
     if (!window.XLSX) { UI.toast('Excel library not loaded.', 'error'); return; }
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(logs.map(l=>({ Timestamp:fmtDT(l.timestamp), Username:l.username, Role:l.role, Action:l.action, Target:l.target, Details:l.details })));
+    const ws = XLSX.utils.json_to_sheet(logs.map(l => ({ Timestamp: fmtDT(l.timestamp), Username: l.username, Role: l.role, Action: l.action, Target: l.target, Details: l.details })));
     XLSX.utils.book_append_sheet(wb, ws, 'Audit Log');
     XLSX.writeFile(wb, 'bhis-audit-log.csv');
     UI.toast('Audit log exported to CSV!', 'success');
@@ -1396,7 +1461,7 @@ const Pages = {
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
           <button type="submit" class="btn btn-danger">Clear Logs</button>
         </div>
-      </form>`, { size:'sm' });
+      </form>`, { size: 'sm' });
   },
 
   async clearOldLogs(e) {
@@ -1404,13 +1469,13 @@ const Pages = {
     const cutoff = document.getElementById('cl-date').value;
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Clearing…'; }
-    
+
     try {
       const res = await API.delete('/audit/clear', { beforeDate: cutoff });
       UI.closeModal();
       UI.toast(res.message || 'Old logs cleared.', 'success');
       await Pages._auditPage(document.getElementById('main-content'), Auth.getSession(), 1);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Clear Logs'; }
     }
@@ -1419,9 +1484,124 @@ const Pages = {
   // ──────────────────────────────────────────────────────────────
   // ADMIN: SYSTEM SETTINGS
   // ──────────────────────────────────────────────────────────────
+
+  manageVaccinesModal() {
+    let listHtml = VACCINE_SCHEDULE.map(v =>
+      `<div style="padding:10px;border-bottom:1px solid var(--border);margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${esc(v.name)}</strong>
+          <div>
+            <button class="btn btn-outline btn-sm" onclick="Pages.editVaccineType('${v._id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="Pages.deleteVaccineType('${v._id}')">Remove</button>
+          </div>
+        </div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">
+          ${v.doses.length} dose(s): ${v.doses.map(d => `D${d.dose} (${d.dayOffset} days)`).join(', ')}
+        </div>
+      </div>`
+    ).join('');
+    if (!listHtml) listHtml = '<p class="text-muted">No vaccines registered in masterlist.</p>';
+
+    UI.showModal(`
+      <div class="modal-header">
+        <h2>Manage Vaccine Masterlist</h2>
+        <button class="modal-close" onclick="UI.closeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="max-height:300px;overflow-y:auto;margin-bottom:20px;border:1px solid var(--border);border-radius:6px;padding:10px;">
+          ${listHtml}
+        </div>
+        <h4>Add New Vaccine</h4>
+        <form onsubmit="Pages.addVaccineType(event)" novalidate>
+          <div class="form-group">
+            <label>Vaccine Name *</label>
+            <input type="text" class="form-control" id="new-vaccine-name" required placeholder="e.g. Polio">
+          </div>
+          <div class="form-group">
+            <label>Doses (Comma separated day offsets, e.g. 0, 42, 70)</label>
+            <input type="text" class="form-control" id="new-vaccine-doses" placeholder="e.g. 42, 70, 98">
+            <small class="text-muted">0 = At Birth, 42 = 6 weeks, 274 = 9 months</small>
+          </div>
+          <button type="submit" class="btn btn-dark" style="width:100%">Add Vaccine</button>
+        </form>
+      </div>
+    `);
+  },
+
+  editVaccineType(id) {
+    const v = VACCINE_SCHEDULE.find(x => x._id === id);
+    if (!v) return;
+    const offsets = v.doses.map(d => d.dayOffset).join(', ');
+    UI.showModal(`
+      <div class="modal-header">
+        <h2>Edit Vaccine: ${esc(v.name)}</h2>
+        <button class="modal-close" onclick="Pages.manageVaccinesModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="Pages.saveVaccineEdit(event, '${id}')" novalidate>
+          <div class="form-group">
+            <label>Vaccine Name *</label>
+            <input type="text" class="form-control" id="edit-vaccine-name" value="${esc(v.name)}" required>
+          </div>
+          <div class="form-group">
+            <label>Doses (Comma separated day offsets)</label>
+            <input type="text" class="form-control" id="edit-vaccine-doses" value="${offsets}">
+            <small class="text-muted">e.g. 0, 42, 70</small>
+          </div>
+          <button type="submit" class="btn btn-dark" style="width:100%">Save Changes</button>
+        </form>
+      </div>
+    `);
+  },
+
+  async saveVaccineEdit(e, id) {
+    e.preventDefault();
+    const name = document.getElementById('edit-vaccine-name').value;
+    const doseStr = document.getElementById('edit-vaccine-doses').value;
+    const offsets = doseStr ? doseStr.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x)) : [0];
+    const doses = offsets.map((off, i) => ({ dose: i + 1, dayOffset: off, label: off + ' days' }));
+    try {
+      await API.put('/vaccines/' + id, { name, doses });
+      UI.toast('Vaccine updated');
+      await Router.reloadVaccines();
+      Pages.manageVaccinesModal();
+    } catch (err) {
+      UI.toast(err.message, 'error');
+    }
+  },
+
+  async deleteVaccineType(id) {
+    if (!confirm('Remove this vaccine from the system masterlist?')) return;
+    try {
+      await API.delete('/vaccines/' + id);
+      UI.toast('Vaccine removed');
+      await Router.reloadVaccines(); // Refresh schedule
+      Pages.manageVaccinesModal(); // reload modal
+    } catch (err) {
+      UI.toast(err.message, 'error');
+    }
+  },
+
+  async addVaccineType(e) {
+    e.preventDefault();
+    const name = document.getElementById('new-vaccine-name').value;
+    const doseStr = document.getElementById('new-vaccine-doses').value;
+    const offsets = doseStr ? doseStr.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x)) : [0];
+
+    const doses = offsets.map((off, i) => ({ dose: i + 1, dayOffset: off, label: off + ' days' }));
+
+    try {
+      await API.post('/vaccines', { name, doses });
+      UI.toast('Vaccine added');
+      await Router.reloadVaccines(); // refresh
+      Pages.manageVaccinesModal();
+    } catch (err) {
+      UI.toast(err.message, 'error');
+    }
+  },
   adminSettings(el, session) {
-    const s = Store.get(STORAGE.SETTINGS)||{};
-    const p = Store.get(STORAGE.DASH_PREFS) || { showUsers:true, showPrenatal:true, showChildren:true, showAlerts:true };
+    const s = Store.get(STORAGE.SETTINGS) || {};
+    const p = Store.get(STORAGE.DASH_PREFS) || { showUsers: true, showPrenatal: true, showChildren: true, showAlerts: true };
     el.innerHTML = `
       <div class="page-header">
         <h1>System Settings</h1>
@@ -1431,13 +1611,13 @@ const Pages = {
         <div class="card profile-card">
           <h3 style="margin-bottom:18px;font-size:1rem;">🏥 Health Center Information</h3>
           <form onsubmit="Pages.saveSettings(event)" novalidate>
-            <div class="form-group"><label>Barangay Name *</label><input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName||'')}" required></div>
-            <div class="form-group"><label>Municipality / City *</label><input type="text" class="form-control" id="s-mun" value="${esc(s.municipality||'')}" required></div>
-            <div class="form-group"><label>Health Center Name *</label><input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName||'')}" required></div>
+            <div class="form-group"><label>Barangay Name *</label><input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required></div>
+            <div class="form-group"><label>Municipality / City *</label><input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" required></div>
+            <div class="form-group"><label>Health Center Name *</label><input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required></div>
             <div class="divider"></div>
             <h3 style="margin-bottom:18px;font-size:1rem;">📞 Contact Details</h3>
-            <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="s-addr" value="${esc(s.address||'')}" required></div>
-            <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="s-tel" value="${esc(s.contact||'')}"></div>
+            <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required></div>
+            <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}"></div>
             <div style="margin-top:20px;">
               <button type="submit" class="btn btn-dark"><i data-lucide="save"></i> Save Settings</button>
             </div>
@@ -1475,11 +1655,11 @@ const Pages = {
     e.preventDefault();
     UI.confirm('System Settings', 'Are you sure you want to save these system settings?', () => {
       const settings = {
-        barangayName:     document.getElementById('s-bgy').value.trim(),
-        municipality:     document.getElementById('s-mun').value.trim(),
+        barangayName: document.getElementById('s-bgy').value.trim(),
+        municipality: document.getElementById('s-mun').value.trim(),
         healthCenterName: document.getElementById('s-hcn').value.trim(),
-        address:          document.getElementById('s-addr').value.trim(),
-        contact:          document.getElementById('s-tel').value.trim(),
+        address: document.getElementById('s-addr').value.trim(),
+        contact: document.getElementById('s-tel').value.trim(),
       };
       Store.set(STORAGE.SETTINGS, settings);
       Audit.log('edit', 'System Settings', 'Updated barangay/health center information');
@@ -1492,10 +1672,10 @@ const Pages = {
     e.preventDefault();
     UI.confirm('Dashboard Preferences', 'Are you sure you want to update your dashboard preferences?', () => {
       const prefs = {
-        showUsers:    document.getElementById('dp-users').checked,
+        showUsers: document.getElementById('dp-users').checked,
         showPrenatal: document.getElementById('dp-prenatal').checked,
         showChildren: document.getElementById('dp-children').checked,
-        showAlerts:   document.getElementById('dp-alerts').checked,
+        showAlerts: document.getElementById('dp-alerts').checked,
       };
       Store.set(STORAGE.DASH_PREFS, prefs);
       Audit.log('edit', 'Dashboard Preferences', 'Updated admin dashboard stat card visibility');
@@ -1522,15 +1702,15 @@ const Pages = {
       el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error: ${esc(err.message)}</div></div>`;
       return;
     }
-    const prefix   = session.role === 'Admin' ? 'admin' : 'midwife';
+    const prefix = session.role === 'Admin' ? 'admin' : 'midwife';
 
-    const overdueVisit   = prenatal.filter(p => isPrenatalOverdue(p));
+    const overdueVisit = prenatal.filter(p => isPrenatalOverdue(p));
     const overdueVaccine = children.filter(c => Imm.isOverdue(c));
 
     el.innerHTML = `
       <div class="page-header">
-        <h1>${session.role==='Admin'?'Clinical Overview':'Midwife Dashboard'}</h1>
-        <p>${session.role==='Admin' ? 'Clinical caseload overview for audit and oversight.' : `Welcome, ${esc(session.name)}. Here's your clinic summary.`}</p>
+        <h1>${session.role === 'Admin' ? 'Clinical Overview' : 'Midwife Dashboard'}</h1>
+        <p>${session.role === 'Admin' ? 'Clinical caseload overview for audit and oversight.' : `Welcome, ${esc(session.name)}. Here's your clinic summary.`}</p>
       </div>
       <div class="page-content">
         <div class="stats-grid">
@@ -1558,7 +1738,7 @@ const Pages = {
               <span class="section-title">⚠️ Overdue Prenatal Visits</span>
               <button class="btn btn-outline btn-sm" onclick="Router.navigate('${prefix}-prenatal')">View All</button>
             </div>
-            ${overdueVisit.length ? overdueVisit.slice(0,6).map(p => `
+            ${overdueVisit.length ? overdueVisit.slice(0, 6).map(p => `
               <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
                   <div style="font-size:0.84rem;font-weight:600;">${esc(p.name)}</div>
@@ -1573,7 +1753,7 @@ const Pages = {
               <span class="section-title">💉 Overdue Vaccine Alerts</span>
               <button class="btn btn-outline btn-sm" onclick="Router.navigate('${prefix}-immunization')">View All</button>
             </div>
-            ${overdueVaccine.length ? overdueVaccine.slice(0,6).map(c => `
+            ${overdueVaccine.length ? overdueVaccine.slice(0, 6).map(c => `
               <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
                   <div style="font-size:0.84rem;font-weight:600;">${esc(c.name)}</div>
@@ -1598,8 +1778,25 @@ const Pages = {
     if (State.prenatal.search) params.set('search', State.prenatal.search);
     if (State.prenatal.filter !== 'all') params.set('status', State.prenatal.filter);
 
-    el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1><p>Register and track prenatal patients, log check-up visits, and record deliveries.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
-    if (window.lucide) lucide.createIcons();
+    const isRefresh = !!el.querySelector('.search-input');
+    const activeEl = document.activeElement;
+    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const selStart = wasSearchFocused ? activeEl.selectionStart : null;
+    const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
+
+    if (!isRefresh) {
+      el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1><p>Register and track prenatal patients, log check-up visits, and record deliveries.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      if (window.lucide) lucide.createIcons();
+
+      if (wasSearchFocused) {
+        const newSearch = el.querySelector('.search-input');
+        if (newSearch) {
+          newSearch.focus();
+          try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }
+        }
+      }
+    }
+
 
     let items = [], total = 0, pg = page, totalPages = 1;
     try {
@@ -1609,7 +1806,7 @@ const Pages = {
       pg = data.page || page;
       totalPages = data.pages || 1;
       State.cache.prenatal = items;
-    } catch(err) {
+    } catch (err) {
       el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1></div><div class="page-content"><div class="alert alert-danger">⚠️ Failed to load records: ${esc(err.message)}</div></div>`;
       return;
     }
@@ -1629,13 +1826,13 @@ const Pages = {
             <div class="search-input-wrapper">
               <span class="search-icon"><i data-lucide="search"></i></span>
               <input type="text" class="search-input" placeholder="Search by name or address…" value="${esc(State.prenatal.search)}"
-                oninput="State.prenatal.search=this.value;Pages._prenatalList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
+                oninput="State.prenatal.search=this.value; clearTimeout(window._sTmr); window._sTmr=setTimeout(()=>Pages._prenatalList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1), 300);">
             </div>
             <div class="radio-pills" onchange="State.prenatal.filter=event.target.value;Pages._prenatalList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
-              <input type="radio" name="pf-filter" id="pf-all" value="all" ${State.prenatal.filter==='all'?'checked':''}><label for="pf-all">All Status</label>
-              <input type="radio" name="pf-filter" id="pf-active" value="Active" ${State.prenatal.filter==='Active'?'checked':''}><label for="pf-active">Active</label>
-              <input type="radio" name="pf-filter" id="pf-hr" value="High-Risk" ${State.prenatal.filter==='High-Risk'?'checked':''}><label for="pf-hr">High-Risk</label>
-              <input type="radio" name="pf-filter" id="pf-del" value="Delivered" ${State.prenatal.filter==='Delivered'?'checked':''}><label for="pf-del">Delivered</label>
+              <input type="radio" name="pf-filter" id="pf-all" value="all" ${State.prenatal.filter === 'all' ? 'checked' : ''}><label for="pf-all">All Status</label>
+              <input type="radio" name="pf-filter" id="pf-active" value="Active" ${State.prenatal.filter === 'Active' ? 'checked' : ''}><label for="pf-active">Active</label>
+              <input type="radio" name="pf-filter" id="pf-hr" value="High-Risk" ${State.prenatal.filter === 'High-Risk' ? 'checked' : ''}><label for="pf-hr">High-Risk</label>
+              <input type="radio" name="pf-filter" id="pf-del" value="Delivered" ${State.prenatal.filter === 'Delivered' ? 'checked' : ''}><label for="pf-del">Delivered</label>
             </div>
           </div>
           <div style="overflow-x:auto;">
@@ -1643,23 +1840,23 @@ const Pages = {
               <thead><tr><th>Patient Name</th><th>Age</th><th>LMP</th><th>EDD</th><th>AOG</th><th>G/P</th><th>Status</th><th>Last Visit</th><th>Actions</th></tr></thead>
               <tbody>
                 ${items.length ? items.map(p => {
-                  const overdue = isPrenatalOverdue(p);
-                  const lastV   = p.visits && p.visits.length ? [...p.visits].sort((a,b)=>new Date(b.date)-new Date(a.date))[0] : null;
-                  const statusBadge = overdue
-                    ? `<span class="badge badge-overdue">Overdue</span>`
-                    : `<span class="badge badge-${p.status==='Active'?'active':p.status==='Delivered'?'delivered':'high-risk'}">${p.status}</span>`;
-                  return `<tr class="${overdue?'row-overdue':p.highRisk?'row-highrisk':''}">
+      const overdue = isPrenatalOverdue(p);
+      const lastV = p.visits && p.visits.length ? [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date))[0] : null;
+      const statusBadge = overdue
+        ? `<span class="badge badge-overdue">Overdue</span>`
+        : `<span class="badge badge-${p.status === 'Active' ? 'active' : p.status === 'Delivered' ? 'delivered' : 'high-risk'}">${p.status}</span>`;
+      return `<tr class="${overdue ? 'row-overdue' : p.highRisk ? 'row-highrisk' : ''}">
                     <td>
                       <div style="font-weight:600;">${esc(p.name)}</div>
-                      ${p.highRisk?`<span class="badge badge-high-risk" style="font-size:0.65rem;margin-top:2px;">⚠ High-Risk</span>`:''}
+                      ${p.highRisk ? `<span class="badge badge-high-risk" style="font-size:0.65rem;margin-top:2px;">⚠ High-Risk</span>` : ''}
                     </td>
                     <td>${p.age}</td>
                     <td>${fmtDate(p.lmp)}</td>
                     <td>${fmtDate(p.edd)}</td>
-                    <td>${p.status!=='Delivered'?calcAOG(p.lmp)+' wks':'—'}</td>
+                    <td>${p.status !== 'Delivered' ? calcAOG(p.lmp) + ' wks' : '—'}</td>
                     <td>G${p.gravida}P${p.para}</td>
                     <td>${statusBadge}</td>
-                    <td class="text-muted">${lastV?fmtDate(lastV.date):'None'}</td>
+                    <td class="text-muted">${lastV ? fmtDate(lastV.date) : 'None'}</td>
                     <td>
                       <div style="display:flex;gap:4px;">
                         <button class="btn btn-outline btn-sm" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')">View</button>
@@ -1668,7 +1865,7 @@ const Pages = {
                       </div>
                     </td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon">🤰</div><p>No prenatal patients found</p></div></td></tr>`}
+    }).join('') : `<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon">🤰</div><p>No prenatal patients found</p></div></td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1721,22 +1918,22 @@ const Pages = {
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
     const lmp = document.getElementById('ap-lmp').value;
     const data = {
-      name:     document.getElementById('ap-name').value.trim(),
-      age:      parseInt(document.getElementById('ap-age').value),
+      name: document.getElementById('ap-name').value.trim(),
+      age: parseInt(document.getElementById('ap-age').value),
       lmp,
-      edd:      calcEDD(lmp),
-      gravida:  parseInt(document.getElementById('ap-gravida').value),
-      para:     parseInt(document.getElementById('ap-para').value),
-      address:  document.getElementById('ap-address').value.trim(),
-      contact:  document.getElementById('ap-contact').value.trim(),
+      edd: calcEDD(lmp),
+      gravida: parseInt(document.getElementById('ap-gravida').value),
+      para: parseInt(document.getElementById('ap-para').value),
+      address: document.getElementById('ap-address').value.trim(),
+      contact: document.getElementById('ap-contact').value.trim(),
     };
-    
+
     try {
       await API.post('/prenatal', data);
       UI.closeModal();
       UI.toast(`Patient "${data.name}" registered!`, 'success');
       await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, 1);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Register Patient'; }
     }
@@ -1745,36 +1942,36 @@ const Pages = {
   showPrenatalDetail(patientId, routeKey) {
     const p = State.cache.prenatal.find(x => x.id === patientId);
     if (!p) { UI.toast('Patient not found.', 'error'); return; }
-    const visits = p.visits && p.visits.length ? [...p.visits].sort((a,b) => new Date(b.date)-new Date(a.date)) : [];
+    const visits = p.visits && p.visits.length ? [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date)) : [];
     UI.showModal(`
       <div class="modal-header"><h3>${esc(p.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;font-size:0.84rem;">
         <div><span class="text-muted">Age:</span> <strong>${p.age}</strong></div>
-        <div><span class="text-muted">Status:</span> <span class="badge badge-${p.status==='Active'?'active':p.status==='Delivered'?'delivered':'high-risk'}">${p.status}</span></div>
+        <div><span class="text-muted">Status:</span> <span class="badge badge-${p.status === 'Active' ? 'active' : p.status === 'Delivered' ? 'delivered' : 'high-risk'}">${p.status}</span></div>
         <div><span class="text-muted">LMP:</span> <strong>${fmtDate(p.lmp)}</strong></div>
         <div><span class="text-muted">EDD:</span> <strong>${fmtDate(p.edd)}</strong></div>
         <div><span class="text-muted">AOG:</span> <strong>${calcAOG(p.lmp)} weeks</strong></div>
         <div><span class="text-muted">G/P:</span> <strong>G${p.gravida}P${p.para}</strong></div>
         <div><span class="text-muted">Address:</span> <strong>${esc(p.address)}</strong></div>
-        <div><span class="text-muted">Contact:</span> <strong>${esc(p.contact||'—')}</strong></div>
+        <div><span class="text-muted">Contact:</span> <strong>${esc(p.contact || '—')}</strong></div>
       </div>
-      ${p.highRisk?`<div class="alert alert-danger">⚠️ <strong>High-Risk:</strong> ${esc(p.highRiskNote)}</div>`:''}
-      ${isPrenatalOverdue(p)&&p.status!=='Delivered'?`<div class="alert alert-warning">⏰ This patient is <strong>overdue</strong> for a prenatal check-up.</div>`:''}
+      ${p.highRisk ? `<div class="alert alert-danger">⚠️ <strong>High-Risk:</strong> ${esc(p.highRiskNote)}</div>` : ''}
+      ${isPrenatalOverdue(p) && p.status !== 'Delivered' ? `<div class="alert alert-warning">⏰ This patient is <strong>overdue</strong> for a prenatal check-up.</div>` : ''}
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px;">
-        ${p.status!=='Delivered'?`<button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Visit</button>`:''}
-        ${p.status!=='Delivered'?`<button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showDeliveryModal('${p.id}','${routeKey}'),150)">Record Delivery</button>`:''}
-        <button class="btn btn-${p.highRisk?'danger':'outline'} btn-sm" onclick="Pages.handleHighRisk('${p.id}','${routeKey}')">${p.highRisk?'✓ High-Risk (Remove)':'Mark High-Risk'}</button>
+        ${p.status !== 'Delivered' ? `<button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Visit</button>` : ''}
+        ${p.status !== 'Delivered' ? `<button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showDeliveryModal('${p.id}','${routeKey}'),150)">Record Delivery</button>` : ''}
+        <button class="btn btn-${p.highRisk ? 'danger' : 'outline'} btn-sm" onclick="Pages.handleHighRisk('${p.id}','${routeKey}')">${p.highRisk ? '✓ High-Risk (Remove)' : 'Mark High-Risk'}</button>
       </div>
       <h4 style="margin-bottom:10px;font-size:0.88rem;color:var(--text-secondary);">VISIT HISTORY (${visits.length})</h4>
-      ${visits.length?`<div style="overflow-x:auto;"><table>
+      ${visits.length ? `<div style="overflow-x:auto;"><table>
         <thead><tr><th>Date</th><th>AOG</th><th>BP</th><th>Weight</th><th>FH</th><th>FHR</th><th>Remarks</th></tr></thead>
-        <tbody>${visits.map(v=>`<tr><td>${fmtDate(v.date)}</td><td>${v.aog} wks</td><td>${v.bp}</td><td>${v.weight} kg</td><td>${v.fundalHeight} cm</td><td>${v.fhr} bpm</td><td class="text-muted">${esc(v.remarks||'—')}</td></tr>`).join('')}</tbody>
-      </table></div>`:'<p class="text-muted">No visits recorded yet.</p>'}
-      ${p.delivery?`
+        <tbody>${visits.map(v => `<tr><td>${fmtDate(v.date)}</td><td>${v.aog} wks</td><td>${v.bp}</td><td>${v.weight} kg</td><td>${v.fundalHeight} cm</td><td>${v.fhr} bpm</td><td class="text-muted">${esc(v.remarks || '—')}</td></tr>`).join('')}</tbody>
+      </table></div>`: '<p class="text-muted">No visits recorded yet.</p>'}
+      ${p.delivery ? `
         <h4 style="margin:16px 0 10px;font-size:0.88rem;color:var(--text-secondary);">DELIVERY RECORD</h4>
-        <div class="alert alert-success">✅ Delivered on ${fmtDate(p.delivery.date)} via ${p.delivery.type} — ${p.delivery.outcome} — Birth weight: ${p.delivery.birthWeight||'—'} kg</div>
-      `:''}
-    `, { size:'lg' });
+        <div class="alert alert-success">✅ Delivered on ${fmtDate(p.delivery.date)} via ${p.delivery.type} — ${p.delivery.outcome} — Birth weight: ${p.delivery.birthWeight || '—'} kg</div>
+      `: ''}
+    `, { size: 'lg' });
   },
 
   showEditPrenatalModal(patientId, routeKey) {
@@ -1792,12 +1989,12 @@ const Pages = {
           <div class="form-group"><label>Para *</label><input type="number" class="form-control" id="ep-para" value="${p.para}" required></div>
         </div>
         <div class="form-group"><label>Address / Purok *</label><input type="text" class="form-control" id="ep-address" value="${esc(p.address)}" required></div>
-        <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="ep-contact" value="${esc(p.contact||'')}"></div>
+        <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="ep-contact" value="${esc(p.contact || '')}"></div>
         <div class="form-group"><label>Status</label>
           <select class="form-control" id="ep-status">
-            <option value="Active"    ${p.status==='Active'?'selected':''}>Active</option>
-            <option value="High-Risk" ${p.status==='High-Risk'?'selected':''}>High-Risk</option>
-            <option value="Delivered" ${p.status==='Delivered'?'selected':''}>Delivered</option>
+            <option value="Active"    ${p.status === 'Active' ? 'selected' : ''}>Active</option>
+            <option value="High-Risk" ${p.status === 'High-Risk' ? 'selected' : ''}>High-Risk</option>
+            <option value="Delivered" ${p.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
           </select>
         </div>
         <div class="modal-footer">
@@ -1811,23 +2008,23 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+
     const data = {
-      name:    document.getElementById('ep-name').value.trim(),
-      age:     parseInt(document.getElementById('ep-age').value),
+      name: document.getElementById('ep-name').value.trim(),
+      age: parseInt(document.getElementById('ep-age').value),
       gravida: parseInt(document.getElementById('ep-gravida').value),
-      para:    parseInt(document.getElementById('ep-para').value),
+      para: parseInt(document.getElementById('ep-para').value),
       address: document.getElementById('ep-address').value.trim(),
       contact: document.getElementById('ep-contact').value.trim(),
-      status:  document.getElementById('ep-status').value,
+      status: document.getElementById('ep-status').value,
     };
-    
+
     try {
       await API.put('/prenatal/' + patientId, data);
       UI.closeModal();
       UI.toast('Patient record updated!', 'success');
       await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.prenatal.page);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
     }
@@ -1841,7 +2038,7 @@ const Pages = {
         await API.put('/prenatal/' + patientId + '/archive');
         UI.toast(`"${p.name}" archived.`, 'success');
         await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.prenatal.page);
-      } catch(err) {
+      } catch (err) {
         UI.toast('Error: ' + err.message, 'error');
       }
     });
@@ -1877,23 +2074,23 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+
     const visitData = {
-      date:         document.getElementById('lv-date').value,
-      aog:          parseInt(document.getElementById('lv-aog').value),
-      bp:           document.getElementById('lv-bp').value.trim(),
-      weight:       parseFloat(document.getElementById('lv-weight').value),
+      date: document.getElementById('lv-date').value,
+      aog: parseInt(document.getElementById('lv-aog').value),
+      bp: document.getElementById('lv-bp').value.trim(),
+      weight: parseFloat(document.getElementById('lv-weight').value),
       fundalHeight: parseInt(document.getElementById('lv-fh').value),
-      fhr:          parseInt(document.getElementById('lv-fhr').value),
-      remarks:      document.getElementById('lv-remarks').value.trim(),
+      fhr: parseInt(document.getElementById('lv-fhr').value),
+      remarks: document.getElementById('lv-remarks').value.trim(),
     };
-    
+
     try {
       await API.post('/prenatal/' + patientId + '/visits', visitData);
       UI.closeModal();
       UI.toast('Visit logged!', 'success');
       await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.prenatal.page);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Save Visit'; }
     }
@@ -1939,20 +2136,20 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+
     const delivery = {
-      date:        document.getElementById('dl-date').value,
-      type:        document.getElementById('dl-type').value,
-      outcome:     document.getElementById('dl-outcome').value,
+      date: document.getElementById('dl-date').value,
+      type: document.getElementById('dl-type').value,
+      outcome: document.getElementById('dl-outcome').value,
       birthWeight: parseFloat(document.getElementById('dl-bw').value) || null,
     };
-    
+
     try {
       await API.put('/prenatal/' + patientId, { delivery, status: 'Delivered' });
       UI.closeModal();
       UI.toast('Delivery recorded!', 'success');
       await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.prenatal.page);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Record Delivery'; }
     }
@@ -1982,7 +2179,7 @@ const Pages = {
             <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
             <button type="submit" class="btn btn-danger">Mark High-Risk</button>
           </div>
-        </form>`, { size:'sm' });
+        </form>`, { size: 'sm' });
     }
   },
 
@@ -1990,14 +2187,14 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+
     try {
       const hrNote = document.getElementById('hr-note').value.trim();
       await API.put('/prenatal/' + patientId, { highRisk: true, highRiskNote: hrNote, status: 'High-Risk' });
       UI.closeModal();
       UI.toast('Patient marked as high-risk.', 'warning');
       await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.prenatal.page);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Mark High-Risk'; }
     }
@@ -2013,23 +2210,49 @@ const Pages = {
     const params = new URLSearchParams({ page, limit: 20 });
     if (State.children.search) params.set('search', State.children.search);
 
-    el.innerHTML = `<div class="page-header"><h1>Child Immunization</h1><p>Track vaccine schedules and immunization completion for all registered children.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
-    if (window.lucide) lucide.createIcons();
+    const isRefresh = !!el.querySelector('.search-input');
+    const activeEl = document.activeElement;
+    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const selStart = wasSearchFocused ? activeEl.selectionStart : null;
+    const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
+
+    if (!isRefresh) {
+      el.innerHTML = `<div class="page-header"><h1>Child Immunization</h1><p>Track vaccine schedules and immunization completion for all registered children.</p></div><div class="page-content"><div class="section-header mb-16"><div><button class="btn btn-outline" style="${session.role === 'Admin' ? '' : 'display:none;'}" onclick="Pages.manageVaccinesModal()"><i data-lucide="settings"></i> Manage Vaccines</button></div><button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      if (window.lucide) lucide.createIcons();
+
+      if (wasSearchFocused) {
+        const newSearch = el.querySelector('.search-input');
+        if (newSearch) {
+          newSearch.focus();
+          try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }
+        }
+      }
+    }
+
 
     let items = [], total = 0, pg = page, totalPages = 1;
     try {
       const data = await API.get('/children?' + params);
       items = (data.records || []).map(r => ({ ...r, id: String(r._id) }));
-      
+
       if (State.children.filter === 'overdue') {
         items = items.filter(c => Imm.isOverdue(c));
+      } else if (State.children.filter && State.children.filter !== 'all') {
+        items = items.filter(c => c.vaccines && c.vaccines.some(v => v.vaccineId === State.children.filter));
       }
-      
+
+      if (State.children.dateFilter) {
+        items = items.filter(c => {
+          const rows = Imm.scheduleRows(c);
+          return rows.some(r => (r.status === 'scheduled' && r.dateScheduled === State.children.dateFilter) || (r.status !== 'given' && r.dueDate === State.children.dateFilter));
+        });
+      }
+
       total = data.total || 0;
       pg = data.page || page;
       totalPages = data.pages || 1;
       State.cache.children = items;
-    } catch(err) {
+    } catch (err) {
       el.innerHTML = `<div class="page-header"><h1>Child Immunization</h1></div><div class="page-content"><div class="alert alert-danger">⚠️ Failed to load records: ${esc(err.message)}</div></div>`;
       return;
     }
@@ -2041,7 +2264,9 @@ const Pages = {
       </div>
       <div class="page-content">
         <div class="section-header mb-16">
-          <div></div>
+          <div>
+            <button class="btn btn-outline" style="${session.role === 'Admin' ? '' : 'display:none;'}" onclick="Pages.manageVaccinesModal()"><i data-lucide="settings"></i> Manage Vaccines</button>
+          </div>
           <button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button>
         </div>
         <div class="table-wrapper">
@@ -2049,11 +2274,17 @@ const Pages = {
             <div class="search-input-wrapper">
               <span class="search-icon"><i data-lucide="search"></i></span>
               <input type="text" class="search-input" placeholder="Search name, mother, or purok…" value="${esc(State.children.search)}"
-                oninput="State.children.search=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
+                oninput="State.children.search=this.value; clearTimeout(window._sTmr); window._sTmr=setTimeout(()=>Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1), 300);">
             </div>
             <div class="radio-pills" onchange="State.children.filter=event.target.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
-              <input type="radio" name="cf-filter" id="cf-all" value="all" ${State.children.filter==='all'?'checked':''}><label for="cf-all">All Children</label>
-              <input type="radio" name="cf-filter" id="cf-overdue" value="overdue" ${State.children.filter==='overdue'?'checked':''}><label for="cf-overdue">Overdue Only</label>
+              <input type="radio" name="cf-filter" id="cf-all" value="all" ${State.children.filter === 'all' ? 'checked' : ''}><label for="cf-all">All Children</label>
+              <input type="radio" name="cf-filter" id="cf-overdue" value="overdue" ${State.children.filter === 'overdue' ? 'checked' : ''}><label for="cf-overdue">Overdue Only</label>
+              <select onchange="State.children.filter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" class="form-control" style="display:inline-block;width:auto;margin-left:10px;padding:3px 8px;font-size:0.8rem;">
+                <option value="all">Filter by Vaccine...</option>
+                ${VACCINE_SCHEDULE.map(v => `<option value="${v.id}" ${State.children.filter === v.id ? 'selected' : ''}>${v.name}</option>`).join('')}
+              </select>
+              <input type="date" title="Filter by Schedule Date" onchange="State.children.dateFilter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" class="form-control" style="display:inline-block;width:auto;margin-left:10px;padding:3px 8px;font-size:0.8rem;" value="${State.children.dateFilter || ''}">
+              ${State.children.dateFilter ? `<button class="btn btn-outline btn-sm" onclick="State.children.dateFilter='';Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" style="margin-left:4px;padding:2px 6px;" title="Clear Date Filter"><i data-lucide="x"></i></button>` : ''}
             </div>
           </div>
           <div style="overflow-x:auto;">
@@ -2061,22 +2292,22 @@ const Pages = {
               <thead><tr><th>Child Name</th><th>DOB / Age</th><th>Sex</th><th>Mother</th><th>Purok</th><th>Completion</th><th>Alert</th><th>Actions</th></tr></thead>
               <tbody>
                 ${items.length ? items.map(c => {
-                  const pct = Imm.completion(c);
-                  const ov  = Imm.isOverdue(c);
-                  const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
-                  return `<tr class="${ov?'row-overdue':''}">
+      const pct = Imm.completion(c);
+      const ov = Imm.isOverdue(c);
+      const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+      return `<tr class="${ov ? 'row-overdue' : ''}">
                     <td><strong>${esc(c.name)}</strong></td>
-                    <td>${fmtDate(c.dob)}<br><span class="text-muted">${mos < 24 ? mos+' mos' : Math.floor(mos/12)+' yrs'}</span></td>
+                    <td>${fmtDate(c.dob)}<br><span class="text-muted">${mos < 24 ? mos + ' mos' : Math.floor(mos / 12) + ' yrs'}</span></td>
                     <td>${c.sex}</td>
                     <td class="text-muted">${esc(c.motherName)}</td>
-                    <td class="text-muted">${esc(c.purok||'—')}</td>
+                    <td class="text-muted">${esc(c.purok || '—')}</td>
                     <td>
                       <div class="progress-bar-wrapper">
                         <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
                         <span class="progress-label">${pct}%</span>
                       </div>
                     </td>
-                    <td>${ov?'<span class="badge badge-overdue">Overdue</span>':'<span class="badge badge-active">On Track</span>'}</td>
+                    <td>${ov ? '<span class="badge badge-overdue">Overdue</span>' : '<span class="badge badge-active">On Track</span>'}</td>
                     <td>
                       <div style="display:flex;gap:4px;">
                         <button class="btn btn-outline btn-sm" onclick="Pages.showChildDetail('${c.id}','${routeKey}')">View</button>
@@ -2085,7 +2316,7 @@ const Pages = {
                       </div>
                     </td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">👶</div><p>No children found</p></div></td></tr>`}
+    }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">👶</div><p>No children found</p></div></td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2138,7 +2369,7 @@ const Pages = {
     const sexRadio = document.querySelector('input[name="rc-sex-radio"]:checked');
     const sex = sexRadio ? sexRadio.value : '';
     if (!sex) { UI.toast('Please select the child\'s sex.', 'error'); if (btn) btn.disabled = false; return; }
-    
+
     const dob = document.getElementById('rc-dob').value;
     if (!dob) { UI.toast('Please enter the Date of Birth.', 'error'); if (btn) btn.disabled = false; return; }
 
@@ -2146,20 +2377,20 @@ const Pages = {
     if (!name) { UI.toast('Please enter the child\'s name.', 'error'); if (btn) btn.disabled = false; return; }
 
     const data = {
-      name:       document.getElementById('rc-name').value.trim(),
-      dob:        document.getElementById('rc-dob').value,
+      name: document.getElementById('rc-name').value.trim(),
+      dob: document.getElementById('rc-dob').value,
       sex,
       motherName: document.getElementById('rc-mother').value.trim(),
-      address:    document.getElementById('rc-address').value.trim(),
-      purok:      document.getElementById('rc-purok').value.trim(),
+      address: document.getElementById('rc-address').value.trim(),
+      purok: document.getElementById('rc-purok').value.trim(),
     };
-    
+
     try {
       await API.post('/children', data);
       UI.closeModal();
       UI.toast(`Child "${data.name}" registered!`, 'success');
       await Pages._immList(document.getElementById('main-content'), Auth.getSession(), routeKey, 1);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Register Child'; }
     }
@@ -2167,9 +2398,9 @@ const Pages = {
 
   _vaccineScheduleHtml(c) {
     const rows = Imm.scheduleRows(c);
-    const pct  = Imm.completion(c);
-    const sClass = { given:'vs-given', overdue:'vs-overdue', due:'vs-due', upcoming:'vs-upcoming' };
-    const sLabel = { given:'✓ Given', overdue:'✗ Overdue', due:'⚡ Due Soon', upcoming:'— Upcoming' };
+    const pct = Imm.completion(c);
+    const sClass = { given: 'vs-given', overdue: 'vs-overdue', due: 'vs-due', upcoming: 'vs-upcoming', scheduled: 'vs-upcoming' };
+    const sLabel = { given: '✓ Given', overdue: '✗ Overdue', due: '⚡ Due Soon', upcoming: '— Upcoming', scheduled: '📅 Scheduled' };
     return `
       <div style="margin-bottom:14px;display:flex;align-items:center;gap:12px;">
         <span style="font-weight:600;font-size:0.85rem;">Completion:</span>
@@ -2177,17 +2408,18 @@ const Pages = {
           <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
           <span class="progress-label">${pct}%</span>
         </div>
-        ${pct===100?'<span class="badge badge-active">Fully Immunized ✓</span>':''}
+        ${pct === 100 ? '<span class="badge badge-active">Fully Immunized ✓</span>' : ''}
       </div>
       <div style="overflow-x:auto;"><table>
-        <thead><tr><th>Vaccine</th><th>Dose</th><th>Schedule</th><th>Due Date</th><th>Date Given</th><th>Status</th></tr></thead>
+        <thead><tr><th>Vaccine</th><th>Dose</th><th>Schedule</th><th>Due Date</th><th>Date Given</th><th>Date Scheduled</th><th>Status</th></tr></thead>
         <tbody>
-          ${rows.map(r=>`<tr class="${r.status==='given'?'row-given':''}">
+          ${rows.map(r => `<tr class="${r.status === 'given' ? 'row-given' : ''}">
             <td><strong>${esc(r.vaccineName)}</strong></td>
             <td>Dose ${r.dose}</td>
             <td class="text-muted">${esc(r.doseLabel)}</td>
             <td>${fmtDate(r.dueDate)}</td>
-            <td>${r.dateGiven?fmtDate(r.dateGiven):'—'}</td>
+            <td>${r.dateGiven ? fmtDate(r.dateGiven) : '—'}</td>
+            <td>${r.dateScheduled ? fmtDate(r.dateScheduled) : '—'}</td>
             <td class="${sClass[r.status]}">${sLabel[r.status]}</td>
           </tr>`).join('')}
         </tbody>
@@ -2203,7 +2435,7 @@ const Pages = {
         <div><span class="text-muted">DOB:</span> <strong>${fmtDate(c.dob)}</strong></div>
         <div><span class="text-muted">Sex:</span> <strong>${c.sex}</strong></div>
         <div><span class="text-muted">Mother:</span> <strong>${esc(c.motherName)}</strong></div>
-        <div><span class="text-muted">Purok:</span> <strong>${esc(c.purok||c.address||'—')}</strong></div>
+        <div><span class="text-muted">Purok:</span> <strong>${esc(c.purok || c.address || '—')}</strong></div>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;">
         <button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVaccineModal('${c.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Vaccine</button>
@@ -2211,7 +2443,7 @@ const Pages = {
       </div>
       <h4 style="margin-bottom:10px;font-size:0.88rem;color:var(--text-secondary);">VACCINE SCHEDULE</h4>
       ${Pages._vaccineScheduleHtml(c)}
-    `, { size:'lg' });
+    `, { size: 'lg' });
   },
 
   showEditChildModal(childId, routeKey) {
@@ -2226,7 +2458,7 @@ const Pages = {
         </div>
         <div class="form-row">
           <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="ec-address" value="${esc(c.address)}" required></div>
-          <div class="form-group"><label>Purok</label><input type="text" class="form-control" id="ec-purok" value="${esc(c.purok||'')}"></div>
+          <div class="form-group"><label>Purok</label><input type="text" class="form-control" id="ec-purok" value="${esc(c.purok || '')}"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
@@ -2239,26 +2471,30 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+
     const data = {
-      name:       document.getElementById('ec-name').value.trim(),
+      name: document.getElementById('ec-name').value.trim(),
       motherName: document.getElementById('ec-mother').value.trim(),
-      address:    document.getElementById('ec-address').value.trim(),
-      purok:      document.getElementById('ec-purok').value.trim(),
+      address: document.getElementById('ec-address').value.trim(),
+      purok: document.getElementById('ec-purok').value.trim(),
     };
-    
+
     try {
       await API.put('/children/' + childId, data);
       UI.closeModal();
       UI.toast('Child record updated!', 'success');
       await Pages._immList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.children.page);
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
     }
   },
 
   showLogVaccineModal(childId, routeKey) {
+    if (!VACCINE_SCHEDULE || VACCINE_SCHEDULE.length === 0) {
+      UI.toast('No vaccines registered in system masterlist. Admins must manage vaccines first.', 'warning');
+      return;
+    }
     const c = State.cache.children.find(x => x.id === childId);
     if (!c) return;
     const opts = Imm.nextDoseOptions(c);
@@ -2269,32 +2505,51 @@ const Pages = {
         <div class="form-group"><label>Vaccine / Dose *</label>
           <select class="form-control" id="lv2-vaccine" required>
             <option value="">Select vaccine…</option>
-            ${opts.map(o=>`<option value="${o.vaccineId}|${o.dose}">${esc(o.label)}</option>`).join('')}
+            ${opts.map(o => `<option value="${o.vaccineId}|${o.dose}">${esc(o.label)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-group"><label>Date Administered *</label><input type="date" class="form-control" id="lv2-date" value="${todayStr()}" required max="${todayStr()}"></div>
+        <div class="form-row">
+          <div class="form-group"><label>Status *</label>
+            <select class="form-control" id="lv2-status" required>
+              <option value="Given">Given</option>
+              <option value="Scheduled">Scheduled</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Date *</label><input type="date" class="form-control" id="lv2-date" value="${todayStr()}" required></div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
           <button type="submit" class="btn btn-dark">Log Vaccine</button>
         </div>
-      </form>`, { size:'sm' });
+      </form>`, { size: 'sm' });
   },
 
   async addVaccine(e, childId, routeKey) {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
-    
+
     const val = document.getElementById('lv2-vaccine').value;
-    if (!val) { UI.toast('Please select a vaccine.', 'error'); if(btn) btn.disabled = false; return; }
+    if (!val) { UI.toast('Please select a vaccine.', 'error'); if (btn) btn.disabled = false; return; }
     const [vaccineId, dose] = val.split('|');
-    const dateGiven = document.getElementById('lv2-date').value;
-    
+    const date = document.getElementById('lv2-date').value;
+    const status = document.getElementById('lv2-status').value;
+
     const c = State.cache.children.find(x => x.id === childId);
     if (!c) { UI.toast('Child not found.', 'error'); return; }
-    
-    const newVaccines = [...(c.vaccines || []), { vaccineId, dose: parseInt(dose), dateGiven }];
-    
+
+    let updated = false;
+    let newVaccines = [...(c.vaccines || [])].map(v => {
+      if (v.vaccineId === vaccineId && v.dose === parseInt(dose)) {
+        updated = true;
+        return { ...v, status, date };
+      }
+      return v;
+    });
+    if (!updated) {
+      newVaccines.push({ vaccineId, dose: parseInt(dose), date, status });
+    }
+
     try {
       await API.put('/children/' + childId + '/vaccines', { vaccines: newVaccines });
       UI.closeModal();
@@ -2341,14 +2596,14 @@ const Pages = {
       }
       State.cache.reports = reports;
       State.cache.scanned = scanned;
-    } catch(err) {
+    } catch (err) {
       el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error: ${esc(err.message)}</div></div>`;
       return;
     }
 
     const now = new Date();
-    const curMonth = String(now.getMonth()+1).padStart(2,'0');
-    const curYear  = String(now.getFullYear());
+    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const curYear = String(now.getFullYear());
 
     el.innerHTML = `
       <div class="page-header">
@@ -2357,11 +2612,11 @@ const Pages = {
       </div>
       <div class="page-content">
         <div class="tabs">
-          <button class="tab-btn ${tab==='generate'?'active':''}" onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','generate')">Generate Report</button>
-          <button class="tab-btn ${tab==='history'?'active':''}"  onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','history')">Report History</button>
-          <button class="tab-btn ${tab==='scanned'?'active':''}"  onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','scanned')">📷 Scanned Reports</button>
+          <button class="tab-btn ${tab === 'generate' ? 'active' : ''}" onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','generate')">Generate Report</button>
+          <button class="tab-btn ${tab === 'history' ? 'active' : ''}"  onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','history')">Report History</button>
+          <button class="tab-btn ${tab === 'scanned' ? 'active' : ''}"  onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','scanned')">📷 Scanned Reports</button>
         </div>
-        ${tab==='generate' ? `
+        ${tab === 'generate' ? `
           <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
             <div class="card" style="min-width:300px;max-width:440px;flex:1;">
               <h3 style="margin-bottom:18px;font-size:0.95rem;">Report Parameters</h3>
@@ -2369,13 +2624,13 @@ const Pages = {
                 <div class="form-group">
                   <label>Month</label>
                   <select class="form-control" id="rpt-month">
-                    ${['January','February','March','April','May','June','July','August','September','October','November','December'].map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}" ${String(i+1).padStart(2,'0')===curMonth?'selected':''}>${m}</option>`).join('')}
+                    ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${String(i + 1).padStart(2, '0') === curMonth ? 'selected' : ''}>${m}</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group">
                   <label>Year</label>
                   <select class="form-control" id="rpt-year">
-                    ${[parseInt(curYear)-1, parseInt(curYear)].map(y=>`<option value="${y}" ${String(y)===curYear?'selected':''}>${y}</option>`).join('')}
+                    ${[parseInt(curYear) - 1, parseInt(curYear)].map(y => `<option value="${y}" ${String(y) === curYear ? 'selected' : ''}>${y}</option>`).join('')}
                   </select>
                 </div>
               </div>
@@ -2392,7 +2647,7 @@ const Pages = {
             </div>
             <div id="rpt-preview-area" style="flex:1;min-width:300px;"></div>
           </div>
-        ` : tab==='scanned' ? `
+        ` : tab === 'scanned' ? `
           <div class="section-header mb-16">
             <div></div>
             <button class="btn btn-dark" onclick="Pages.showUploadScannedModal('${routeKey}')"><i data-lucide="upload"></i> Upload Scanned Report</button>
@@ -2400,9 +2655,9 @@ const Pages = {
           ${scanned.length ? `<div class="table-wrapper"><div style="overflow-x:auto;"><table>
             <thead><tr><th>Title / Description</th><th>Type</th><th>Uploaded By</th><th>Date Uploaded</th><th>Actions</th></tr></thead>
             <tbody>
-              ${scanned.map(r=>`<tr>
+              ${scanned.map(r => `<tr>
                 <td><strong>${esc(r.title)}</strong></td>
-                <td><span class="badge badge-info">${esc(r.docType||'Report')}</span></td>
+                <td><span class="badge badge-info">${esc(r.docType || 'Report')}</span></td>
                 <td>${esc(r.uploadedBy || r.generatedBy || 'system')}</td>
                 <td class="text-muted">${fmtDT(r.createdAt)}</td>
                 <td><div style="display:flex;gap:6px;">
@@ -2416,8 +2671,8 @@ const Pages = {
           ${reports.length ? `<div class="table-wrapper"><div style="overflow-x:auto;"><table>
             <thead><tr><th>Report Type</th><th>Period</th><th>Generated By</th><th>Date Generated</th><th>Actions</th></tr></thead>
             <tbody>
-              ${reports.map(r=>`<tr>
-                <td><span class="badge badge-${r.program?.toLowerCase()==='prenatal'?'prenatal':'immunization'}">${r.program}</span></td>
+              ${reports.map(r => `<tr>
+                <td><span class="badge badge-${r.program?.toLowerCase() === 'prenatal' ? 'prenatal' : 'immunization'}">${r.program}</span></td>
                 <td><strong>${esc(r.title)}</strong></td>
                 <td>${esc(r.generatedBy)}</td>
                 <td class="text-muted">${fmtDT(r.createdAt)}</td>
@@ -2436,33 +2691,33 @@ const Pages = {
 
   async generateReport(routeKey, btn) {
     if (btn) { btn.disabled = true; btn.innerHTML = '<i data-lucide="loader"></i> Generating...'; }
-    const month   = document.getElementById('rpt-month').value;
-    const year    = document.getElementById('rpt-year').value;
-    const type    = document.getElementById('rpt-type').value;
-    const settings= State.cache.settings || {}; // Should be fetched from API in real implementation, placeholder for now
-    const period  = `${monthName(parseInt(month))} ${year}`;
-    const prefix  = `${year}-${month}`;
+    const month = document.getElementById('rpt-month').value;
+    const year = document.getElementById('rpt-year').value;
+    const type = document.getElementById('rpt-type').value;
+    const settings = State.cache.settings || {}; // Should be fetched from API in real implementation, placeholder for now
+    const period = `${monthName(parseInt(month))} ${year}`;
+    const prefix = `${year}-${month}`;
 
     let tableHtml = '';
     try {
       if (type === 'prenatal') {
         const data = await API.get('/prenatal?limit=1000&archived=false');
         const patients = data.records || [];
-        const subset   = patients.filter(p => {
+        const subset = patients.filter(p => {
           const hasVisit = (p.visits || []).some(v => v.date.startsWith(prefix));
-          const created  = String(p.createdAt || '').startsWith(prefix);
+          const created = String(p.createdAt || '').startsWith(prefix);
           return hasVisit || created;
         });
         tableHtml = `
-          <h2 style="text-align:center;font-size:1rem;">${settings.healthCenterName||'Health Center'}</h2>
+          <h2 style="text-align:center;font-size:1rem;">${settings.healthCenterName || 'Health Center'}</h2>
           <h3 style="text-align:center;font-size:0.9rem;">Prenatal Care Monthly Report — ${period}</h3>
-          <p style="text-align:center;font-size:0.78rem;margin-bottom:10px;">${settings.barangayName||''}, ${settings.municipality||''} · Contact: ${settings.contact||''}</p>
+          <p style="text-align:center;font-size:0.78rem;margin-bottom:10px;">${settings.barangayName || ''}, ${settings.municipality || ''} · Contact: ${settings.contact || ''}</p>
           <table>
             <thead><tr><th>#</th><th>Patient Name</th><th>Age</th><th>AOG (wks)</th><th>Status</th><th>Visits This Month</th><th>High-Risk</th></tr></thead>
             <tbody>
-              ${subset.map((p,i)=>`<tr>
-                <td>${i+1}</td><td>${p.name}</td><td>${p.age}</td><td>${calcAOG(p.lmp)}</td><td>${p.status}</td>
-                <td>${(p.visits||[]).filter(v=>v.date.startsWith(prefix)).length}</td><td>${p.highRisk?'Yes':'No'}</td>
+              ${subset.map((p, i) => `<tr>
+                <td>${i + 1}</td><td>${p.name}</td><td>${p.age}</td><td>${calcAOG(p.lmp)}</td><td>${p.status}</td>
+                <td>${(p.visits || []).filter(v => v.date.startsWith(prefix)).length}</td><td>${p.highRisk ? 'Yes' : 'No'}</td>
               </tr>`).join('')}
               <tr><td colspan="5"><strong>TOTAL PATIENTS</strong></td><td colspan="2"><strong>${subset.length}</strong></td></tr>
             </tbody>
@@ -2471,21 +2726,21 @@ const Pages = {
       } else {
         const data = await API.get('/children?limit=1000&archived=false');
         const children = data.records || [];
-        const subset   = children.filter(c => (c.vaccines || []).some(v => v.dateGiven.startsWith(prefix)));
+        const subset = children.filter(c => (c.vaccines || []).some(v => v.dateGiven.startsWith(prefix)));
         tableHtml = `
-          <h2 style="text-align:center;font-size:1rem;">${settings.healthCenterName||'Health Center'}</h2>
+          <h2 style="text-align:center;font-size:1rem;">${settings.healthCenterName || 'Health Center'}</h2>
           <h3 style="text-align:center;font-size:0.9rem;">Child Immunization Monthly Report — ${period}</h3>
-          <p style="text-align:center;font-size:0.78rem;margin-bottom:10px;">${settings.barangayName||''}, ${settings.municipality||''} · Contact: ${settings.contact||''}</p>
+          <p style="text-align:center;font-size:0.78rem;margin-bottom:10px;">${settings.barangayName || ''}, ${settings.municipality || ''} · Contact: ${settings.contact || ''}</p>
           <table>
             <thead><tr><th>#</th><th>Child Name</th><th>DOB</th><th>Mother</th><th>Vaccines Given This Month</th><th>Completion %</th></tr></thead>
             <tbody>
-              ${subset.map((c,i)=>{
-                const vaccines = c.vaccines.filter(v=>v.dateGiven.startsWith(prefix)).map(v=>{
-                  const s = VACCINE_SCHEDULE.find(x=>x.id===v.vaccineId);
-                  return `${s?.name||v.vaccineId} D${v.dose}`;
-                }).join(', ');
-                return `<tr><td>${i+1}</td><td>${c.name}</td><td>${fmtDate(c.dob)}</td><td>${c.motherName}</td><td>${vaccines}</td><td>${Imm.completion(c)}%</td></tr>`;
-              }).join('')}
+              ${subset.map((c, i) => {
+          const vaccines = c.vaccines.filter(v => v.dateGiven.startsWith(prefix)).map(v => {
+            const s = VACCINE_SCHEDULE.find(x => x.id === v.vaccineId);
+            return `${s?.name || v.vaccineId} D${v.dose}`;
+          }).join(', ');
+          return `<tr><td>${i + 1}</td><td>${c.name}</td><td>${fmtDate(c.dob)}</td><td>${c.motherName}</td><td>${vaccines}</td><td>${Imm.completion(c)}%</td></tr>`;
+        }).join('')}
               <tr><td colspan="4"><strong>TOTAL CHILDREN</strong></td><td colspan="2"><strong>${subset.length}</strong></td></tr>
             </tbody>
           </table>
@@ -2523,7 +2778,7 @@ const Pages = {
         if (window.lucide) lucide.createIcons();
       }
       UI.toast('Report generated!', 'success');
-    } catch(err) {
+    } catch (err) {
       UI.toast('Error generating report: ' + err.message, 'error');
     } finally {
       if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="file-bar-chart"></i> Generate & Preview'; }
@@ -2540,11 +2795,11 @@ const Pages = {
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="Pages.exportRptPDF('${r.id}')">Export PDF</button>
         <button class="btn btn-dark" onclick="Pages.exportRptExcel('${r.id}')">Export Excel</button>
-      </div>`, { size:'lg' });
+      </div>`, { size: 'lg' });
   },
 
   _parseReportTable(html) {
-    const d   = new DOMParser().parseFromString(html, 'text/html');
+    const d = new DOMParser().parseFromString(html, 'text/html');
     const hdr = [...d.querySelectorAll('thead th')].map(t => t.textContent.trim());
     const bdy = [...d.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()));
     return { hdr, bdy };
@@ -2559,22 +2814,22 @@ const Pages = {
     const doc = new jsPDF();
     const tableHtml = r.dataSnapshot?.tableHtml || '';
     const { hdr, bdy } = Pages._parseReportTable(tableHtml);
-    doc.setFontSize(11); doc.text(settings.healthCenterName||'Health Center', 14, 14);
+    doc.setFontSize(11); doc.text(settings.healthCenterName || 'Health Center', 14, 14);
     doc.setFontSize(9);
     doc.text(`${r.program} Report — ${r.title}`, 14, 21);
-    doc.text(`${settings.barangayName||''}, ${settings.municipality||''}`, 14, 28);
+    doc.text(`${settings.barangayName || ''}, ${settings.municipality || ''}`, 14, 28);
     doc.autoTable({
-      startY:33, styles:{fontSize:8.5},
-      headStyles:{fillColor:[13,115,119]},
-      head:[hdr], body:bdy,
+      startY: 33, styles: { fontSize: 8.5 },
+      headStyles: { fillColor: [13, 115, 119] },
+      head: [hdr], body: bdy,
     });
     const pageCount = doc.internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
       doc.setFontSize(8);
-      doc.text(`Page ${i} of ${pageCount} | Generated: ${new Date().toLocaleDateString('en-PH')}`, 14, doc.internal.pageSize.getHeight()-8);
+      doc.text(`Page ${i} of ${pageCount} | Generated: ${new Date().toLocaleDateString('en-PH')}`, 14, doc.internal.pageSize.getHeight() - 8);
     }
-    doc.save(`bhis-${r.program.toLowerCase()}-${r.title.replace(/ /g,'-')}.pdf`);
+    doc.save(`bhis-${r.program.toLowerCase()}-${r.title.replace(/ /g, '-')}.pdf`);
     UI.toast('Report exported to PDF!', 'success');
   },
 
@@ -2587,16 +2842,16 @@ const Pages = {
     const { hdr, bdy } = Pages._parseReportTable(tableHtml);
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
-      [`${settings.healthCenterName||'Health Center'} — ${r.program} Report`],
+      [`${settings.healthCenterName || 'Health Center'} — ${r.program} Report`],
       [`Period: ${r.title}`],
-      [`Barangay: ${settings.barangayName||''}, ${settings.municipality||''}`],
-      [`Contact: ${settings.contact||''}`],
+      [`Barangay: ${settings.barangayName || ''}, ${settings.municipality || ''}`],
+      [`Contact: ${settings.contact || ''}`],
       [],
       hdr,
       ...bdy,
     ]);
     XLSX.utils.book_append_sheet(wb, ws, 'Report');
-    XLSX.writeFile(wb, `bhis-${r.program.toLowerCase()}-${r.title.replace(/ /g,'-')}.xlsx`);
+    XLSX.writeFile(wb, `bhis-${r.program.toLowerCase()}-${r.title.replace(/ /g, '-')}.xlsx`);
     UI.toast('Report exported to Excel!', 'success');
   },
 
@@ -2610,7 +2865,7 @@ const Pages = {
       : null;
     const avatarContent = photoSrc
       ? `<img src="${photoSrc}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
-      : `<span class="profile-avatar-initials">${(s.name||'U').charAt(0).toUpperCase()}</span>`;
+      : `<span class="profile-avatar-initials">${(s.name || 'U').charAt(0).toUpperCase()}</span>`;
 
     el.innerHTML = `
       <div class="page-header">
@@ -2651,14 +2906,14 @@ const Pages = {
                 <i data-lucide="mail" class="profile-meta-icon"></i>
                 <div>
                   <div class="profile-meta-label">Email</div>
-                  <div class="profile-meta-value">${esc(s.email||'—')}</div>
+                  <div class="profile-meta-value">${esc(s.email || '—')}</div>
                 </div>
               </div>
               <div class="profile-meta-item">
                 <i data-lucide="phone" class="profile-meta-icon"></i>
                 <div>
                   <div class="profile-meta-label">Contact</div>
-                  <div class="profile-meta-value">${esc(s.contact||'—')}</div>
+                  <div class="profile-meta-value">${esc(s.contact || '—')}</div>
                 </div>
               </div>
               <div class="profile-meta-item">
@@ -2696,15 +2951,6 @@ const Pages = {
                 <label>New Username</label>
                 <input type="text" class="form-control" id="un-new" required autocomplete="username" placeholder="Enter new username">
               </div>
-              <div class="form-group">
-                <label>Current Password <span style="color:var(--text-muted);font-weight:400;">(to confirm)</span></label>
-                <div class="pw-input-wrap">
-                  <input type="password" class="form-control" id="un-pw" required placeholder="Enter your current password">
-                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('un-pw', this)" tabindex="-1">
-                    <i data-lucide="eye"></i>
-                  </button>
-                </div>
-              </div>
               <button type="submit" class="btn btn-dark">
                 <i data-lucide="check"></i> Update Username
               </button>
@@ -2726,15 +2972,6 @@ const Pages = {
               <div class="form-group">
                 <label>New Email Address</label>
                 <input type="email" class="form-control" id="em-new" required placeholder="user@gmail.com">
-              </div>
-              <div class="form-group">
-                <label>Current Password <span style="color:var(--text-muted);font-weight:400;">(to confirm)</span></label>
-                <div class="pw-input-wrap">
-                  <input type="password" class="form-control" id="em-pw" required placeholder="Enter your current password">
-                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('em-pw', this)" tabindex="-1">
-                    <i data-lucide="eye"></i>
-                  </button>
-                </div>
               </div>
               <button type="submit" class="btn btn-dark" style="background:linear-gradient(135deg,#e74c3c,#c0392b);">
                 <i data-lucide="check"></i> Update Email
@@ -2838,7 +3075,7 @@ const Pages = {
         UI.updateSidebarAvatar(base64);
         UI.toast('Profile photo updated!', 'success');
         // Refresh page to show remove button
-        setTimeout(() => Router.navigate(window.location.hash.replace('#','') || 'admin-profile'), 600);
+        setTimeout(() => Router.navigate(window.location.hash.replace('#', '') || 'admin-profile'), 600);
       } catch (err) {
         UI.toast(err.message, 'error');
       }
@@ -2858,7 +3095,7 @@ const Pages = {
         }
         UI.updateSidebarAvatar(null);
         UI.toast('Profile photo removed.', 'success');
-        setTimeout(() => Router.navigate(window.location.hash.replace('#','') || 'admin-profile'), 600);
+        setTimeout(() => Router.navigate(window.location.hash.replace('#', '') || 'admin-profile'), 600);
       } catch (err) {
         UI.toast(err.message, 'error');
       }
@@ -2868,13 +3105,12 @@ const Pages = {
   async changeUsername(e) {
     e.preventDefault();
     const newUname = document.getElementById('un-new').value.trim().toLowerCase();
-    const pw       = document.getElementById('un-pw').value;
     if (!newUname) { UI.toast('Please enter a new username.', 'error'); return; }
-    
+
     UI.confirm('Change Username', `Are you sure you want to change your username to "${newUname}"?`, async () => {
       try {
-        await API.put(`/auth/change-username`, { newUsername: newUname, password: pw });
-        // Update session locally
+        await API.put('/auth/change-username', { newUsername: newUname });
+        // Update session locally so UI reflects the change immediately
         const raw = sessionStorage.getItem(STORAGE.SESSION);
         if (raw) {
           const data = JSON.parse(raw);
@@ -2882,53 +3118,49 @@ const Pages = {
           sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
         }
         UI.toast('Username updated successfully!', 'success');
-        document.getElementById('un-new').value = '';
-        document.getElementById('un-pw').value = '';
+        // Reload profile page to show updated info
+        setTimeout(() => Router.navigate(window.location.hash.replace('#/', '') || 'admin-profile'), 600);
       } catch (err) {
         UI.toast(err.message, 'error');
       }
-    });
+    }, 'warning');
   },
 
   async changeEmail(e) {
     e.preventDefault();
     const newEmail = document.getElementById('em-new').value.trim();
-    const pw = document.getElementById('em-pw').value;
-    const btn = e.target.querySelector('[type="submit"]');
+    if (!newEmail) { UI.toast('Please enter a new email address.', 'error'); return; }
 
-    if (!newEmail) { UI.toast('Please enter a new email.', 'error'); return; }
-    if (!pw) { UI.toast('Current password is required.', 'error'); return; }
-
-    UI.confirm('Change Email', `Are you sure you want to link the email "${newEmail}" to your account?`, async () => {
-      btn.disabled = true; btn.textContent = 'Updating...';
+    UI.confirm('Update Email', `Are you sure you want to link "${newEmail}" to your account?`, async () => {
+      const btn = document.querySelector('#em-new')?.closest('form')?.querySelector('[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
       try {
-        await API.put(`/auth/change-email`, { email: newEmail, password: pw });
+        await API.put('/auth/change-email', { email: newEmail });
+        // Update session locally
         const raw = sessionStorage.getItem(STORAGE.SESSION);
         if (raw) {
           const data = JSON.parse(raw);
           data.user.email = newEmail;
           sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
         }
-        UI.toast('Email updated successfully! You can now use this for Google Login.', 'success');
-        document.getElementById('em-new').value = '';
-        document.getElementById('em-pw').value = '';
-        setTimeout(() => Router.navigate(window.location.hash.replace('#','') || 'admin-profile'), 300);
+        UI.toast('Email updated successfully!', 'success');
+        // Reload profile page to show updated info
+        setTimeout(() => Router.navigate(window.location.hash.replace('#/', '') || 'admin-profile'), 600);
       } catch (err) {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="check"></i> Update Email'; if (window.lucide) lucide.createIcons(); }
         UI.toast(err.message, 'error');
       }
-      btn.disabled = false; btn.innerHTML = '<i data-lucide="check"></i> Update Email';
-      if (window.lucide) lucide.createIcons();
-    });
+    }, 'warning');
   },
 
   async changePw(e) {
     e.preventDefault();
-    const old  = document.getElementById('pw-old').value;
-    const nw   = document.getElementById('pw-new').value;
+    const old = document.getElementById('pw-old').value;
+    const nw = document.getElementById('pw-new').value;
     const conf = document.getElementById('pw-conf').value;
     if (nw !== conf) { UI.toast('Passwords do not match!', 'error'); return; }
     if (nw.length < 6) { UI.toast('Password must be at least 6 characters.', 'error'); return; }
-    
+
     UI.confirm('Change Password', 'Are you sure you want to update your password?', async () => {
       try {
         await API.put(`/auth/change-password`, { currentPassword: old, newPassword: nw });
@@ -2948,7 +3180,7 @@ const Pages = {
   async bhwDashboard(el, session) {
     el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:40px;"><i data-lucide="loader"></i> Loading Dashboard…</div></div>';
     if (window.lucide) lucide.createIcons();
-    
+
     let children = [];
     try {
       const data = await API.get('/children?limit=1000');
@@ -2958,9 +3190,9 @@ const Pages = {
       el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error loading dashboard: ${esc(err.message)}</div></div>`;
       return;
     }
-    
+
     const overdueC = children.filter(c => Imm.isOverdue(c));
-    const dueC     = children.filter(c => Imm.scheduleRows(c).some(r => r.status==='due'));
+    const dueC = children.filter(c => Imm.scheduleRows(c).some(r => r.status === 'due'));
 
     el.innerHTML = `
       <div class="page-header">
@@ -2984,7 +3216,7 @@ const Pages = {
         </div>
 
         ${overdueC.length ? `
-          <div class="alert alert-danger">⚠️ <strong>${overdueC.length} child${overdueC.length>1?'ren':''}</strong> have overdue vaccines. Please notify their parents/guardians to visit the health center.</div>
+          <div class="alert alert-danger">⚠️ <strong>${overdueC.length} child${overdueC.length > 1 ? 'ren' : ''}</strong> have overdue vaccines. Please notify their parents/guardians to visit the health center.</div>
         ` : ''}
 
         <div class="card">
@@ -2995,17 +3227,17 @@ const Pages = {
           ${overdueC.length ? `<div style="overflow-x:auto;"><table>
             <thead><tr><th>Child Name</th><th>DOB</th><th>Mother</th><th>Purok</th><th>Completion</th><th>Action</th></tr></thead>
             <tbody>
-              ${overdueC.slice(0,10).map(c=>{
-                const pct = Imm.completion(c);
-                return `<tr class="row-overdue">
+              ${overdueC.slice(0, 10).map(c => {
+      const pct = Imm.completion(c);
+      return `<tr class="row-overdue">
                   <td><strong>${esc(c.name)}</strong></td>
                   <td>${fmtDate(c.dob)}</td>
                   <td>${esc(c.motherName)}</td>
-                  <td>${esc(c.purok||'—')}</td>
+                  <td>${esc(c.purok || '—')}</td>
                   <td><div class="progress-bar-wrapper"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><span class="progress-label">${pct}%</span></div></td>
                   <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
                 </tr>`;
-              }).join('')}
+    }).join('')}
             </tbody>
           </table></div>` : '<div class="empty-state"><p>No overdue vaccines! 🎉 Great community coverage.</p></div>'}
         </div>
@@ -3049,28 +3281,28 @@ const Pages = {
           <div class="table-toolbar">
             <div class="search-input-wrapper">
               <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" class="search-input" placeholder="Search by child name, mother's name, or purok…" value="${esc(State.children.search||'')}"
-                oninput="State.children.search=this.value;Pages._bhwChildrenList(document.getElementById('main-content'),null,1)">
+              <input type="text" class="search-input" placeholder="Search by child name, mother's name, or purok…" value="${esc(State.children.search || '')}"
+                oninput="State.children.search=this.value; clearTimeout(window._sTmr); window._sTmr=setTimeout(()=>Pages._bhwChildrenList(document.getElementById('main-content'),null,1), 300);">
             </div>
           </div>
           <div style="overflow-x:auto;">
             <table>
               <thead><tr><th>Child Name</th><th>DOB</th><th>Sex</th><th>Mother</th><th>Purok</th><th>Completion</th><th>Alert</th><th>Action</th></tr></thead>
               <tbody>
-                ${items.length ? items.map(c=>{
-                  const pct = Imm.completion(c);
-                  const ov  = Imm.isOverdue(c);
-                  return `<tr class="${ov?'row-overdue':''}">
+                ${items.length ? items.map(c => {
+      const pct = Imm.completion(c);
+      const ov = Imm.isOverdue(c);
+      return `<tr class="${ov ? 'row-overdue' : ''}">
                     <td><strong>${esc(c.name)}</strong></td>
                     <td>${fmtDate(c.dob)}</td>
                     <td>${c.sex}</td>
                     <td>${esc(c.motherName)}</td>
-                    <td>${esc(c.purok||'—')}</td>
+                    <td>${esc(c.purok || '—')}</td>
                     <td><div class="progress-bar-wrapper"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><span class="progress-label">${pct}%</span></div></td>
-                    <td>${ov?'<span class="badge badge-overdue">Overdue</span>':'<span class="badge badge-active">On Track</span>'}</td>
+                    <td>${ov ? '<span class="badge badge-overdue">Overdue</span>' : '<span class="badge badge-active">On Track</span>'}</td>
                     <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🔍</div><p>No children found. Try a different search.</p></div></td></tr>`}
+    }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🔍</div><p>No children found. Try a different search.</p></div></td></tr>`}
               </tbody>
             </table>
           </div>
@@ -3093,12 +3325,12 @@ const Pages = {
         <div><span class="text-muted">DOB:</span> <strong>${fmtDate(c.dob)}</strong></div>
         <div><span class="text-muted">Sex:</span> <strong>${c.sex}</strong></div>
         <div><span class="text-muted">Mother:</span> <strong>${esc(c.motherName)}</strong></div>
-        <div><span class="text-muted">Purok:</span> <strong>${esc(c.purok||c.address||'—')}</strong></div>
+        <div><span class="text-muted">Purok:</span> <strong>${esc(c.purok || c.address || '—')}</strong></div>
       </div>
-      ${Imm.isOverdue(c)?`<div class="alert alert-warning">⚠️ This child has overdue vaccines. Please advise the parent to visit the health center.</div>`:''}
+      ${Imm.isOverdue(c) ? `<div class="alert alert-warning">⚠️ This child has overdue vaccines. Please advise the parent to visit the health center.</div>` : ''}
       ${Pages._vaccineScheduleHtml(c)}
       <p class="text-muted mt-16" style="font-size:0.78rem;text-align:center;">Read-only view · To record vaccines, contact the Midwife</p>
-    `, { size:'lg' });
+    `, { size: 'lg' });
   },
   // ──────────────────────────────────────────────────────────────
   // BHW: VIEW PRENATAL RECORDS (read-only)
@@ -3120,7 +3352,7 @@ const Pages = {
       pg = data.page || page;
       totalPages = data.pages || 1;
       State.cache.prenatal = items;
-    } catch(err) {
+    } catch (err) {
       el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error: ${esc(err.message)}</div></div>`;
       return;
     }
@@ -3137,7 +3369,7 @@ const Pages = {
             <div class="search-input-wrapper">
               <span class="search-icon"><i data-lucide="search"></i></span>
               <input type="text" class="search-input" placeholder="Search by patient name or address…" value="${esc(State.prenatal.search || '')}"
-                oninput="State.prenatal.search=this.value;Pages._bhwPrenatalList(document.getElementById('main-content'),null,1)">
+                oninput="State.prenatal.search=this.value; clearTimeout(window._sTmr); window._sTmr=setTimeout(()=>Pages._bhwPrenatalList(document.getElementById('main-content'),null,1), 300);">
             </div>
           </div>
           <div style="overflow-x:auto;">
@@ -3145,14 +3377,14 @@ const Pages = {
               <thead><tr><th>Patient Name</th><th>Age</th><th>LMP</th><th>EDD</th><th>AOG</th><th>G/P</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 ${items.length ? items.map(p => {
-                  const overdue = isPrenatalOverdue(p);
-                  const statusBadge = overdue
-                    ? `<span class="badge badge-overdue">Overdue Visit</span>`
-                    : `<span class="badge badge-${p.status==='Active'?'active':'high-risk'}">${p.status}</span>`;
-                  return `<tr class="${overdue?'row-overdue':p.highRisk?'row-highrisk':''}">
+      const overdue = isPrenatalOverdue(p);
+      const statusBadge = overdue
+        ? `<span class="badge badge-overdue">Overdue Visit</span>`
+        : `<span class="badge badge-${p.status === 'Active' ? 'active' : 'high-risk'}">${p.status}</span>`;
+      return `<tr class="${overdue ? 'row-overdue' : p.highRisk ? 'row-highrisk' : ''}">
                     <td>
                       <div style="font-weight:600;">${esc(p.name)}</div>
-                      ${p.highRisk?`<span class="badge badge-high-risk" style="font-size:0.65rem;margin-top:2px;">⚠ High-Risk</span>`:''}
+                      ${p.highRisk ? `<span class="badge badge-high-risk" style="font-size:0.65rem;margin-top:2px;">⚠ High-Risk</span>` : ''}
                     </td>
                     <td>${p.age}</td>
                     <td>${fmtDate(p.lmp)}</td>
@@ -3162,7 +3394,7 @@ const Pages = {
                     <td>${statusBadge}</td>
                     <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewPrenatalDetail('${p.id}')">View</button></td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🤰</div><p>No active prenatal patients found.</p></div></td></tr>`}
+    }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🤰</div><p>No active prenatal patients found.</p></div></td></tr>`}
               </tbody>
             </table>
           </div>
@@ -3179,28 +3411,28 @@ const Pages = {
   bhwViewPrenatalDetail(patientId) {
     const p = State.cache.prenatal.find(x => x.id === patientId);
     if (!p) return;
-    const visits = [...p.visits].sort((a,b) => new Date(b.date)-new Date(a.date));
+    const visits = [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date));
     UI.showModal(`
       <div class="modal-header"><h3>${esc(p.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;font-size:0.84rem;">
         <div><span class="text-muted">Age:</span> <strong>${p.age}</strong></div>
-        <div><span class="text-muted">Status:</span> <span class="badge badge-${p.status==='Active'?'active':'high-risk'}">${p.status}</span></div>
+        <div><span class="text-muted">Status:</span> <span class="badge badge-${p.status === 'Active' ? 'active' : 'high-risk'}">${p.status}</span></div>
         <div><span class="text-muted">LMP:</span> <strong>${fmtDate(p.lmp)}</strong></div>
         <div><span class="text-muted">EDD:</span> <strong>${fmtDate(p.edd)}</strong></div>
         <div><span class="text-muted">AOG:</span> <strong>${calcAOG(p.lmp)} weeks</strong></div>
         <div><span class="text-muted">G/P:</span> <strong>G${p.gravida}P${p.para}</strong></div>
         <div><span class="text-muted">Address:</span> <strong>${esc(p.address)}</strong></div>
-        <div><span class="text-muted">Contact:</span> <strong>${esc(p.contact||'—')}</strong></div>
+        <div><span class="text-muted">Contact:</span> <strong>${esc(p.contact || '—')}</strong></div>
       </div>
-      ${p.highRisk?`<div class="alert alert-danger">⚠️ <strong>High-Risk:</strong> ${esc(p.highRiskNote)}</div>`:''}
-      ${isPrenatalOverdue(p)?`<div class="alert alert-warning">⏰ This patient is <strong>overdue</strong> for a prenatal check-up. Please advise her to visit the health center.</div>`:''}
+      ${p.highRisk ? `<div class="alert alert-danger">⚠️ <strong>High-Risk:</strong> ${esc(p.highRiskNote)}</div>` : ''}
+      ${isPrenatalOverdue(p) ? `<div class="alert alert-warning">⏰ This patient is <strong>overdue</strong> for a prenatal check-up. Please advise her to visit the health center.</div>` : ''}
       <h4 style="margin-bottom:10px;font-size:0.88rem;color:var(--text-secondary);">VISIT HISTORY (${visits.length})</h4>
-      ${visits.length?`<div style="overflow-x:auto;"><table>
+      ${visits.length ? `<div style="overflow-x:auto;"><table>
         <thead><tr><th>Date</th><th>AOG</th><th>BP</th><th>Weight</th><th>FH</th><th>FHR</th><th>Remarks</th></tr></thead>
-        <tbody>${visits.map(v=>`<tr><td>${fmtDate(v.date)}</td><td>${v.aog} wks</td><td>${v.bp}</td><td>${v.weight} kg</td><td>${v.fundalHeight} cm</td><td>${v.fhr} bpm</td><td class="text-muted">${esc(v.remarks||'—')}</td></tr>`).join('')}</tbody>
-      </table></div>`:'<p class="text-muted">No visits recorded yet.</p>'}
+        <tbody>${visits.map(v => `<tr><td>${fmtDate(v.date)}</td><td>${v.aog} wks</td><td>${v.bp}</td><td>${v.weight} kg</td><td>${v.fundalHeight} cm</td><td>${v.fhr} bpm</td><td class="text-muted">${esc(v.remarks || '—')}</td></tr>`).join('')}</tbody>
+      </table></div>`: '<p class="text-muted">No visits recorded yet.</p>'}
       <p class="text-muted mt-16" style="font-size:0.78rem;text-align:center;">Read-only view · To update records, contact the Midwife</p>
-    `, { size:'lg' });
+    `, { size: 'lg' });
   },
 
   // ──────────────────────────────────────────────────────────────
@@ -3234,11 +3466,11 @@ const Pages = {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
-    const title   = document.getElementById('sr-title').value.trim();
+    const title = document.getElementById('sr-title').value.trim();
     const docType = document.getElementById('sr-type').value;
-    const file    = document.getElementById('sr-file').files[0];
-    if (!file) { UI.toast('Please select a file to upload.', 'error'); if(btn) btn.disabled=false; return; }
-    if (file.size > 10 * 1024 * 1024) { UI.toast('File is too large. Maximum size is 10 MB.', 'error'); if(btn) btn.disabled=false; return; }
+    const file = document.getElementById('sr-file').files[0];
+    if (!file) { UI.toast('Please select a file to upload.', 'error'); if (btn) btn.disabled = false; return; }
+    if (file.size > 10 * 1024 * 1024) { UI.toast('File is too large. Maximum size is 10 MB.', 'error'); if (btn) btn.disabled = false; return; }
     const reader = new FileReader();
     reader.onload = async (ev) => {
       const data = {
@@ -3276,7 +3508,7 @@ const Pages = {
       ${isImg
         ? `<img src="${r.dataUrl}" alt="${esc(r.title)}" style="width:100%;border-radius:6px;border:1px solid var(--border);">`
         : `<div class="alert alert-info">📄 PDF file: <strong>${esc(r.fileName)}</strong><br><a href="${r.dataUrl}" download="${esc(r.fileName)}" class="btn btn-outline btn-sm" style="margin-top:10px;">Download PDF</a></div>`}
-    `, { size:'lg' });
+    `, { size: 'lg' });
   },
 
   deleteScannedReport(reportId, routeKey) {
@@ -3292,6 +3524,110 @@ const Pages = {
       }
     });
   },
+
+  archivesPage(el, session, routeKey) {
+    el.innerHTML = `<div class="page-header"><h1>Data Archives</h1><p>Manage archived children and prenatal records.</p></div>
+    <div class="page-content">
+      <div class="tab-menu" style="margin-bottom:20px;">
+        <button class="tab-btn active" onclick="this.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active');Pages._archivesList(document.getElementById('archives-content'), Auth.getSession(), '${routeKey}', 'children')">Children</button>
+        <button class="tab-btn" onclick="this.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active');Pages._archivesList(document.getElementById('archives-content'), Auth.getSession(), '${routeKey}', 'prenatal')">Prenatal</button>
+      </div>
+      <div id="archives-content"><div style="text-align:center;padding:40px;"><i data-lucide="loader"></i> Loading...</div></div>
+    </div>`;
+    if (window.lucide) lucide.createIcons();
+    this._archivesList(document.getElementById('archives-content'), session, routeKey, 'children');
+  },
+
+  async _archivesList(el, session, routeKey, type) {
+    el.innerHTML = `<div style="text-align:center;padding:40px;"><i data-lucide="loader"></i> Loading...</div>`;
+    try {
+      if (type === 'children') {
+        const data = await API.get('/children?limit=1000&archived=true');
+        const items = data.records || [];
+        el.innerHTML = `<div class="table-wrapper">
+          <table>
+            <thead><tr><th>Name</th><th>DOB</th><th>Mother</th><th>Archived On</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${items.length === 0 ? '<tr><td colspan="5" style="text-align:center;padding:20px;">No archived children.</td></tr>' : ''}
+              ${items.map(c => `<tr>
+                <td><strong>${esc(c.name)}</strong></td>
+                <td>${fmtDate(c.dob)}</td>
+                <td>${esc(c.motherName)}</td>
+                <td>${fmtDate(c.updatedAt)}</td>
+                <td>
+                  <button class="btn btn-outline btn-sm" onclick="Pages.restoreChild('${c._id}', '${routeKey}', 'children')">Restore</button>
+                  <button class="btn btn-danger btn-sm" onclick="Pages.deleteChild('${c._id}', '${routeKey}', 'children')">Delete Perm</button>
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      } else {
+        const data = await API.get('/prenatal?limit=1000&archived=true');
+        const items = data.records || [];
+        el.innerHTML = `<div class="table-wrapper">
+          <table>
+            <thead><tr><th>Name</th><th>Age</th><th>EDD</th><th>Archived On</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${items.length === 0 ? '<tr><td colspan="5" style="text-align:center;padding:20px;">No archived prenatal patients.</td></tr>' : ''}
+              ${items.map(p => `<tr>
+                <td><strong>${esc(p.name)}</strong></td>
+                <td>${p.age}</td>
+                <td>${fmtDate(p.edd)}</td>
+                <td>${fmtDate(p.updatedAt)}</td>
+                <td>
+                  <button class="btn btn-outline btn-sm" onclick="Pages.restorePrenatal('${p._id}', '${routeKey}', 'prenatal')">Restore</button>
+                  <button class="btn btn-danger btn-sm" onclick="Pages.deletePrenatal('${p._id}', '${routeKey}', 'prenatal')">Delete Perm</button>
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      }
+    } catch (err) {
+      el.innerHTML = `<div class="alert alert-danger">Error: ${esc(err.message)}</div>`;
+    }
+  },
+
+  restoreChild(id, routeKey, type) {
+    UI.confirm('Restore Child', 'Restore this record to the active list?', async () => {
+      try {
+        await API.put('/children/' + id, { archived: false });
+        UI.toast('Child restored.');
+        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
+      } catch (err) { UI.toast(err.message, 'error'); }
+    });
+  },
+
+  deleteChild(id, routeKey, type) {
+    UI.confirm('Delete Permanently', 'Permanently delete this child record? This cannot be undone.', async () => {
+      try {
+        await API.req('/children/' + id, 'DELETE');
+        UI.toast('Child permanently deleted.');
+        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
+      } catch (err) { UI.toast(err.message, 'error'); }
+    });
+  },
+
+  restorePrenatal(id, routeKey, type) {
+    UI.confirm('Restore Patient', 'Restore this patient to the active list?', async () => {
+      try {
+        await API.put('/prenatal/' + id, { archived: false, status: 'Active' });
+        UI.toast('Patient restored.');
+        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
+      } catch (err) { UI.toast(err.message, 'error'); }
+    });
+  },
+
+  deletePrenatal(id, routeKey, type) {
+    UI.confirm('Delete Permanently', 'Permanently delete this patient record? This cannot be undone.', async () => {
+      try {
+        await API.req('/prenatal/' + id, 'DELETE');
+        UI.toast('Patient permanently deleted.');
+        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
+      } catch (err) { UI.toast(err.message, 'error'); }
+    });
+  }
 };
 
 // ================================================================
@@ -3305,7 +3641,7 @@ function rk_esc(session) {
 // SECTION 12: INITIALIZATION
 // ================================================================
 
-window.handleGoogleLogin = async function(response) {
+window.handleGoogleLogin = async function (response) {
   const errEl = document.getElementById('login-error');
   const btn = document.getElementById('login-btn');
   try {
@@ -3320,6 +3656,7 @@ window.handleGoogleLogin = async function(response) {
       Auth.showForceChangeModal();
       return;
     }
+    await Router.reloadVaccines();
     Router.navigate(Auth.defaultRoute(data.user.role));
   } catch (err) {
     errEl.textContent = err.message || 'Google Login failed.';
@@ -3335,7 +3672,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const config = await API.get('/auth/google-config');
     if (config.clientId) {
       document.getElementById('google-login-separator').style.display = 'flex';
-      
+
       const initGoogle = () => {
         if (window.google && window.google.accounts) {
           window.google.accounts.id.initialize({

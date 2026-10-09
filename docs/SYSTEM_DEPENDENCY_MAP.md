@@ -449,3 +449,13 @@ Frontend (app.js) ─── HTTP ───────────────�
 | `models/User.js` | 🟡 HIGH | `protectRoute` queries it on every request; collection downtime = full lockout |
 | `models/AuditLog.js` | 🟢 LOW | Errors are swallowed; system continues without audit trail |
 | `models/Settings.js` | 🟢 LOW | Self-heals with defaults if collection is dropped |
+
+### `backend/models/Vaccine.js`
+| | |
+|--|--|
+| **Collection** | `vaccines` |
+| **Fields** | name, description, isActive |
+| **Read by** | `routes/vaccines.js` |
+
+**Blast Radius if model is changed:**
+- UI fails to populate vaccine dropdowns

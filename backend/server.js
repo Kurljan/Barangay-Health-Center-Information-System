@@ -14,6 +14,7 @@ const childrenRoutes = require('./routes/children');
 const auditRoutes = require('./routes/audit');
 const reportsRoutes = require('./routes/reports');
 const settingsRoutes = require('./routes/settings');
+const vaccinesRoutes = require('./routes/vaccines');
 
 const app = express();
 
@@ -39,10 +40,11 @@ app.use('/api/children', childrenRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/vaccines', vaccinesRoutes);
 
 // ── Serve Frontend Static Files ───────────────────────────────
-// The frontend lives one directory up: c:\Combined\
-const FRONTEND_DIR = path.join(__dirname, '..');
+// The frontend lives one directory up in the public folder: c:\Combined\public
+const FRONTEND_DIR = path.join(__dirname, '..', 'public');
 app.use(express.static(FRONTEND_DIR));
 
 // SPA fallback — serve app.html for any non-API route (the actual BHIS application)

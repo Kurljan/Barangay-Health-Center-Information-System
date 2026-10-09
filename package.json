@@ -4,7 +4,6 @@
   "description": "Barangay Health Information System",
   "scripts": {
     "start": "cd backend && node server.js",
-    "dev":   "cd backend && npx nodemon server.js",
-    "seed":  "cd backend && node seed.js"
+    "dev":   "cd backend && npx nodemon server.js"
   }
 }
