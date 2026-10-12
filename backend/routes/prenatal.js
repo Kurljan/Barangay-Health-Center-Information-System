@@ -15,9 +15,13 @@ router.get('/', async (req, res) => {
     const filter = { archived: archived === 'true' };
     if (status !== 'all') filter.status = status;
     if (search) {
+      const searchRegex = new RegExp(search.trim(), 'i');
       filter.$or = [
-        { name: new RegExp(search, 'i') },
-        { address: new RegExp(search, 'i') },
+        { name: searchRegex },
+        { firstName: searchRegex },
+        { lastName: searchRegex },
+        { familySerialNo: searchRegex },
+        { address: searchRegex },
       ];
     }
 
@@ -47,13 +51,15 @@ router.get('/:id', async (req, res) => {
 // ── POST /api/prenatal — Register patient ─────────────────────
 router.post('/', requireRole('Midwife', 'Admin'), async (req, res) => {
   try {
-    const data = { ...req.body, createdBy: req.user.username };
+    const mi = req.body.middleInitial && req.body.middleInitial !== 'N/A' ? ` ${req.body.middleInitial}.` : '';
+    const fullName = `${req.body.firstName || ''}${mi} ${req.body.lastName || ''}`.trim() || req.body.name;
+    const data = { ...req.body, name: fullName, createdBy: req.user.username };
     const record = await Prenatal.create(data);
 
     await createAuditLog({
       userId: req.user._id, username: req.user.username, role: req.user.role,
-      action: 'create', target: `Prenatal: ${record.name}`,
-      details: `Registered prenatal patient`,
+      action: 'create', target: `Prenatal: ${record.name || fullName}`,
+      details: `Registered prenatal patient (Family Serial No: ${record.familySerialNo || 'N/A'})`,
     });
 
     res.status(201).json({ record });
@@ -65,7 +71,13 @@ router.post('/', requireRole('Midwife', 'Admin'), async (req, res) => {
 // ── PUT /api/prenatal/:id — Update record ─────────────────────
 router.put('/:id', requireRole('Midwife', 'Admin'), async (req, res) => {
   try {
-    const record = await Prenatal.findByIdAndUpdate(req.params.id, req.body, {
+    const updateData = { ...req.body };
+    if (updateData.firstName || updateData.lastName) {
+      const mi = updateData.middleInitial && updateData.middleInitial !== 'N/A' ? ` ${updateData.middleInitial}.` : '';
+      updateData.name = `${updateData.firstName || ''}${mi} ${updateData.lastName || ''}`.trim();
+    }
+
+    const record = await Prenatal.findByIdAndUpdate(req.params.id, updateData, {
       new: true, runValidators: true,
     });
     if (!record) return res.status(404).json({ error: 'Record not found.' });
@@ -135,6 +147,24 @@ router.put('/:id/archive', requireRole('Midwife', 'Admin'), async (req, res) => 
     });
 
     res.json({ record });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── DELETE /api/prenatal/:id — Permanently delete record ──────
+router.delete('/:id', requireRole('Admin'), async (req, res) => {
+  try {
+    const record = await Prenatal.findByIdAndDelete(req.params.id);
+    if (!record) return res.status(404).json({ error: 'Record not found.' });
+
+    await createAuditLog({
+      userId: req.user._id, username: req.user.username, role: req.user.role,
+      action: 'delete', target: `Prenatal: ${record.name}`,
+      details: `Permanently deleted prenatal record`,
+    });
+
+    res.json({ message: 'Record permanently deleted.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
