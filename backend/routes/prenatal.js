@@ -12,18 +12,45 @@ router.use(protectRoute);
 router.get('/', async (req, res) => {
   try {
     const { search = '', status = 'all', archived = 'false', page = 1, limit = 20 } = req.query;
-    const filter = { archived: archived === 'true' };
-    if (status !== 'all') filter.status = status;
+    const andClauses = [{ archived: archived === 'true' }];
+
+    if (status === 'Active') {
+      andClauses.push({ status: 'Active' });
+      andClauses.push({ lmp: { $exists: true, $nin: ['', null] } });
+    } else if (status === 'Pending' || status === 'pending') {
+      andClauses.push({ status: { $ne: 'Delivered' } });
+      andClauses.push({
+        $or: [
+          { lmp: null },
+          { lmp: { $exists: false } },
+          { lmp: '' }
+        ]
+      });
+    } else if (status === 'High-Risk') {
+      andClauses.push({
+        $or: [
+          { status: 'High-Risk' },
+          { highRisk: true }
+        ]
+      });
+    } else if (status !== 'all') {
+      andClauses.push({ status });
+    }
+
     if (search) {
       const searchRegex = new RegExp(search.trim(), 'i');
-      filter.$or = [
-        { name: searchRegex },
-        { firstName: searchRegex },
-        { lastName: searchRegex },
-        { familySerialNo: searchRegex },
-        { address: searchRegex },
-      ];
+      andClauses.push({
+        $or: [
+          { name: searchRegex },
+          { firstName: searchRegex },
+          { lastName: searchRegex },
+          { familySerialNo: searchRegex },
+          { address: searchRegex },
+        ]
+      });
     }
+
+    const filter = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
 
     const total = await Prenatal.countDocuments(filter);
     const records = await Prenatal.find(filter)

@@ -5,7 +5,6 @@ const { protectRoute, requireRole } = require('../middleware/auth');
 const { createAuditLog }            = require('../middleware/audit');
 
 const router = express.Router();
-router.use(protectRoute);
 
 // ── GET /api/settings ─────────────────────────────────────────
 router.get('/', async (req, res) => {
@@ -21,7 +20,7 @@ router.get('/', async (req, res) => {
 });
 
 // ── PUT /api/settings ─────────────────────────────────────────
-router.put('/', requireRole('Admin'), async (req, res) => {
+router.put('/', protectRoute, requireRole('Admin'), async (req, res) => {
   try {
     let settings = await Settings.findOne();
     if (!settings) {

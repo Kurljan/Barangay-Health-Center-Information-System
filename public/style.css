@@ -351,6 +351,36 @@ select.form-control {
 textarea.form-control { min-height: 80px; }
 
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.form-row-name { display: grid; grid-template-columns: 2fr 1.1fr 2fr; gap: 12px; align-items: flex-start; }
+.form-row-child-name { display: grid; grid-template-columns: 2.2fr 1.6fr 2.2fr 1.1fr; gap: 12px; align-items: flex-start; }
+.form-control-sm { padding: 5px 8px; font-size: 0.8rem; height: 32px; }
+
+.radio-pill-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-card, #ffffff);
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+.radio-pill-card:hover {
+  border-color: var(--primary, #0f766e);
+  background: var(--bg-subtle, #f8fafc);
+}
+.radio-pill-card.selected {
+  border-color: var(--primary, #0f766e);
+  background: rgba(15, 118, 110, 0.08);
+  color: var(--primary-dark, #0f766e);
+  font-weight: 600;
+}
 
 /* ============ PASSWORD INPUTS ============ */
 .pw-input-wrap {
@@ -677,11 +707,29 @@ tbody tr.row-highrisk { background: rgba(245,166,35,0.04); }
 .modal-sm { max-width: 400px; }
 
 .form-section-card {
-  background: rgba(255,255,255,0.02);
-  border: 1px solid var(--border);
+  background: #f8fafc;
+  border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: var(--radius-md);
   padding: 16px;
   margin-bottom: 16px;
+}
+.form-section-card table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.form-section-card table th {
+  background: rgba(0, 0, 0, 0.04);
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.form-section-card table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  vertical-align: middle;
 }
 .form-section-header {
   font-size: 0.92rem;
@@ -692,26 +740,42 @@ tbody tr.row-highrisk { background: rgba(245,166,35,0.04); }
   align-items: center;
   gap: 8px;
 }
+.maternal-tabs-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px;
+  background: #f1f5f9;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  margin-bottom: 18px;
+  scrollbar-width: thin;
+  position: sticky;
+  top: -10px;
+  z-index: 20;
+}
 .maternal-tab-btn {
-  padding: 7px 14px;
+  padding: 8px 14px;
   font-size: 0.8rem;
   font-weight: 600;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-card, transparent);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.2s;
+  transition: all 0.2s ease;
+  user-select: none;
 }
 .maternal-tab-btn:hover {
   color: var(--text-primary);
-  border-color: var(--blue);
+  background: rgba(255, 255, 255, 0.8);
 }
 .maternal-tab-btn.active {
-  background: var(--blue);
-  color: #fff;
-  border-color: var(--blue);
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  border-color: var(--primary) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
 }
 
 
@@ -966,9 +1030,10 @@ tbody tr.row-highrisk { background: rgba(245,166,35,0.04); }
   font-size: 1.5rem;
   margin: 0 auto 16px;
 }
-.confirm-icon.danger  { background: rgba(231,76,111,0.15); }
-.confirm-icon.warning { background: rgba(245,166,35,0.15); }
-.confirm-icon.info    { background: rgba(41,128,185,0.15); }
+.confirm-icon.danger   { background: rgba(231,76,111,0.15); }
+.confirm-icon.warning  { background: rgba(245,166,35,0.15); }
+.confirm-icon.info     { background: rgba(41,128,185,0.15); }
+.confirm-icon.download { background: rgba(13,115,119,0.18); color: var(--primary-light); }
 .confirm-body h3 { margin-bottom: 8px; font-size: 1.05rem; }
 .confirm-body p  { color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; }
 
@@ -1097,9 +1162,17 @@ code {
   .page-content { padding: 16px 20px; }
   .two-col-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px) {
+  .form-row-3 { grid-template-columns: 1fr; }
+  .form-row-name { grid-template-columns: 1fr; }
+  .form-row-child-name { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 600px) {
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .form-row { grid-template-columns: 1fr; }
+  .form-row-3 { grid-template-columns: 1fr; }
+  .form-row-name { grid-template-columns: 1fr; }
+  .form-row-child-name { grid-template-columns: 1fr; }
   .modal { padding: 22px; border-radius: var(--radius-lg); }
   .table-toolbar { flex-direction: column; align-items: stretch; }
   .login-card { padding: 28px 22px; }
@@ -1339,3 +1412,121 @@ code {
 .radio-pills label:has(input[type="radio"]:checked) {
   background: var(--primary); color: #fff; border-color: var(--primary);
 }
+
+/* ============ PHILIPPINE DOH VACCINE STYLES ============ */
+.doh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.doh-badge-fic {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+.doh-badge-cic {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.doh-badge-progress {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+.doh-badge-overdue {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.doh-protocol-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  padding-left: 2px;
+}
+.doh-step-box {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 4px solid var(--primary, #0f766e);
+  border-radius: 8px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.doh-step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+.doh-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary, #0f766e);
+  color: #fff;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.doh-step-desc {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.doh-step-points {
+  margin: 6px 0 0 18px;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.doh-step-points li {
+  margin-bottom: 3px;
+}
+
+.vaccine-guidance-callout {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.vaccine-guidance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+}
+.vaccine-guidance-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.vaccine-guidance-item .lbl {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  margin-bottom: 2px;
+}
+.vaccine-guidance-item .val {
+  font-weight: 600;
+  color: #0f172a;
+}
+

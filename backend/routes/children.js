@@ -14,11 +14,20 @@ router.get('/', async (req, res) => {
     const filter = archived === 'true' ? { archived: true } : { archived: { $ne: true } };
     if (search) {
       const re = new RegExp(search, 'i');
-      filter.$or = [{ name: re }, { motherName: re }, { address: re }];
+      filter.$or = [
+        { name: re },
+        { firstName: re },
+        { lastName: re },
+        { middleName: re },
+        { motherName: re },
+        { address: re },
+        { purok: re }
+      ];
     }
 
     const total = await Child.countDocuments(filter);
     const records = await Child.find(filter)
+      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit));
@@ -32,7 +41,8 @@ router.get('/', async (req, res) => {
 // ── GET /api/children/:id ─────────────────────────────────────
 router.get('/:id', async (req, res) => {
   try {
-    const record = await Child.findById(req.params.id);
+    const record = await Child.findById(req.params.id)
+      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
     if (!record) return res.status(404).json({ error: 'Record not found.' });
     res.json({ record });
   } catch (err) {
@@ -44,6 +54,13 @@ router.get('/:id', async (req, res) => {
 router.post('/', requireRole('Midwife', 'Admin'), async (req, res) => {
   try {
     const data = { ...req.body, createdBy: req.user.username };
+    if (!data.motherId || data.motherId === '' || data.motherId === 'null') {
+      data.motherId = null;
+    }
+    if (data.firstName || data.lastName) {
+      const parts = [data.firstName, data.middleName, data.lastName, data.suffix].filter(Boolean);
+      data.name = parts.join(' ').replace(/\s+/g, ' ').trim() || data.name;
+    }
     const record = await Child.create(data);
 
     await createAuditLog({
@@ -61,9 +78,17 @@ router.post('/', requireRole('Midwife', 'Admin'), async (req, res) => {
 // ── PUT /api/children/:id — Update record ─────────────────────
 router.put('/:id', requireRole('Midwife', 'Admin'), async (req, res) => {
   try {
-    const record = await Child.findByIdAndUpdate(req.params.id, req.body, {
+    const updateData = { ...req.body };
+    if (!updateData.motherId || updateData.motherId === '' || updateData.motherId === 'null') {
+      updateData.motherId = null;
+    }
+    if (updateData.firstName || updateData.lastName) {
+      const parts = [updateData.firstName, updateData.middleName, updateData.lastName, updateData.suffix].filter(Boolean);
+      updateData.name = parts.join(' ').replace(/\s+/g, ' ').trim() || updateData.name;
+    }
+    const record = await Child.findByIdAndUpdate(req.params.id, updateData, {
       new: true, runValidators: true,
-    });
+    }).populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
     if (!record) return res.status(404).json({ error: 'Record not found.' });
 
     await createAuditLog({

@@ -2,18 +2,26 @@
 const mongoose = require('mongoose');
 
 const vaccineGivenSchema = new mongoose.Schema({
-  vaccineId: { type: String, required: true },  // e.g. 'bcg', 'hepb', 'dpt'
+  vaccineId: { type: String, required: true },  // e.g. 'bcg', 'hepb', 'pentavalent', or ObjectId
   dose:      { type: Number, required: true },   // 1, 2, 3...
   date:      { type: String, required: true },   // ISO date given or scheduled
   status:    { type: String, enum: ['Scheduled', 'Given'], default: 'Given' },
-  givenBy:   { type: String, default: '' },
+  givenBy:   { type: String, default: '' },      // Vaccinator name / role
+  lotNumber: { type: String, default: '' },      // Vaccine vial lot/batch number
+  site:      { type: String, default: '' },      // Injection or administration site
+  remarks:   { type: String, default: '' },      // Clinical notes / AEFI observations
 }, { _id: true });
 
 const childSchema = new mongoose.Schema({
   name:        { type: String, required: true, trim: true },
+  firstName:   { type: String, trim: true, default: '' },
+  middleName:  { type: String, trim: true, default: '' },
+  lastName:    { type: String, trim: true, default: '' },
+  suffix:      { type: String, trim: true, default: '' },
   dob:         { type: String, required: true },    // Date of birth (ISO date string)
   sex:         { type: String, required: true, enum: ['Male', 'Female'] },
   motherName:  { type: String, required: true, trim: true },
+  motherId:    { type: mongoose.Schema.Types.ObjectId, ref: 'PrenatalPatient', default: null },
   address:     { type: String, default: '' },
   purok:       { type: String, default: '' },
   contact:     { type: String, default: '' },
@@ -21,5 +29,26 @@ const childSchema = new mongoose.Schema({
   createdBy:   { type: String, required: true },
   archived:    { type: Boolean, default: false },
 }, { timestamps: true });
+
+// Pre-save hook to ensure name field is always synchronized
+childSchema.pre('save', function(next) {
+  if (this.firstName || this.lastName) {
+    const parts = [this.firstName, this.middleName, this.lastName, this.suffix].filter(Boolean);
+    this.name = parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+  next();
+});
+
+// Virtual for full name
+childSchema.virtual('fullName').get(function() {
+  if (this.firstName || this.lastName) {
+    const parts = [this.firstName, this.middleName, this.lastName, this.suffix].filter(Boolean);
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+  return this.name || '';
+});
+
+childSchema.set('toJSON', { virtuals: true });
+childSchema.set('toObject', { virtuals: true });
 
 module.exports = mongoose.model('Child', childSchema);
