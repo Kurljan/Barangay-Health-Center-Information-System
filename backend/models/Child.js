@@ -4,12 +4,14 @@ const mongoose = require('mongoose');
 const vaccineGivenSchema = new mongoose.Schema({
   vaccineId: { type: String, required: true },  // e.g. 'bcg', 'hepb', 'pentavalent', or ObjectId
   dose:      { type: Number, required: true },   // 1, 2, 3...
-  date:      { type: String, required: true },   // ISO date given or scheduled
+  date:      { type: String, default: '' },   // ISO date given or scheduled
   status:    { type: String, enum: ['Scheduled', 'Given'], default: 'Given' },
   givenBy:   { type: String, default: '' },      // Vaccinator name / role
   lotNumber: { type: String, default: '' },      // Vaccine vial lot/batch number
-  site:      { type: String, default: '' },      // Injection or administration site
-  remarks:   { type: String, default: '' },      // Clinical notes / AEFI observations
+  site:          { type: String, default: '' },      // Injection or administration site
+  remarks:       { type: String, default: '' },      // Clinical notes / AEFI observations
+  scheduledTime: { type: String, default: '' },      // Time or session (e.g., Morning 8:00 AM - 11:30 AM)
+  venue:         { type: String, default: '' },      // Vaccination clinic / site (e.g., Barangay Health Center)
 }, { _id: true });
 
 const childSchema = new mongoose.Schema({

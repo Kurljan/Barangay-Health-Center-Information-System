@@ -1,0 +1,168 @@
+'use strict';
+/* ================================================================
+   BHIS — Barangay Health Information System
+   immunization-helpers.js — Philippine DOH EPI Standards & Calculations
+   ================================================================ */
+
+const Imm = {
+  // Matches a logged child vaccine ID against a masterlist vaccine definition
+  isMatch(cvVaccineId, masterVaccine) {
+    if (!cvVaccineId || !masterVaccine) return false;
+    const cid = String(cvVaccineId).toLowerCase().trim();
+    const vid = String(masterVaccine.id || masterVaccine._id || '').toLowerCase().trim();
+    if (cid && vid && cid === vid) return true;
+    if (masterVaccine.code && cid === masterVaccine.code.toLowerCase().trim()) return true;
+    if (masterVaccine.aliases && masterVaccine.aliases.some(a => cid === String(a).toLowerCase().trim())) return true;
+    
+    // Keyword fallback
+    const vname = (masterVaccine.name || '').toLowerCase();
+    if (cid === 'bcg' && vname.includes('bcg')) return true;
+    if (cid === 'hepb' && (vname.includes('hepa') || vname.includes('hepb'))) return true;
+    if ((cid === 'dpt' || cid === 'penta') && (vname.includes('pentavalent') || vname.includes('dtp'))) return true;
+    if (cid === 'opv' && vname.includes('opv')) return true;
+    if (cid === 'ipv' && vname.includes('ipv')) return true;
+    if (cid === 'pcv' && vname.includes('pcv')) return true;
+    if (cid === 'rotavirus' && (vname.includes('rota') || vname.includes('rotavirus'))) return true;
+    if ((cid === 'mcv' || cid === 'mmr' || cid === 'measles') && (vname.includes('mmr') || vname.includes('measles') || vname.includes('mcv'))) return true;
+    return false;
+  },
+
+  completion(c) {
+    if (!TOTAL_VACCINE_DOSES) return 0;
+    const given = VACCINE_SCHEDULE.reduce((sum, v) =>
+      sum + (v.doses || []).filter(d => (c.vaccines || []).some(cv => Imm.isMatch(cv.vaccineId, v) && cv.dose === d.dose && (cv.status === 'Given' || !cv.status))).length, 0);
+    return Math.min(100, Math.round((given / TOTAL_VACCINE_DOSES) * 100));
+  },
+
+  scheduleRows(c) {
+    const dob = new Date(c.dob);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const rows = [];
+    VACCINE_SCHEDULE.forEach(v => {
+      (v.doses || []).forEach(d => {
+        const due = new Date(dob.getTime() + (d.dayOffset || 0) * 86400000);
+        due.setHours(0, 0, 0, 0);
+        const entry = (c.vaccines || []).find(cv => Imm.isMatch(cv.vaccineId, v) && Number(cv.dose) === Number(d.dose));
+        const diffDays = Math.round((due - today) / 86400000);
+        let status = 'upcoming';
+        if (entry && (entry.status === 'Given' || !entry.status)) status = 'given';
+        else if (entry && entry.status === 'Scheduled') status = 'scheduled';
+        else if (due < today) status = 'overdue';
+        else if (diffDays <= 14) status = 'due';
+        rows.push({
+          vaccineId: v.id || v._id,
+          code: v.code || '',
+          vaccineName: v.name,
+          route: v.route || '',
+          site: v.site || '',
+          dosage: v.dosage || '',
+          description: v.description || '',
+          dose: d.dose,
+          doseLabel: d.label,
+          recommendedAge: d.recommendedAge || d.label,
+          dueDate: due.toISOString().split('T')[0],
+          dateGiven: (entry && status === 'given') ? (entry.date || entry.dateGiven || null) : null,
+          dateScheduled: (entry && status === 'scheduled') ? (entry.date || entry.scheduledDate || null) : null,
+          scheduledTime: entry?.scheduledTime || '',
+          venue: entry?.venue || '',
+          lotNumber: entry?.lotNumber || '',
+          adminSite: entry?.site || v.site || '',
+          givenBy: entry?.givenBy || '',
+          remarks: entry?.remarks || '',
+          status,
+          entry: entry || null
+        });
+      });
+    });
+    return rows;
+  },
+
+  schedulableDoses(c) {
+    const rows = this.scheduleRows(c);
+    return rows.filter(r => r.status !== 'given');
+  },
+
+  isOverdue(c) { return this.scheduleRows(c).some(r => r.status === 'overdue'); },
+
+  // DOH Fully Immunized Child (FIC) & Completely Immunized Child (CIC) Status
+  ficStatus(c) {
+    const rows = this.scheduleRows(c);
+    const bcg = rows.some(r => (r.code === 'bcg' || r.vaccineName.includes('BCG')) && r.status === 'given');
+    const pentaCount = rows.filter(r => (r.code === 'pentavalent' || r.vaccineName.includes('Pentavalent')) && r.status === 'given').length;
+    const opvCount = rows.filter(r => (r.code === 'opv' || r.vaccineName.includes('OPV')) && r.status === 'given').length;
+    const ipvCount = rows.filter(r => (r.code === 'ipv' || r.vaccineName.includes('IPV')) && r.status === 'given').length;
+    const pcvCount = rows.filter(r => (r.code === 'pcv' || r.vaccineName.includes('PCV')) && r.status === 'given').length;
+    const mmrCount = rows.filter(r => (r.code === 'mmr' || r.vaccineName.includes('MMR')) && r.status === 'given').length;
+
+    const isCoreFIC = bcg && pentaCount >= 3 && opvCount >= 3 && ipvCount >= 1 && pcvCount >= 3 && mmrCount >= 1;
+    const givenCount = rows.filter(r => r.status === 'given').length;
+    const totalCount = rows.length;
+
+    // Age calculation
+    const dob = new Date(c.dob);
+    const now = new Date();
+    const ageDays = (now - dob) / 86400000;
+    const isUnder1Year = ageDays <= 365.25;
+
+    let badge = 'Progress';
+    let label = 'Immunization in Progress';
+    if (isCoreFIC) {
+      if (isUnder1Year) {
+        badge = 'FIC';
+        label = 'Fully Immunized Child (FIC) before 1 Year';
+      } else {
+        badge = 'CIC';
+        label = 'Completely Immunized Child (CIC)';
+      }
+    } else if (givenCount === 0) {
+      badge = 'Pending';
+      label = 'No Doses Recorded Yet';
+    } else if (this.isOverdue(c)) {
+      badge = 'Overdue';
+      label = 'Has Overdue DOH Doses';
+    }
+
+    return {
+      isCoreFIC,
+      badge,
+      label,
+      givenCount,
+      totalCount,
+      pct: this.completion(c),
+      details: {
+        bcg: bcg,
+        penta: pentaCount,
+        opv: opvCount,
+        ipv: ipvCount,
+        pcv: pcvCount,
+        mmr: mmrCount
+      }
+    };
+  },
+
+  isFIC(c) { return this.ficStatus(c).isCoreFIC; },
+
+  nextDoseOptions(c) {
+    const opts = [];
+    VACCINE_SCHEDULE.forEach(v => (v.doses || []).forEach(d => {
+      const alreadyGiven = (c.vaccines || []).some(cv => Imm.isMatch(cv.vaccineId, v) && cv.dose === d.dose && (cv.status === 'Given' || !cv.status));
+      if (!alreadyGiven) {
+        opts.push({
+          vaccineId: v.id || v._id,
+          code: v.code || '',
+          dose: d.dose,
+          label: `${v.name} — Dose ${d.dose} (${d.recommendedAge || d.label})`,
+          recommendedAge: d.recommendedAge || d.label,
+          route: v.route || '',
+          site: v.site || '',
+          dosage: v.dosage || '',
+          description: v.description || ''
+        });
+      }
+    }));
+    return opts;
+  },
+};
+
+window.Imm = Imm;

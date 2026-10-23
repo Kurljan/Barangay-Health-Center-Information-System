@@ -1,4 +1,4 @@
-﻿# PROJECT_MAP.md
+# PROJECT_MAP.md
 # Barangay Health Information System (BHIS) — Repository Map
 
 > **Baseline Documentation** — Generated: 2026-09-28 | Status: Initial Draft
@@ -12,27 +12,26 @@ This document maps every file in the repository to its exact purpose, layer, and
 ```
 c:\Combined\
 ├── backend/                ← Backend application (Node.js API)
+│   ├── config/             ← Database connection settings
+│   ├── controllers/        ← Controller business logic (auth, users, prenatal, children, etc.)
+│   ├── middleware/         ← Request middlewares (auth JWT/RBAC, audit logging, errorHandler)
+│   ├── models/             ← Mongoose schemas (User, Child, Prenatal, Vaccine, Report, etc.)
+│   ├── routers/            ← Dedicated Express router modules delegating to controllers
+│   ├── routes/             ← Route adapter facades for backwards compatibility
+│   ├── app.js              ← Modular Express application configuration & router mounting
+│   ├── server.js           ← HTTP server startup & MongoDB connection
+│   └── package.json
 ├── docs/                   ← Project documentation files
-│   ├── ARCHITECTURE.md
-│   ├── API_Design.md
-│   ├── Design.md
-│   ├── PROJECT_MAP.md
-│   ├── PROJECT_CONTEXT.md
-│   ├── PROJECT_STATUS.md
-│   ├── SYSTEM_DEPENDENCY_MAP.md
-│   ├── implementation_plan.md
-│   └── requirements.md
 ├── public/                 ← Frontend application files (SPA)
-│   ├── app.html
-│   ├── app.js
-│   ├── index.html
-│   ├── staff.html
-│   ├── style.css
-│   ├── component-diagram.html
-│   ├── component-diagram.css
-│   ├── assets/
-│   ├── bootstrap-5.3.8-dist/
-│   └── team/
+│   ├── design-style/       ← Categorized design system stylesheets (core, dashboard, clinical, diagram)
+│   ├── app.html            ← Main SPA application shell
+│   ├── app.js              ← Core client application logic & IndexedDB offline sync
+│   ├── index.html          ← Public landing page and entrance portal
+│   ├── staff.html          ← Staff showcase portal
+│   ├── chart.min.js        ← Chart.js analytics library
+│   ├── assets/             ← Logos and graphical media
+│   ├── bootstrap-5.3.8-dist/ ← Local Bootstrap framework bundle
+│   └── team/               ← Health center team media
 ├── README.md               ← Project overview + setup instructions
 └── package.json            ← Root npm scripts (delegates to backend/)
 ```

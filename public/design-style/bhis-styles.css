@@ -1,0 +1,10 @@
+/* ================================================================
+   BHIS — Barangay Health Information System
+   Design Style Master System — bhis-styles.css
+   Categorized Stylesheets for Barangay Healthcare Platform
+   ================================================================ */
+
+@import './bhis-core.css';        /* Core theme tokens, typography, resets, navigation, buttons, modals */
+@import './bhis-dashboard.css';   /* Dashboard layout, stat cards, metric scorecards, layout grid */
+@import './bhis-clinical.css';    /* Clinical maternal care forms, prenatal tables, child immunization cards */
+@import './bhis-diagram.css';     /* System component architecture diagram visualization */
