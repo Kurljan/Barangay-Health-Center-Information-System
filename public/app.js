@@ -16,6 +16,14 @@ window.handleGoogleLogin = async function (response) {
     btn.innerHTML = '<span class="spinner"></span> Authenticating...';
 
     const data = await API.post('/auth/google-login', { token: response.credential });
+
+    if (data.requiresFirstLoginVerification) {
+      btn.disabled = false;
+      btn.innerHTML = 'Sign In';
+      Auth.showFirstLoginModal(data);
+      return;
+    }
+
     Auth.setSession(data.token, data.user);
     if (data.mustChangePassword) {
       document.getElementById('login-page').style.display = 'none';

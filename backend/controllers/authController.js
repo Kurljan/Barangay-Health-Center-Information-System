@@ -1,26 +1,113 @@
 'use strict';
+require('dotenv').config();
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
+const OtpToken = require('../models/OtpToken');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const { createAuditLog } = require('../middleware/audit');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
 
-// Email transporter (lazy-init so startup doesn't fail if not configured)
-function getMailer() {
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: process.env.EMAIL_SECURE === 'true',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
+/**
+ * User Self-Registration
+ * POST /api/auth/register
+ */
+async function register(req, res) {
+  try {
+    const { name, username, email, password, role, contact } = req.body;
+    if (!name || !username || !email || !password) {
+      return res.status(400).json({ error: 'Name, username, email, and password are required.' });
+    }
+
+    const cleanUsername = username.toLowerCase().trim();
+    const cleanEmail = email.toLowerCase().trim();
+
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+
+    const userExists = await User.findOne({
+      $or: [
+        { username: cleanUsername },
+        { email: cleanEmail },
+      ]
+    });
+
+    if (userExists) {
+      if (userExists.username === cleanUsername) {
+        return res.status(400).json({ error: 'Username is already taken.' });
+      }
+      return res.status(400).json({ error: 'An account with this email address already exists.' });
+    }
+
+    const allowedRoles = ['Midwife', 'BHW', 'Admin'];
+    const assignedRole = allowedRoles.includes(role) ? role : 'Midwife';
+
+    const user = await User.create({
+      name: name.trim(),
+      username: cleanUsername,
+      email: cleanEmail,
+      passwordHash: password,
+      role: assignedRole,
+      contact: contact ? contact.trim() : '',
+      isFirstLogin: true,
+      isOtpVerified: false,
+      isGoogleVerified: false,
+      status: 'Active',
+    });
+
+    // Generate first-login OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpHash = await bcrypt.hash(otp, 6);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    await OtpToken.create({
+      userId: user._id,
+      email: cleanEmail,
+      otpHash,
+      purpose: 'FIRST_LOGIN',
+      expiresAt,
+    });
+
+    // Send OTP email
+    sendOtpEmail({
+      to: cleanEmail,
+      name: user.name,
+      otp,
+      purpose: 'FIRST_LOGIN',
+    }).catch(err => console.error('Register OTP email error:', err.message));
+
+    createAuditLog({
+      userId: user._id,
+      username: user.username,
+      role: user.role,
+      action: 'create',
+      target: `User: ${user.username}`,
+      details: `User registered (${user.role}) — first login verification required`,
+    }).catch(() => {});
+
+    res.status(201).json({
+      message: 'Account created! Verification code sent to your Gmail.',
+      requiresFirstLoginVerification: true,
+      userId: user._id,
+      email: maskEmail(cleanEmail),
+      rawEmail: cleanEmail,
+      isOtpVerified: false,
+      isGoogleVerified: false,
+    });
+  } catch (err) {
+    console.error('Registration error:', err);
+    res.status(500).json({ error: 'Server error during registration.' });
+  }
 }
 
 /**
@@ -38,7 +125,7 @@ async function login(req, res) {
     const user = await User.findOne({
       $or: [
         { username: input },
-        { email: input }
+        { email: input },
       ]
     });
     if (!user) {
@@ -51,6 +138,43 @@ async function login(req, res) {
     const match = await user.comparePassword(password);
     if (!match) {
       return res.status(401).json({ error: 'Invalid username or password.' });
+    }
+
+    // Check if user requires first-login verification (OTP + Google Auth)
+    if (user.isFirstLogin) {
+      if (!user.isOtpVerified && user.email) {
+        try {
+          const otp = Math.floor(100000 + Math.random() * 900000).toString();
+          const otpHash = await bcrypt.hash(otp, 6);
+          const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+          await OtpToken.deleteMany({ userId: user._id, purpose: 'FIRST_LOGIN' });
+          await OtpToken.create({
+            userId: user._id,
+            email: user.email,
+            otpHash,
+            purpose: 'FIRST_LOGIN',
+            expiresAt,
+          });
+          sendOtpEmail({
+            to: user.email,
+            name: user.name,
+            otp,
+            purpose: 'FIRST_LOGIN',
+          }).catch(err => console.error('Auto-login OTP email error:', err.message));
+        } catch (e) {
+          console.error('Error generating login OTP:', e.message);
+        }
+      }
+
+      return res.json({
+        requiresFirstLoginVerification: true,
+        userId: user._id,
+        email: maskEmail(user.email || ''),
+        rawEmail: user.email,
+        isOtpVerified: user.isOtpVerified || false,
+        isGoogleVerified: user.isGoogleVerified || false,
+        message: 'First login verification required (OTP and Google Auth).',
+      });
     }
 
     // Update last login
@@ -107,20 +231,111 @@ async function googleLogin(req, res) {
     });
     const payload = ticket.getPayload();
     const email = payload.email.toLowerCase().trim();
+    const googleId = payload.sub;
 
-    // Look up user by email
-    const user = await User.findOne({ email });
+    // Look up user by googleId or email
+    let user = await User.findOne({
+      $or: [
+        { googleId },
+        { email }
+      ]
+    });
+
     if (!user) {
-      return res.status(401).json({ error: 'No account found with this Google email.' });
-    }
-    if (user.status !== 'Active') {
-      return res.status(403).json({ error: 'Account is inactive.' });
+      return res.status(401).json({
+        error: `No BHIS account is registered with ${email}. Please register an account first.`,
+      });
     }
 
-    // Update last login
+    if (user.status !== 'Active') {
+      return res.status(403).json({ error: 'Account is inactive. Contact the administrator.' });
+    }
+
+    // Link Google info if not set
+    if (!user.googleId) {
+      user.googleId = googleId;
+      user.googleEmail = email;
+    }
+    user.isGoogleVerified = true;
+
+    // Check if user is in first login verification flow
+    if (user.isFirstLogin) {
+      if (user.isOtpVerified) {
+        // Both OTP and Google are now verified!
+        user.isFirstLogin = false;
+        user.lastLogin = new Date();
+        await user.save();
+
+        const jwtToken = jwt.sign(
+          { id: user._id, username: user.username, role: user.role },
+          process.env.JWT_SECRET,
+          { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
+        );
+
+        createAuditLog({
+          userId: user._id,
+          username: user.username,
+          role: user.role,
+          action: 'login',
+          target: `User: ${user.username}`,
+          details: 'User completed first login verification and logged in via Google',
+        }).catch(() => {});
+
+        return res.json({
+          token: jwtToken,
+          mustChangePassword: user.mustChangePassword || false,
+          user: {
+            id: user._id,
+            name: user.name,
+            username: user.username,
+            email: user.email || '',
+            role: user.role,
+            contact: user.contact,
+            profilePhoto: user.profilePhoto || null,
+            mustChangePassword: user.mustChangePassword || false,
+          },
+        });
+      } else {
+        // Google is verified, but OTP still required
+        await user.save();
+        if (user.email) {
+          try {
+            const otp = Math.floor(100000 + Math.random() * 900000).toString();
+            const otpHash = await bcrypt.hash(otp, 6);
+            const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+            await OtpToken.deleteMany({ userId: user._id, purpose: 'FIRST_LOGIN' });
+            await OtpToken.create({
+              userId: user._id,
+              email: user.email,
+              otpHash,
+              purpose: 'FIRST_LOGIN',
+              expiresAt,
+            });
+            sendOtpEmail({
+              to: user.email,
+              name: user.name,
+              otp,
+              purpose: 'FIRST_LOGIN',
+            }).catch(err => console.error('Google login OTP email error:', err.message));
+          } catch (e) {}
+        }
+
+        return res.json({
+          requiresFirstLoginVerification: true,
+          userId: user._id,
+          email: maskEmail(user.email),
+          rawEmail: user.email,
+          isOtpVerified: false,
+          isGoogleVerified: true,
+          message: 'Google authenticated! Please enter the OTP sent to your Gmail to complete verification.',
+        });
+      }
+    }
+
+    // Normal Google Login (already completed first login)
+    await user.save();
     await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
 
-    // Sign JWT
     const jwtToken = jwt.sign(
       { id: user._id, username: user.username, role: user.role },
       process.env.JWT_SECRET,
@@ -152,7 +367,368 @@ async function googleLogin(req, res) {
     });
   } catch (err) {
     console.error('Google Auth Error:', err);
-    res.status(401).json({ error: 'Invalid Google token.' });
+    res.status(401).json({ error: 'Invalid Google token or authentication failed.' });
+  }
+}
+
+/**
+ * Send / Resend First Login OTP
+ * POST /api/auth/first-login/send-otp
+ */
+async function sendFirstLoginOtp(req, res) {
+  try {
+    const { userId } = req.body;
+    if (!userId) return res.status(400).json({ error: 'userId is required.' });
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (!user.email) return res.status(400).json({ error: 'User has no email registered.' });
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpHash = await bcrypt.hash(otp, 6);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    await OtpToken.deleteMany({ userId: user._id, purpose: 'FIRST_LOGIN' });
+    await OtpToken.create({
+      userId: user._id,
+      email: user.email,
+      otpHash,
+      purpose: 'FIRST_LOGIN',
+      expiresAt,
+    });
+
+    await sendOtpEmail({
+      to: user.email,
+      name: user.name,
+      otp,
+      purpose: 'FIRST_LOGIN',
+    });
+
+    res.json({
+      success: true,
+      message: `Verification code sent to ${maskEmail(user.email)}.`,
+      email: maskEmail(user.email),
+    });
+  } catch (err) {
+    console.error('sendFirstLoginOtp error:', err.message);
+    res.status(500).json({ error: 'Failed to send verification OTP.' });
+  }
+}
+
+/**
+ * Verify First Login OTP
+ * POST /api/auth/first-login/verify-otp
+ */
+async function verifyFirstLoginOtp(req, res) {
+  try {
+    const { userId, otp } = req.body;
+    if (!userId || !otp) {
+      return res.status(400).json({ error: 'User ID and OTP code are required.' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const records = await OtpToken.find({
+      userId: user._id,
+      purpose: 'FIRST_LOGIN',
+      used: false,
+    }).sort({ createdAt: -1 });
+
+    let matchedRecord = null;
+    for (const record of records) {
+      const isMatch = await bcrypt.compare(otp.trim(), record.otpHash);
+      if (isMatch) {
+        matchedRecord = record;
+        break;
+      }
+    }
+
+    if (!matchedRecord) {
+      return res.status(400).json({ error: 'Invalid verification code.' });
+    }
+
+    if (new Date() > matchedRecord.expiresAt) {
+      return res.status(410).json({ error: 'Verification code has expired. Please request a new one.' });
+    }
+
+    matchedRecord.used = true;
+    await matchedRecord.save();
+
+    user.isOtpVerified = true;
+
+    // Check if Google is also verified
+    if (user.isGoogleVerified) {
+      user.isFirstLogin = false;
+      user.lastLogin = new Date();
+      await user.save();
+
+      const token = jwt.sign(
+        { id: user._id, username: user.username, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
+      );
+
+      createAuditLog({
+        userId: user._id,
+        username: user.username,
+        role: user.role,
+        action: 'login',
+        target: `User: ${user.username}`,
+        details: 'First login verification completed (OTP + Google Auth)',
+      }).catch(() => {});
+
+      return res.json({
+        verified: true,
+        complete: true,
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          username: user.username,
+          email: user.email || '',
+          role: user.role,
+          contact: user.contact,
+          profilePhoto: user.profilePhoto || null,
+          mustChangePassword: user.mustChangePassword || false,
+        },
+      });
+    }
+
+    await user.save();
+    return res.json({
+      verified: true,
+      complete: false,
+      isOtpVerified: true,
+      isGoogleVerified: false,
+      message: 'OTP verified successfully! Please complete Google Authentication to finish setup.',
+    });
+  } catch (err) {
+    console.error('verifyFirstLoginOtp error:', err);
+    res.status(500).json({ error: 'Server error during OTP verification.' });
+  }
+}
+
+/**
+ * Verify First Login Google Auth
+ * POST /api/auth/first-login/verify-google
+ */
+async function verifyFirstLoginGoogle(req, res) {
+  try {
+    const { userId, token } = req.body;
+    if (!userId || !token) {
+      return res.status(400).json({ error: 'User ID and Google token are required.' });
+    }
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    const googleEmail = payload.email.toLowerCase().trim();
+    const googleId = payload.sub;
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    // Link Google ID and email
+    user.googleId = googleId;
+    user.googleEmail = googleEmail;
+    user.isGoogleVerified = true;
+
+    // Check if OTP is also verified
+    if (user.isOtpVerified) {
+      user.isFirstLogin = false;
+      user.lastLogin = new Date();
+      await user.save();
+
+      const jwtToken = jwt.sign(
+        { id: user._id, username: user.username, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
+      );
+
+      createAuditLog({
+        userId: user._id,
+        username: user.username,
+        role: user.role,
+        action: 'login',
+        target: `User: ${user.username}`,
+        details: 'First login verification completed (OTP + Google Auth)',
+      }).catch(() => {});
+
+      return res.json({
+        verified: true,
+        complete: true,
+        token: jwtToken,
+        user: {
+          id: user._id,
+          name: user.name,
+          username: user.username,
+          email: user.email || '',
+          role: user.role,
+          contact: user.contact,
+          profilePhoto: user.profilePhoto || null,
+          mustChangePassword: user.mustChangePassword || false,
+        },
+      });
+    }
+
+    await user.save();
+    return res.json({
+      verified: true,
+      complete: false,
+      isGoogleVerified: true,
+      isOtpVerified: false,
+      message: 'Google Authentication verified! Please verify your Gmail OTP to finish setup.',
+    });
+  } catch (err) {
+    console.error('verifyFirstLoginGoogle error:', err);
+    res.status(401).json({ error: 'Invalid Google token or authentication failed.' });
+  }
+}
+
+/**
+ * Send Password Reset OTP to Gmail
+ * POST /api/auth/forgot-password-otp/send
+ */
+async function sendForgotPasswordOtp(req, res) {
+  try {
+    const { identifier } = req.body;
+    if (!identifier) {
+      return res.status(400).json({ error: 'Please enter your username or registered email address.' });
+    }
+
+    const cleanInput = identifier.toLowerCase().trim();
+    const user = await User.findOne({
+      $or: [
+        { username: cleanInput },
+        { email: cleanInput },
+      ]
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'No user account found with that username or email.' });
+    }
+
+    if (user.status !== 'Active') {
+      return res.status(403).json({ error: 'Account is inactive. Please contact the administrator.' });
+    }
+
+    if (!user.email) {
+      return res.status(400).json({ error: 'This user account has no registered email. Please contact an administrator.' });
+    }
+
+    // Invalidate existing forgot-password OTPs for this user
+    await OtpToken.deleteMany({ userId: user._id, purpose: 'FORGOT_PASSWORD' });
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpHash = await bcrypt.hash(otp, 6);
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await OtpToken.create({
+      userId: user._id,
+      email: user.email,
+      otpHash,
+      purpose: 'FORGOT_PASSWORD',
+      expiresAt,
+    });
+
+    await sendOtpEmail({
+      to: user.email,
+      name: user.name,
+      otp,
+      purpose: 'FORGOT_PASSWORD',
+    });
+
+    createAuditLog({
+      userId: user._id,
+      username: user.username,
+      role: user.role,
+      action: 'update',
+      target: `User: ${user.username}`,
+      details: `Password reset OTP requested and sent to ${maskEmail(user.email)}`,
+    }).catch(() => {});
+
+    res.json({
+      success: true,
+      message: `A 6-digit verification OTP code was sent to ${maskEmail(user.email)}.`,
+      userId: user._id,
+      email: maskEmail(user.email),
+    });
+  } catch (err) {
+    console.error('sendForgotPasswordOtp error:', err.message);
+    if (err.code === 'EAUTH' || err.code === 'ECONNREFUSED') {
+      return res.status(503).json({ error: 'Email service error. Please contact the administrator.' });
+    }
+    res.status(500).json({ error: 'Server error while sending password reset OTP.' });
+  }
+}
+
+/**
+ * Verify OTP and Reset Password
+ * POST /api/auth/forgot-password-otp/verify-reset
+ */
+async function verifyResetPasswordOtp(req, res) {
+  try {
+    const { userId, otp, newPassword } = req.body;
+    if (!userId || !otp || !newPassword) {
+      return res.status(400).json({ error: 'User ID, OTP code, and new password are required.' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const records = await OtpToken.find({
+      userId: user._id,
+      purpose: 'FORGOT_PASSWORD',
+      used: false,
+    }).sort({ createdAt: -1 });
+
+    let matchedRecord = null;
+    for (const record of records) {
+      const isMatch = await bcrypt.compare(otp.trim(), record.otpHash);
+      if (isMatch) {
+        matchedRecord = record;
+        break;
+      }
+    }
+
+    if (!matchedRecord) {
+      return res.status(400).json({ error: 'Invalid or incorrect OTP code.' });
+    }
+
+    if (new Date() > matchedRecord.expiresAt) {
+      return res.status(410).json({ error: 'OTP code has expired. Please request a new code.' });
+    }
+
+    matchedRecord.used = true;
+    await matchedRecord.save();
+
+    user.passwordHash = newPassword; // pre('save') hashes it
+    user.mustChangePassword = false;
+    await user.save();
+
+    createAuditLog({
+      userId: user._id,
+      username: user.username,
+      role: user.role,
+      action: 'update',
+      target: `User: ${user.username}`,
+      details: 'Password successfully reset via Gmail OTP',
+    }).catch(() => {});
+
+    res.json({
+      success: true,
+      message: 'Password reset successfully! You can now sign in with your new password.',
+    });
+  } catch (err) {
+    console.error('verifyResetPasswordOtp error:', err);
+    res.status(500).json({ error: 'Server error while resetting password.' });
   }
 }
 
@@ -365,7 +941,7 @@ async function removePhoto(req, res) {
 }
 
 /**
- * Forgot password (sends email reset token)
+ * Forgot password (legacy email link method)
  * POST /api/auth/forgot-password
  */
 async function forgotPassword(req, res) {
@@ -396,7 +972,7 @@ async function forgotPassword(req, res) {
     // Send email
     const mailer = getMailer();
     await mailer.sendMail({
-      from: process.env.EMAIL_FROM || 'BHIS System <noreply@bhis.local>',
+      from: process.env.EMAIL_FROM || 'BHIS System <maxismad63@gmail.com>',
       to: target.email,
       subject: 'BHIS — Password Reset Request',
       html: `
@@ -415,14 +991,16 @@ async function forgotPassword(req, res) {
       `,
     });
 
-    await createAuditLog({
-      userId: req.user._id,
-      username: req.user.username,
-      role: req.user.role,
-      action: 'update',
-      target: `User: ${target.username}`,
-      details: `Password reset email sent to ${target.email}`,
-    });
+    if (req.user) {
+      await createAuditLog({
+        userId: req.user._id,
+        username: req.user.username,
+        role: req.user.role,
+        action: 'update',
+        target: `User: ${target.username}`,
+        details: `Password reset email sent to ${target.email}`,
+      });
+    }
 
     res.json({ message: `Reset link sent to ${target.email}` });
   } catch (err) {
@@ -435,7 +1013,7 @@ async function forgotPassword(req, res) {
 }
 
 /**
- * Validate token before showing reset form
+ * Validate token before showing reset form (legacy link)
  * GET /api/auth/validate-reset-token
  */
 async function validateResetToken(req, res) {
@@ -460,7 +1038,7 @@ async function validateResetToken(req, res) {
 }
 
 /**
- * Reset password using token
+ * Reset password using token (legacy link)
  * POST /api/auth/reset-via-token
  */
 async function resetViaToken(req, res) {
@@ -487,11 +1065,9 @@ async function resetViaToken(req, res) {
       return res.status(410).json({ error: 'Reset link has expired.' });
     }
 
-    // Mark token as used
     matched.used = true;
     await matched.save();
 
-    // Set new password
     const user = await User.findById(uid);
     if (!user) return res.status(404).json({ error: 'User not found.' });
     user.passwordHash = newPassword;
@@ -515,8 +1091,14 @@ async function resetViaToken(req, res) {
 }
 
 module.exports = {
+  register,
   login,
   googleLogin,
+  sendFirstLoginOtp,
+  verifyFirstLoginOtp,
+  verifyFirstLoginGoogle,
+  sendForgotPasswordOtp,
+  verifyResetPasswordOtp,
   getGoogleConfig,
   logout,
   getMe,

@@ -13,6 +13,11 @@ const userSchema = new mongoose.Schema({
   lastLogin:          { type: Date, default: null },
   profilePhoto:       { type: String, default: null },  // base64 data URL or null
   mustChangePassword: { type: Boolean, default: false }, // force change on next login
+  isFirstLogin:       { type: Boolean, default: false },
+  isOtpVerified:      { type: Boolean, default: false },
+  isGoogleVerified:   { type: Boolean, default: false },
+  googleId:           { type: String, default: null },
+  googleEmail:        { type: String, default: null, trim: true, lowercase: true },
 }, { timestamps: true });
 
 // Hash password before saving

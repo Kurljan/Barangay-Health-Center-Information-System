@@ -34,7 +34,7 @@
 
   <!-- ===== LOGIN PAGE ===== -->
   <div id="login-page">
-    <div class="login-container" style="position: relative;">
+    <div class="login-container" style="position: relative; max-width: 460px;">
       <a href="index.html" style="position: absolute; top: 32px; left: 32px; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; color: var(--gray-600); text-decoration: none; transition: all 0.2s ease;" onmouseover="this.style.color='var(--blue)'" onmouseout="this.style.color='var(--gray-600)'">
         <i class="ph-bold ph-arrow-left"></i> Back to Home
       </a>
@@ -44,6 +44,7 @@
           <p id="login-brand-subtitle">Barangay Health Information System</p>
         </div>
 
+        <!-- SIGN IN FORM -->
         <form id="login-form" onsubmit="Auth.handleLogin(event)" novalidate>
           <div class="form-group">
             <label for="login-username">Username or Email</label>
@@ -57,7 +58,12 @@
             >
           </div>
           <div class="form-group">
-            <label for="login-password">Password</label>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label for="login-password" style="margin:0;">Password</label>
+              <a href="#" onclick="Auth.showForgotPasswordModal(event)" style="font-size:0.75rem; color:var(--blue); font-weight:600; text-decoration:none;">
+                Forgot Password?
+              </a>
+            </div>
             <div style="position: relative;">
               <input
                 type="password"
@@ -81,10 +87,14 @@
           </button>
 
           <div id="google-login-separator" style="display:none;align-items:center;margin: 20px 0;text-align:center;">
-            <hr style="flex:1;border-color:var(--border);margin:0;"><span style="padding:0 10px;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;">or</span><hr style="flex:1;border-color:var(--border);margin:0;">
+            <hr style="flex:1;border-color:var(--border);margin:0;"><span style="padding:0 10px;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;">or sign in with</span><hr style="flex:1;border-color:var(--border);margin:0;">
           </div>
           
           <div id="google-button-container" style="display:flex;justify-content:center;"></div>
+
+          <div style="text-align:center; margin-top:22px; font-size:0.78rem; color:var(--text-muted); border-top:1px solid rgba(0,0,0,0.06); padding-top:16px;">
+            Need a staff account? Please contact your System Administrator.
+          </div>
         </form>
       </div>
     </div>

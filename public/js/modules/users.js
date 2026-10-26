@@ -175,8 +175,8 @@ Object.assign(window.Pages, {
             <input type="text" class="form-control" id="cu-contact" placeholder="09XX XXX XXXX">
           </div>
           <div class="form-group">
-            <label>Email Address</label>
-            <input type="email" class="form-control" id="cu-email" placeholder="user@gmail.com">
+            <label>Gmail Address <span class="req">*</span> <span style="font-size:0.72rem;color:var(--text-muted);font-weight:400;">(Required for first-login OTP &amp; Google Auth)</span></label>
+            <input type="email" class="form-control" id="cu-email" placeholder="user@gmail.com" required>
           </div>
         </div>
         <div class="modal-footer">
@@ -198,14 +198,15 @@ Object.assign(window.Pages, {
     const email = (document.getElementById('cu-email')?.value || '').trim();
 
     if (!role) { UI.toast('Please select a role.', 'error'); return; }
+    if (!email) { UI.toast('Please enter a Gmail address for OTP and Google login verification.', 'error'); return; }
 
-    UI.confirm('Create User', `Are you sure you want to create user "${name}"?`, async () => {
+    UI.confirm('Create User', `Are you sure you want to create user "${name}"? A welcome email and verification OTP will be sent to ${email}.`, async () => {
       const btn = e.target.querySelector('[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
       try {
-        await API.post('/users', { name, username, password, role, contact, email, status: 'Active' });
+        const res = await API.post('/users', { name, username, password, role, contact, email, status: 'Active' });
         UI.closeModal();
-        UI.toast(`User "${name}" created successfully!`, 'success');
+        UI.toast(res.message || `User "${name}" created! Credentials and verification OTP sent.`, 'success');
         await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), 1);
       } catch (err) {
         UI.toast('Error: ' + err.message, 'error');

@@ -1,5 +1,8 @@
 'use strict';
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const OtpToken = require('../models/OtpToken');
+const { sendNewAccountEmail } = require('../utils/mailer');
 const { createAuditLog } = require('../middleware/audit');
 
 /**
@@ -50,8 +53,24 @@ async function createUser(req, res) {
       passwordHash: password,
       role,
       contact: contact || '',
-      email: email ? email.trim().toLowerCase() : ''
+      email: email ? email.trim().toLowerCase() : '',
+      isFirstLogin: true,
+      isOtpVerified: false,
+      isGoogleVerified: false
     });
+
+    // Send notification email to the client's email with login link only
+    const cleanEmail = email ? email.trim().toLowerCase() : '';
+    if (cleanEmail) {
+      try {
+        await sendNewAccountEmail({
+          to: cleanEmail,
+          name: user.name,
+        });
+      } catch (mailErr) {
+        console.error('Failed to send account creation email:', mailErr.message);
+      }
+    }
 
     await createAuditLog({
       userId: req.user._id,
@@ -59,10 +78,13 @@ async function createUser(req, res) {
       role: req.user.role,
       action: 'create',
       target: `User: ${username}`,
-      details: `Created ${role} account for ${name}`,
+      details: `Created ${role} account for ${name} (account email sent)`,
     });
 
-    res.status(201).json({ user });
+    res.status(201).json({
+      user,
+      message: `Account created for ${name}. Notification email sent to client.`
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
