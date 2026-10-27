@@ -18,7 +18,9 @@ router.post('/first-login/verify-google', authController.verifyFirstLoginGoogle)
 
 // Forgot Password via Gmail OTP Routes (Self-Service Public)
 router.post('/forgot-password-otp/send', authController.sendForgotPasswordOtp);
-router.post('/forgot-password-otp/verify-reset', authController.verifyResetPasswordOtp);
+router.post('/forgot-password-otp/verify-otp', authController.verifyForgotPasswordOtp);  // Step 2a: verify OTP only
+router.post('/forgot-password-otp/do-reset', authController.doResetPassword);             // Step 2b: set new password
+router.post('/forgot-password-otp/verify-reset', authController.verifyResetPasswordOtp); // legacy: OTP+reset in one step
 
 // Legacy URL Token Reset Routes
 router.get('/validate-reset-token', authController.validateResetToken);

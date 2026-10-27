@@ -9,8 +9,7 @@ const User = require('../models/User');
 const OtpToken = require('../models/OtpToken');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const { createAuditLog } = require('../middleware/audit');
-
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const { getActiveConfig } = require('../utils/configHelper');
 const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
 
 /**
@@ -141,8 +140,12 @@ async function login(req, res) {
     }
 
     // Check if user requires first-login verification (OTP + Google Auth)
-    if (user.isFirstLogin) {
-      if (!user.isOtpVerified && user.email) {
+    const config = await getActiveConfig();
+    const otpNeeded = config.email.enabled && !user.isOtpVerified && !!user.email;
+    const googleNeeded = config.google.enabled && !user.isGoogleVerified;
+
+    if (user.isFirstLogin && (otpNeeded || googleNeeded)) {
+      if (otpNeeded) {
         try {
           const otp = Math.floor(100000 + Math.random() * 900000).toString();
           const otpHash = await bcrypt.hash(otp, 6);
@@ -171,14 +174,19 @@ async function login(req, res) {
         userId: user._id,
         email: maskEmail(user.email || ''),
         rawEmail: user.email,
-        isOtpVerified: user.isOtpVerified || false,
-        isGoogleVerified: user.isGoogleVerified || false,
-        message: 'First login verification required (OTP and Google Auth).',
+        isOtpVerified: !config.email.enabled || user.isOtpVerified || false,
+        isGoogleVerified: !config.google.enabled || user.isGoogleVerified || false,
+        emailEnabled: config.email.enabled,
+        googleEnabled: config.google.enabled,
+        message: 'First login verification required.',
       });
     }
 
-    // Update last login
-    await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
+    // Update login status and timestamp
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { isFirstLogin: false, lastLogin: new Date() } }
+    );
 
     // Sign JWT
     const token = jwt.sign(
@@ -225,9 +233,15 @@ async function googleLogin(req, res) {
     const { token } = req.body;
     if (!token) return res.status(400).json({ error: 'No Google token provided.' });
 
-    const ticket = await googleClient.verifyIdToken({
+    const config = await getActiveConfig();
+    if (!config.google.enabled || !config.google.clientId) {
+      return res.status(403).json({ error: 'Google Sign-In is disabled by system administrator.' });
+    }
+
+    const client = new OAuth2Client(config.google.clientId);
+    const ticket = await client.verifyIdToken({
       idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: config.google.clientId,
     });
     const payload = ticket.getPayload();
     const email = payload.email.toLowerCase().trim();
@@ -457,8 +471,11 @@ async function verifyFirstLoginOtp(req, res) {
 
     user.isOtpVerified = true;
 
-    // Check if Google is also verified
-    if (user.isGoogleVerified) {
+    // Check if Google is also verified or if Google authentication is disabled
+    const config = await getActiveConfig();
+    const isGoogleSatisfied = user.isGoogleVerified || !config.google.enabled;
+
+    if (isGoogleSatisfied) {
       user.isFirstLogin = false;
       user.lastLogin = new Date();
       await user.save();
@@ -520,9 +537,15 @@ async function verifyFirstLoginGoogle(req, res) {
       return res.status(400).json({ error: 'User ID and Google token are required.' });
     }
 
-    const ticket = await googleClient.verifyIdToken({
+    const config = await getActiveConfig();
+    if (!config.google.enabled || !config.google.clientId) {
+      return res.status(403).json({ error: 'Google verification is disabled by system administrator.' });
+    }
+
+    const client = new OAuth2Client(config.google.clientId);
+    const ticket = await client.verifyIdToken({
       idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: config.google.clientId,
     });
     const payload = ticket.getPayload();
     const googleEmail = payload.email.toLowerCase().trim();
@@ -594,6 +617,11 @@ async function verifyFirstLoginGoogle(req, res) {
  */
 async function sendForgotPasswordOtp(req, res) {
   try {
+    const config = await getActiveConfig();
+    if (!config.email.enabled) {
+      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    }
+
     const { identifier } = req.body;
     if (!identifier) {
       return res.status(400).json({ error: 'Please enter your username or registered email address.' });
@@ -666,11 +694,134 @@ async function sendForgotPasswordOtp(req, res) {
 }
 
 /**
- * Verify OTP and Reset Password
+ * Step 2a: Verify OTP only (does NOT change password yet)
+ * POST /api/auth/forgot-password-otp/verify-otp
+ * Returns a short-lived resetToken the client must present to do-reset.
+ */
+async function verifyForgotPasswordOtp(req, res) {
+  try {
+    const config = await getActiveConfig();
+    if (!config.email.enabled) {
+      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    }
+
+    const { userId, otp } = req.body;
+    if (!userId || !otp) {
+      return res.status(400).json({ error: 'User ID and OTP code are required.' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const records = await OtpToken.find({
+      userId: user._id,
+      purpose: 'FORGOT_PASSWORD',
+      used: false,
+    }).sort({ createdAt: -1 });
+
+    let matchedRecord = null;
+    for (const record of records) {
+      const isMatch = await bcrypt.compare(otp.trim(), record.otpHash);
+      if (isMatch) { matchedRecord = record; break; }
+    }
+
+    if (!matchedRecord) {
+      return res.status(400).json({ error: 'Invalid or incorrect OTP code.' });
+    }
+    if (new Date() > matchedRecord.expiresAt) {
+      return res.status(410).json({ error: 'OTP code has expired. Please request a new code.' });
+    }
+
+    // Mark OTP as used immediately so it cannot be reused
+    matchedRecord.used = true;
+    await matchedRecord.save();
+
+    // Issue a short-lived password-reset JWT (5 minutes) so only this verified
+    // user can proceed to the change-password step.
+    const resetToken = jwt.sign(
+      { sub: user._id.toString(), purpose: 'FORGOT_PASSWORD_RESET' },
+      process.env.JWT_SECRET,
+      { expiresIn: '5m' }
+    );
+
+    res.json({
+      success: true,
+      resetToken,
+      message: 'OTP verified! You may now set your new password.',
+    });
+  } catch (err) {
+    console.error('verifyForgotPasswordOtp error:', err);
+    res.status(500).json({ error: 'Server error while verifying OTP.' });
+  }
+}
+
+/**
+ * Step 2b: Set new password using the resetToken from verifyForgotPasswordOtp
+ * POST /api/auth/forgot-password-otp/do-reset
+ */
+async function doResetPassword(req, res) {
+  try {
+    const config = await getActiveConfig();
+    if (!config.email.enabled) {
+      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    }
+
+    const { resetToken, newPassword } = req.body;
+    if (!resetToken || !newPassword) {
+      return res.status(400).json({ error: 'Reset token and new password are required.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(resetToken, process.env.JWT_SECRET);
+    } catch (e) {
+      return res.status(401).json({ error: 'Reset session expired or invalid. Please start over.' });
+    }
+
+    if (payload.purpose !== 'FORGOT_PASSWORD_RESET') {
+      return res.status(401).json({ error: 'Invalid reset token.' });
+    }
+
+    const user = await User.findById(payload.sub);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    user.passwordHash = newPassword; // pre('save') hashes it
+    user.mustChangePassword = false;
+    await user.save();
+
+    createAuditLog({
+      userId: user._id,
+      username: user.username,
+      role: user.role,
+      action: 'update',
+      target: `User: ${user.username}`,
+      details: 'Password successfully reset via Gmail OTP',
+    }).catch(() => {});
+
+    res.json({
+      success: true,
+      message: 'Password reset successfully! You can now sign in with your new password.',
+    });
+  } catch (err) {
+    console.error('doResetPassword error:', err);
+    res.status(500).json({ error: 'Server error while resetting password.' });
+  }
+}
+
+/**
+ * LEGACY: Verify OTP and Reset Password in one step (kept for backward compat)
  * POST /api/auth/forgot-password-otp/verify-reset
  */
 async function verifyResetPasswordOtp(req, res) {
   try {
+    const config = await getActiveConfig();
+    if (!config.email.enabled) {
+      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    }
+
     const { userId, otp, newPassword } = req.body;
     if (!userId || !otp || !newPassword) {
       return res.status(400).json({ error: 'User ID, OTP code, and new password are required.' });
@@ -692,16 +843,12 @@ async function verifyResetPasswordOtp(req, res) {
     let matchedRecord = null;
     for (const record of records) {
       const isMatch = await bcrypt.compare(otp.trim(), record.otpHash);
-      if (isMatch) {
-        matchedRecord = record;
-        break;
-      }
+      if (isMatch) { matchedRecord = record; break; }
     }
 
     if (!matchedRecord) {
       return res.status(400).json({ error: 'Invalid or incorrect OTP code.' });
     }
-
     if (new Date() > matchedRecord.expiresAt) {
       return res.status(410).json({ error: 'OTP code has expired. Please request a new code.' });
     }
@@ -709,7 +856,7 @@ async function verifyResetPasswordOtp(req, res) {
     matchedRecord.used = true;
     await matchedRecord.save();
 
-    user.passwordHash = newPassword; // pre('save') hashes it
+    user.passwordHash = newPassword;
     user.mustChangePassword = false;
     await user.save();
 
@@ -736,8 +883,17 @@ async function verifyResetPasswordOtp(req, res) {
  * Get Google client ID config
  * GET /api/auth/google-config
  */
-function getGoogleConfig(req, res) {
-  res.json({ clientId: process.env.GOOGLE_CLIENT_ID || '' });
+async function getGoogleConfig(req, res) {
+  try {
+    const config = await getActiveConfig();
+    res.json({
+      enabled: config.google.enabled && !!config.google.clientId,
+      clientId: config.google.enabled ? config.google.clientId : '',
+      isConfigured: !!config.google.clientId,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 }
 
 /**
@@ -946,6 +1102,11 @@ async function removePhoto(req, res) {
  */
 async function forgotPassword(req, res) {
   try {
+    const config = await getActiveConfig();
+    if (!config.email.enabled) {
+      return res.status(403).json({ error: 'Email service is currently disabled by the system administrator.' });
+    }
+
     const { userId } = req.body;
     if (!userId) return res.status(400).json({ error: 'userId is required.' });
 
@@ -1098,6 +1259,8 @@ module.exports = {
   verifyFirstLoginOtp,
   verifyFirstLoginGoogle,
   sendForgotPasswordOtp,
+  verifyForgotPasswordOtp,
+  doResetPassword,
   verifyResetPasswordOtp,
   getGoogleConfig,
   logout,

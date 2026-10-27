@@ -30,11 +30,15 @@ window.handleGoogleLogin = async function (response) {
       Auth.showForceChangeModal();
       return;
     }
-    await Promise.all([
+
+    // Navigate immediately to user dashboard for instant responsiveness
+    Router.navigate(Auth.defaultRoute(data.user.role));
+
+    // Refresh settings and vaccines in background non-blocking
+    Promise.all([
       Pages.getSettings ? Pages.getSettings().catch(e => console.warn(e)) : Promise.resolve(),
       Router.reloadVaccines().catch(e => console.warn(e))
-    ]);
-    Router.navigate(Auth.defaultRoute(data.user.role));
+    ]).catch(() => {});
   } catch (err) {
     errEl.textContent = err.message || 'Google Login failed.';
     errEl.style.display = 'flex';
@@ -46,35 +50,9 @@ window.handleGoogleLogin = async function (response) {
 /**
  * Application Bootstrap on DOM Ready
  */
-document.addEventListener('DOMContentLoaded', async () => {
-  // Initialize Router and resolve initial route
+document.addEventListener('DOMContentLoaded', () => {
+  // Initialize Router and resolve initial route (instant 0ms frame response)
   Router.init();
-
-  // Initialize Google Sign-In if client ID is configured
-  try {
-    const config = await API.get('/auth/google-config');
-    if (config.clientId) {
-      document.getElementById('google-login-separator').style.display = 'flex';
-
-      const initGoogle = () => {
-        if (window.google && window.google.accounts) {
-          window.google.accounts.id.initialize({
-            client_id: config.clientId,
-            callback: window.handleGoogleLogin
-          });
-          window.google.accounts.id.renderButton(
-            document.getElementById('google-button-container'),
-            { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' }
-          );
-        } else {
-          setTimeout(initGoogle, 100);
-        }
-      };
-      initGoogle();
-    }
-  } catch (e) {
-    console.warn('Google login initialization notice:', e.message);
-  }
 
   // Global Quick Search Shortcut: Ctrl+F, Cmd+F, Ctrl+K
   document.addEventListener('keydown', (e) => {

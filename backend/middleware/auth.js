@@ -52,4 +52,23 @@ const requireRole = (...roles) => {
   };
 };
 
-module.exports = { protectRoute, requireRole };
+/*
+ optionalAuth — Soft token inspection. Attaches req.user if valid token provided, but doesn't block if missing.
+ */
+const optionalAuth = (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      if (decoded && decoded.id) {
+        req.user = decoded;
+      }
+    }
+  } catch (err) {
+    // Ignore error for optional authentication
+  }
+  next();
+};
+
+module.exports = { protectRoute, requireRole, optionalAuth };

@@ -1,0 +1,138 @@
+'use strict';
+require('dotenv').config();
+const Settings = require('../models/Settings');
+
+let cachedSettings = null;
+let lastFetchTime = 0;
+let fetchSettingsPromise = null;
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5-minute in-memory cache (instantly cleared when admin saves settings)
+
+function invalidateConfigCache() {
+  cachedSettings = null;
+  lastFetchTime = 0;
+  fetchSettingsPromise = null;
+}
+
+async function getRawSettings() {
+  const now = Date.now();
+  if (cachedSettings && (now - lastFetchTime < CACHE_TTL_MS)) {
+    return cachedSettings;
+  }
+  if (fetchSettingsPromise) {
+    return fetchSettingsPromise;
+  }
+
+  fetchSettingsPromise = (async () => {
+    try {
+      let settings = await Settings.findOne().lean();
+      if (!settings) {
+        settings = await Settings.create({});
+        settings = settings.toObject ? settings.toObject() : settings;
+      }
+      cachedSettings = settings;
+      lastFetchTime = Date.now();
+      return settings;
+    } catch (err) {
+      console.warn('configHelper: failed to read DB settings, using env fallback:', err.message);
+      return null;
+    } finally {
+      fetchSettingsPromise = null;
+    }
+  })();
+
+  return fetchSettingsPromise;
+}
+
+/**
+ * Returns merged active configuration.
+ * Client/Admin credentials in DB override/replace the .env credentials.
+ * If DB credentials are empty, falls back to .env values.
+ */
+async function getActiveConfig() {
+  const s = await getRawSettings() || {};
+
+  // --- Google OAuth Config ---
+  // If explicitly disabled in DB, enabled = false. Default is true if undefined.
+  const googleEnabled = s.googleAuthEnabled !== undefined ? Boolean(s.googleAuthEnabled) : true;
+  const dbGoogleClientId = (s.googleClientId || '').trim();
+  const dbGoogleClientSecret = (s.googleClientSecret || '').trim();
+  const envGoogleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const envGoogleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+
+  const googleClientId = dbGoogleClientId || envGoogleClientId;
+  const googleClientSecret = dbGoogleClientSecret || envGoogleClientSecret;
+  const isGoogleOverridden = !!dbGoogleClientId;
+
+  // --- Email / SMTP Config ---
+  const emailEnabled = s.emailEnabled !== undefined ? Boolean(s.emailEnabled) : true;
+  const dbEmailHost = (s.emailHost || '').trim();
+  const dbEmailPort = s.emailPort ? Number(s.emailPort) : null;
+  const dbEmailUser = (s.emailUser || '').trim();
+  const dbEmailPass = (s.emailPass || '').trim();
+  const dbEmailFrom = (s.emailFrom || '').trim();
+  const dbAppUrl = (s.appUrl || '').trim();
+
+  const envEmailHost = (process.env.EMAIL_HOST || 'smtp.gmail.com').trim();
+  const envEmailPort = Number(process.env.EMAIL_PORT || 587);
+  const envEmailSecure = process.env.EMAIL_SECURE === 'true';
+  const envEmailUser = (process.env.EMAIL_USER || '').trim();
+  const envEmailPass = (process.env.EMAIL_PASS || '').trim();
+  const envEmailFrom = (process.env.EMAIL_FROM || '').trim();
+  const envAppUrl = (process.env.APP_URL || 'http://localhost:3000').trim();
+
+  // Only use DB email credentials if BOTH user AND pass are present in DB.
+  // This prevents a partial DB save (e.g. user filled email but left password blank)
+  // from breaking email by mixing DB user with .env pass or vice versa.
+  const dbEmailFullyConfigured = !!(dbEmailUser && dbEmailPass);
+  const emailHost = dbEmailFullyConfigured ? (dbEmailHost || envEmailHost) : envEmailHost;
+  const emailPort = dbEmailFullyConfigured ? (dbEmailPort || envEmailPort) : envEmailPort;
+  const emailSecure = typeof s.emailSecure === 'boolean' ? s.emailSecure : envEmailSecure;
+  const emailUser = dbEmailFullyConfigured ? dbEmailUser : envEmailUser;
+  const emailPass = dbEmailFullyConfigured ? dbEmailPass : envEmailPass;
+  const emailFrom = dbEmailFrom || envEmailFrom || (emailUser ? `"Kibalabag Health Center" <${emailUser}>` : '');
+  const appUrl = dbAppUrl || envAppUrl;
+  const isEmailOverridden = dbEmailFullyConfigured;
+
+  // --- SMS Config ---
+  const smsEnabled = Boolean(s.smsEnabled);
+  const smsApiKey = (s.smsApiKey || '').trim() || (process.env.SEMAPHORE_API_KEY || '').trim();
+  const smsSenderName = (s.smsSenderName || '').trim() || (process.env.SEMAPHORE_SENDER_NAME || 'BHIS').trim();
+  const isSmsOverridden = !!(s.smsApiKey || '').trim();
+
+  // Return cached/merged configuration
+
+  return {
+    rawSettings: s,
+    google: {
+      enabled: googleEnabled,
+      clientId: googleClientId,
+      clientSecret: googleClientSecret,
+      isOverridden: isGoogleOverridden,
+      hasEnvFallback: !!envGoogleClientId,
+    },
+    email: {
+      enabled: emailEnabled,
+      host: emailHost,
+      port: emailPort,
+      secure: emailSecure,
+      user: emailUser,
+      pass: emailPass,
+      from: emailFrom,
+      appUrl: appUrl,
+      isOverridden: isEmailOverridden,
+      hasEnvFallback: !!envEmailUser,
+    },
+    sms: {
+      enabled: smsEnabled,
+      apiKey: smsApiKey,
+      senderName: smsSenderName,
+      isOverridden: isSmsOverridden,
+    }
+  };
+}
+
+module.exports = {
+  getActiveConfig,
+  invalidateConfigCache,
+  getRawSettings,
+};

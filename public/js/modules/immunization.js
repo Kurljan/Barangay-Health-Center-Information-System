@@ -16,8 +16,10 @@ Object.assign(window.Pages, {
     const tab = State.children.activeTab || 'children';
     if (tab === 'scheduler') {
       this._immScheduler(el, session, routeKey);
-    } else if (tab === 'verifier') {
+    } else if (tab === 'config' || tab === 'verifier') {
       this._immVerifier(el, session, routeKey);
+    } else if (tab === 'archives') {
+      this._immArchives(el, session, routeKey);
     } else {
       this._immList(el, session, routeKey, State.children.page || 1);
     }
@@ -39,11 +41,63 @@ Object.assign(window.Pages, {
         <button type="button" class="btn ${activeTab === 'scheduler' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('scheduler','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
           <i data-lucide="calendar" style="width:16px;height:16px;"></i> Vaccine Scheduler &amp; Monitoring
         </button>
-        <button type="button" class="btn ${activeTab === 'verifier' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('verifier','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
-          <i data-lucide="check-circle" style="width:16px;height:16px;"></i> Schedule Rules &amp; Due Date Verifier
+        <button type="button" class="btn ${activeTab === 'config' || activeTab === 'verifier' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('config','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="sliders" style="width:16px;height:16px;"></i> Immunization Schedule Configuration
+        </button>
+        <button type="button" class="btn ${activeTab === 'archives' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('archives','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="archive" style="width:16px;height:16px;"></i> Archived Children Records
         </button>
       </div>
     `;
+  },
+
+  getImmScheduleConfig() {
+    try {
+      const stored = localStorage.getItem('bhis_imm_schedule_config');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return {
+      clinicDays: ['Wednesday'],
+      catchupIntervalWeeks: 4,
+      overdueGraceDays: 14,
+      autoScheduleNext: true,
+      protocolVersion: 'Philippine DOH EPI Standard / RA 10152'
+    };
+  },
+
+  saveImmScheduleConfig(e, routeKey) {
+    if (e && e.preventDefault) e.preventDefault();
+    const clinicDays = [];
+    ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].forEach(day => {
+      const chk = document.getElementById(`isc-day-${day}`);
+      if (chk && chk.checked) clinicDays.push(day);
+    });
+
+    const cfg = {
+      clinicDays: clinicDays.length ? clinicDays : ['Wednesday'],
+      catchupIntervalWeeks: Number(document.getElementById('isc-catchup')?.value || 4),
+      overdueGraceDays: Number(document.getElementById('isc-grace')?.value || 14),
+      autoScheduleNext: !!document.getElementById('isc-auto')?.checked,
+      protocolVersion: 'Philippine DOH EPI Standard / RA 10152',
+      updatedAt: new Date().toISOString()
+    };
+
+    localStorage.setItem('bhis_imm_schedule_config', JSON.stringify(cfg));
+    UI.toast('Immunization schedule configuration saved successfully!', 'success');
+    const el = document.getElementById('main-content');
+    const session = Auth.getSession();
+    Pages._immVerifier(el, session, routeKey);
+  },
+
+  resetImmScheduleConfig(routeKey) {
+    UI.confirm('Reset Immunization Schedule Rules', 'Revert vaccination intervals and schedule settings back to official Philippine DOH EPI standards?', async () => {
+      localStorage.removeItem('bhis_imm_schedule_config');
+      await Pages.syncDOHVaccines();
+      UI.toast('Reset to official DOH EPI schedule configuration!', 'success');
+      const el = document.getElementById('main-content');
+      const session = Auth.getSession();
+      Pages._immVerifier(el, session, routeKey);
+    });
   },
 
   async _immList(el, session, routeKey, page) {
@@ -437,6 +491,9 @@ Object.assign(window.Pages, {
           <td>
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
               ${d.status === 'scheduled' ? `
+                <button class="btn btn-outline btn-sm" onclick="Pages.addToGoogleCalendarChildVaccine('${d.childId}','${d.vaccineId}',${d.dose})" title="Add to Google Calendar & set reminder" style="color:#0284c7;border-color:#bae6fd;font-size:0.72rem;padding:3px 7px;">
+                  <i data-lucide="bell-ring"></i> G-Calendar
+                </button>
                 <button class="btn btn-outline btn-sm" onclick="Pages.showScheduleVaccineModal('${d.childId}','${d.vaccineId}',${d.dose},true)" title="Edit or reschedule appointment" style="font-size:0.72rem;padding:3px 7px;">
                   <i data-lucide="pencil"></i> Edit
                 </button>
@@ -632,13 +689,72 @@ Object.assign(window.Pages, {
       });
     });
 
+    const immCfg = this.getImmScheduleConfig();
+    const daysList = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
     el.innerHTML = `
       <div class="page-header">
-        <h1>Schedule Rules &amp; Due Date Verifier</h1>
-        <p>Verify that the system calculates child vaccine due dates correctly based on birth dates and masterlist schedule formulas.</p>
+        <h1>Immunization Schedule Configuration &amp; Rules</h1>
+        <p>Configure health center vaccination clinic sessions, minimum dose intervals, overdue grace periods, and verify Philippine DOH EPI schedule rules.</p>
       </div>
       <div class="page-content">
         ${tabHeader}
+
+        <!-- Health Center Immunization Schedule Configuration Card -->
+        <div style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:20px 24px;margin-bottom:20px;box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:1px solid #f1f5f9;padding-bottom:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="badge badge-admin" style="font-weight:700;">CONFIG PANEL</span>
+                <strong style="font-size:1.05rem;color:var(--text-primary);">Health Center Vaccination Schedule Settings</strong>
+              </div>
+              <p style="font-size:0.82rem;color:var(--text-secondary);margin:4px 0 0;">
+                Clinical rules applied to auto-scheduling child vaccinations, session day selection, and overdue alerts.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="badge badge-info" style="font-size:0.75rem;">${esc(immCfg.protocolVersion || 'DOH EPI Standard')}</span>
+            </div>
+          </div>
+
+          <form onsubmit="Pages.saveImmScheduleConfig(event, '${routeKey}')" novalidate>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;margin-bottom:18px;">
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">Health Center Vaccination Clinic Days *</label>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+                  ${daysList.map(d => `
+                    <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.82rem;cursor:pointer;background:#f8fafc;padding:5px 10px;border-radius:6px;border:1px solid #e2e8f0;">
+                      <input type="checkbox" id="isc-day-${d}" ${(immCfg.clinicDays || ['Wednesday']).includes(d) ? 'checked' : ''}> ${d}
+                    </label>
+                  `).join('')}
+                </div>
+                <small class="text-muted" style="display:block;margin-top:4px;">Official clinic session days for administering infant EPI vaccines.</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">Minimum Dose Catch-up Interval (Weeks) *</label>
+                <input type="number" class="form-control" id="isc-catchup" value="${immCfg.catchupIntervalWeeks || 4}" min="1" max="12" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Minimum interval before next dose can be administered safely (DOH standard: 4 weeks).</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">Overdue Alert Grace Period (Days) *</label>
+                <input type="number" class="form-control" id="isc-grace" value="${immCfg.overdueGraceDays || 14}" min="1" max="60" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Days past target due date before system triggers an Overdue warning.</small>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:14px;border-top:1px solid #f1f5f9;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;cursor:pointer;font-weight:500;">
+                <input type="checkbox" id="isc-auto" ${immCfg.autoScheduleNext ? 'checked' : ''}> Automatically propose next dose on vaccination administration
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="Pages.resetImmScheduleConfig('${routeKey}')"><i data-lucide="rotate-ccw"></i> Reset to DOH Schedule</button>
+                <button type="submit" class="btn btn-dark btn-sm"><i data-lucide="save"></i> Save Immunization Configuration</button>
+              </div>
+            </div>
+          </form>
+        </div>
 
         <!-- Interactive Verification Calculator Card -->
         <div style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:16px 20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
@@ -839,6 +955,210 @@ Object.assign(window.Pages, {
 
     if (window.lucide) lucide.createIcons();
     UI.toast('Due date calculation engine verified successfully!', 'success');
+  },
+
+  async _immArchives(el, session, routeKey) {
+    const tabHeader = this._immTabHeaderHtml('archives', routeKey);
+    el.innerHTML = `
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1>Archived Children Records</h1>
+          <p>Review archived child immunization records, view past vaccination history cards, restore records to the active registry, or delete permanently.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-outline" onclick="Pages._immArchives(document.getElementById('main-content'), Auth.getSession(), '${routeKey}')">
+            <i data-lucide="refresh-cw"></i> Refresh Archives
+          </button>
+        </div>
+      </div>
+      <div class="page-content">
+        ${tabHeader}
+
+        <div class="table-wrapper">
+          <div class="table-toolbar" style="flex-wrap:wrap;gap:10px;padding:12px;">
+            <div class="search-input-wrapper" style="min-width:260px;flex:1;">
+              <span class="search-icon"><i data-lucide="search"></i></span>
+              <input type="text" id="imm-archive-search" class="search-input" placeholder="Search archived child name, mother/guardian, purok, or address…"
+                value="${esc(State.children.archiveSearch || '')}"
+                oninput="State.children.archiveSearch=this.value; Pages._renderImmArchivesTable('${routeKey}')">
+            </div>
+            <div style="font-size:0.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:6px;" id="imm-archive-count">
+              Loading records...
+            </div>
+          </div>
+          <div id="imm-archives-table-container">
+            <div style="text-align:center;padding:50px;color:var(--text-secondary);">
+              <i data-lucide="loader"></i> Loading archived children records…
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+
+    try {
+      const data = await API.get('/children?limit=1000&archived=true');
+      State.cache.archivedChildren = (data.records || []).map(r => ({ ...r, id: String(r._id) }));
+      this._renderImmArchivesTable(routeKey);
+    } catch (err) {
+      const container = document.getElementById('imm-archives-table-container');
+      if (container) {
+        container.innerHTML = `<div class="alert alert-danger" style="margin:20px;">Failed to load archived children records: ${esc(err.message)}</div>`;
+      }
+    }
+  },
+
+  _renderImmArchivesTable(routeKey) {
+    const container = document.getElementById('imm-archives-table-container');
+    const countEl = document.getElementById('imm-archive-count');
+    if (!container) return;
+
+    const all = State.cache.archivedChildren || [];
+    const query = (State.children.archiveSearch || '').trim().toLowerCase();
+    const filtered = all.filter(c => {
+      if (!query) return true;
+      const name = (c.name || `${c.firstName || ''} ${c.lastName || ''}`).toLowerCase();
+      const mother = (c.motherName || '').toLowerCase();
+      const addr = (c.address || '').toLowerCase();
+      const purok = (c.purok || '').toLowerCase();
+      return name.includes(query) || mother.includes(query) || addr.includes(query) || purok.includes(query);
+    });
+
+    if (countEl) {
+      countEl.innerHTML = `Showing <strong>${filtered.length}</strong> of ${all.length} archived records`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding:48px 20px;text-align:center;">
+          <div class="empty-state-icon" style="font-size:2.5rem;margin-bottom:8px;">📦</div>
+          <h3 style="font-size:1.1rem;margin-bottom:4px;color:var(--text-primary);">${all.length === 0 ? 'No Archived Children Records' : 'No Matching Archived Children'}</h3>
+          <p class="text-muted" style="font-size:0.85rem;max-width:420px;margin:0 auto;">
+            ${all.length === 0 ? 'Children archived from the Children Records list will appear here.' : 'Try adjusting your search criteria.'}
+          </p>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    const session = Auth.getSession();
+    const canManage = session && (session.role === 'Admin' || session.role === 'Midwife');
+
+    container.innerHTML = `
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Child Name</th>
+            <th>DOB &amp; Age</th>
+            <th>Mother / Guardian</th>
+            <th>Purok / Address</th>
+            <th>Archived On</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map(c => {
+            const displayName = c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Unnamed';
+            const sexBadge = c.sex === 'Male' 
+              ? `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.7rem;">Boy</span>` 
+              : `<span class="badge" style="background:#fce7f3;color:#be185d;font-size:0.7rem;">Girl</span>`;
+            const dobStr = c.dob ? fmtMDY(c.dob) : '—';
+            const mos = c.dob ? Math.floor(daysDiff(c.dob, new Date()) / 30.44) : 0;
+            const ageStr = c.dob ? (mos < 24 ? mos + ' mos' : Math.floor(mos / 12) + ' yrs') : '—';
+            const motherStr = c.motherName || (c.motherId && c.motherId.name) || '—';
+            const archivedDate = c.updatedAt ? fmtDate(c.updatedAt) : '—';
+
+            return `
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <strong style="color:var(--text-primary);">${esc(displayName)}</strong>
+                    ${sexBadge}
+                  </div>
+                  <div class="text-muted" style="font-size:0.75rem;">ID: ${esc(c.id || c._id)}</div>
+                </td>
+                <td>
+                  <div>${dobStr}</div>
+                  <div class="text-muted" style="font-size:0.75rem;">Age: ${esc(ageStr)}</div>
+                </td>
+                <td>
+                  <div style="font-weight:500;">${esc(motherStr)}</div>
+                  ${c.contact ? `<div class="text-muted" style="font-size:0.75rem;">📞 ${esc(c.contact)}</div>` : ''}
+                </td>
+                <td>
+                  <div>${esc(c.purok || '—')}</div>
+                  <div class="text-muted" style="font-size:0.75rem;">${esc(c.address || '')}</div>
+                </td>
+                <td>
+                  <div style="font-size:0.85rem;">${archivedDate}</div>
+                </td>
+                <td style="text-align:right;">
+                  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="Pages.showChildDetail('${c.id}','${routeKey}')" title="View Immunization Card">
+                      <i data-lucide="eye"></i> View Card
+                    </button>
+                    ${canManage ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreChild('${c.id}','${routeKey}')" title="Restore back to active children registry" style="color:#059669;border-color:#a7f3d0;">
+                        <i data-lucide="rotate-ccw"></i> Restore
+                      </button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Pages.deleteChild('${c.id}','${routeKey}')" title="Delete record permanently">
+                        <i data-lucide="trash-2"></i> Delete
+                      </button>
+                    ` : ''}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    if (window.lucide) lucide.createIcons();
+  },
+
+  restoreChild(childId, routeKey) {
+    const all = State.cache.archivedChildren || [];
+    const c = all.find(x => x.id === childId || String(x._id) === childId);
+    const cName = c ? (c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim()) : 'this child';
+
+    UI.confirm(
+      'Restore Child Record',
+      `Restore "${cName}" back to the active child immunization registry?`,
+      async () => {
+        try {
+          await API.put('/children/' + childId, { archived: false });
+          UI.toast(`Child "${cName}" restored successfully to active registry.`, 'success');
+          // Reload archives list
+          const el = document.getElementById('main-content');
+          Pages._immArchives(el, Auth.getSession(), routeKey);
+        } catch (err) {
+          UI.toast('Failed to restore child record: ' + err.message, 'error');
+        }
+      }
+    );
+  },
+
+  deleteChild(childId, routeKey) {
+    const all = State.cache.archivedChildren || [];
+    const c = all.find(x => x.id === childId || String(x._id) === childId);
+    const cName = c ? (c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim()) : 'this record';
+
+    UI.confirm(
+      'Delete Child Record Permanently',
+      `Permanently delete "${cName}"? This will permanently remove all vaccination records, growth metrics, and notes for this child. This action CANNOT be undone.`,
+      async () => {
+        try {
+          await API.delete('/children/' + childId);
+          UI.toast(`Child record for "${cName}" permanently deleted.`, 'success');
+          const el = document.getElementById('main-content');
+          Pages._immArchives(el, Auth.getSession(), routeKey);
+        } catch (err) {
+          UI.toast('Failed to delete child record: ' + err.message, 'error');
+        }
+      },
+      'danger'
+    );
   },
 
   async showRegisterChildModal(routeKey) {
@@ -1424,6 +1744,9 @@ Object.assign(window.Pages, {
           actionCell = `
                   <td>
                     <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                      <button class="btn btn-outline btn-sm" style="color:#0284c7;border-color:#bae6fd;font-size:0.72rem;padding:2px 6px;" onclick="Pages.addToGoogleCalendarChildVaccine('${c.id}','${r.vaccineId}',${r.dose})" title="Add to Google Calendar & set phone reminder">
+                        <i data-lucide="bell-ring"></i> G-Calendar
+                      </button>
                       <button class="btn btn-outline btn-sm" style="font-size:0.72rem;padding:2px 6px;" onclick="UI.closeModal();setTimeout(()=>Pages.showScheduleVaccineModal('${c.id}','${r.vaccineId}',${r.dose},true),150)" title="Edit schedule / reschedule">
                         <i data-lucide="pencil"></i> Edit
                       </button>
@@ -1479,7 +1802,8 @@ Object.assign(window.Pages, {
   },
 
   showChildDetail(childId, routeKey) {
-    const c = State.cache.children.find(x => x.id === childId);
+    const c = (State.cache.children || []).find(x => x.id === childId || String(x._id) === childId)
+      || (State.cache.archivedChildren || []).find(x => x.id === childId || String(x._id) === childId);
     if (!c) { UI.toast('Child not found.', 'error'); return; }
     const mId = c.motherId ? (typeof c.motherId === 'object' && c.motherId._id ? String(c.motherId._id) : String(c.motherId)) : null;
     UI.showModal(`
@@ -1900,6 +2224,80 @@ Object.assign(window.Pages, {
     }
   },
 
+  addToGoogleCalendarChildVaccine(childId, vaccineId, dose) {
+    const allChildren = State.cache.allChildren || State.cache.children || [];
+    const c = allChildren.find(x => x.id === childId || String(x._id) === childId);
+    if (!c) {
+      UI.toast('Child record not found.', 'error');
+      return;
+    }
+
+    const rows = Imm.scheduleRows(c);
+    const doseNum = Number(dose);
+    const target = rows.find(r => (r.vaccineId === vaccineId || r.code === vaccineId) && Number(r.dose) === doseNum);
+
+    const vObj = VACCINE_SCHEDULE.find(x => x.id === vaccineId || x._id === vaccineId || x.code === vaccineId);
+    const vaccineName = vObj ? vObj.name : (target ? target.vaccineName : 'Child Vaccine');
+
+    let scheduleDate = '';
+    let sessionTime = 'Morning Session (8:00 AM – 11:30 AM)';
+    let venue = 'Kibalabag Barangay Health Center (EPI Clinic)';
+    let remarks = '';
+
+    if (target && target.status === 'scheduled' && target.dateScheduled) {
+      scheduleDate = target.dateScheduled.split('T')[0];
+      if (target.scheduledTime) sessionTime = target.scheduledTime;
+      if (target.venue) venue = target.venue;
+      if (target.remarks) remarks = target.remarks;
+    } else if (target && target.dueDate) {
+      scheduleDate = target.dueDate;
+    } else {
+      scheduleDate = todayStr();
+    }
+
+    const childName = c.name || 'Child Patient';
+    const title = `Child Vaccination: ${childName} — ${vaccineName} (Dose ${doseNum})`;
+    const location = `${venue}, Kibalabag Barangay Health Center`;
+    const dobStr = fmtDate(c.dob);
+    const motherStr = c.motherName || '—';
+    const instructions = remarks || "Please bring child's Under-Five Growth Chart / Baby Book (Immunization Card). Check child for fever before arrival.";
+
+    const description = [
+      `Kibalabag Barangay Health Center — Expanded Program on Immunization (EPI)`,
+      `--------------------------------------------------`,
+      `Child Name: ${childName} (DOB: ${dobStr})`,
+      `Mother / Guardian: ${motherStr}`,
+      `Purok / Address: ${c.purok || c.address || '—'}`,
+      `Vaccine Dose: ${vaccineName} — Dose ${doseNum}`,
+      `Clinic Session / Time: ${sessionTime}`,
+      `Clinic Venue: ${location}`,
+      `Instructions & Directives: ${instructions}`,
+      `--------------------------------------------------`,
+      `* Google Calendar notification reminder set for infant immunization.`
+    ].join('\n');
+
+    const opts = {
+      title,
+      startDate: scheduleDate,
+      endDate: scheduleDate,
+      allDay: false,
+      location,
+      description
+    };
+
+    const gCalUrl = GoogleCalendar.createUrl(opts);
+
+    GoogleCalendar.showNotificationModal({
+      title,
+      dateFormatted: fmtDate(scheduleDate),
+      timeFormatted: sessionTime,
+      location,
+      gCalUrl,
+      icsOpts: opts,
+      patientName: `${childName} (Parent: ${motherStr})`
+    });
+  },
+
   showScheduleVaccineModal(childId = null, preselectedVaccineId = null, preselectedDose = null, isEdit = false) {
     if (!VACCINE_SCHEDULE || VACCINE_SCHEDULE.length === 0) {
       UI.toast('No vaccines registered in system masterlist. Admins must manage vaccines first.', 'warning');
@@ -2083,6 +2481,14 @@ Object.assign(window.Pages, {
               </div>
             </div>
 
+            <!-- Google Calendar Reminder Option -->
+            <div style="margin-bottom:14px;background:#f0fdf4;padding:8px 12px;border-radius:6px;border:1px solid #bbf7d0;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;cursor:pointer;font-weight:600;color:#15803d;margin:0;">
+                <input type="checkbox" id="sch-open-gcal" checked>
+                Prompt to add to Google Calendar (Sets phone push alert &amp; email reminder)
+              </label>
+            </div>
+
             <!-- Action buttons in footer -->
             <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">
               <div>
@@ -2217,6 +2623,7 @@ Object.assign(window.Pages, {
     const venue = document.getElementById('sch-venue')?.value || 'Barangay Health Center';
     const givenBy = (document.getElementById('sch-given-by')?.value || '').trim();
     const remarks = (document.getElementById('sch-remarks')?.value || '').trim();
+    const openGcal = !!document.getElementById('sch-open-gcal')?.checked;
 
     try {
       const res = await API.post(`/children/${targetChildId}/schedule`, {
@@ -2253,6 +2660,10 @@ Object.assign(window.Pages, {
         await Pages._immList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.children.page || 1);
       } else {
         await Pages._immScheduler(document.getElementById('main-content'), Auth.getSession(), routeKey);
+      }
+
+      if (openGcal) {
+        setTimeout(() => Pages.addToGoogleCalendarChildVaccine(targetChildId, vaccineId, Number(dose)), 250);
       }
     } catch (err) {
       UI.toast('Failed to save schedule: ' + err.message, 'error');

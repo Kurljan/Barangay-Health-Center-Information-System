@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BHIS — Barangay Health Information System</title>
+  <title>BHIS â€” Barangay Health Information System</title>
   <meta name="description" content="A role-based health information system for managing prenatal care, child immunization, user accounts, and FHSIS reports for barangay health centers.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,13 +34,30 @@
 
   <!-- ===== LOGIN PAGE ===== -->
   <div id="login-page">
-    <div class="login-container" style="position: relative; max-width: 460px;">
-      <a href="index.html" style="position: absolute; top: 32px; left: 32px; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; color: var(--gray-600); text-decoration: none; transition: all 0.2s ease;" onmouseover="this.style.color='var(--blue)'" onmouseout="this.style.color='var(--gray-600)'">
-        <i class="ph-bold ph-arrow-left"></i> Back to Home
-      </a>
+    <div class="login-container">
+      <!-- Top navigation links -->
+      <div class="login-top-nav">
+        <a href="staff.html" class="login-nav-link">
+          <i class="ph-bold ph-arrow-left"></i>
+          <span>Staff Overview</span>
+        </a>
+        <a href="index.html" class="login-nav-link">
+          <i class="ph-bold ph-house-line"></i>
+          <span>Public Site</span>
+        </a>
+      </div>
+
+      <!-- Main Login Card -->
       <div class="login-card">
-        <div class="login-logo">
-          <h1 id="login-brand-title">BHIS Portal</h1>
+        <div class="login-header-block">
+          <div class="login-seal-wrap">
+            <img src="assets/logo/KibalabagLogo.svg" alt="Barangay Kibalabag Official Seal" class="login-seal-img">
+          </div>
+          <div class="login-auth-pill">
+            <span class="login-auth-dot"></span>
+            <span>Authorized Personnel</span>
+          </div>
+          <h1 id="login-brand-title">Kibalabag BHIS</h1>
           <p id="login-brand-subtitle">Barangay Health Information System</p>
         </div>
 
@@ -48,23 +65,28 @@
         <form id="login-form" onsubmit="Auth.handleLogin(event)" novalidate>
           <div class="form-group">
             <label for="login-username">Username or Email</label>
-            <input
-              type="text"
-              id="login-username"
-              class="form-control"
-              placeholder="Enter your username or email"
-              autocomplete="username"
-              required
-            >
+            <div class="login-input-wrap">
+              <i class="ph-duotone ph-user login-input-icon"></i>
+              <input
+                type="text"
+                id="login-username"
+                class="form-control"
+                placeholder="Enter your username or email"
+                autocomplete="username"
+                required
+              >
+            </div>
           </div>
+
           <div class="form-group">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
               <label for="login-password" style="margin:0;">Password</label>
-              <a href="#" onclick="Auth.showForgotPasswordModal(event)" style="font-size:0.75rem; color:var(--blue); font-weight:600; text-decoration:none;">
+              <a href="#" id="forgot-pw-link" onclick="Auth.showForgotPasswordModal(event)" class="forgot-pw-link">
                 Forgot Password?
               </a>
             </div>
-            <div style="position: relative;">
+            <div class="login-input-wrap">
+              <i class="ph-duotone ph-lock-key login-input-icon"></i>
               <input
                 type="password"
                 id="login-password"
@@ -72,28 +94,35 @@
                 placeholder="Enter your password"
                 autocomplete="current-password"
                 required
-                style="padding-right: 40px;"
+                style="padding-right: 44px;"
               >
-              <button type="button" onclick="const p = document.getElementById('login-password'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
-                <i class="ph-bold ph-eye-slash" style="font-size: 1.1rem;"></i>
+              <button
+                type="button"
+                class="btn-toggle-pw"
+                onclick="const p = document.getElementById('login-password'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }"
+                aria-label="Toggle password visibility"
+              >
+                <i class="ph-bold ph-eye-slash" style="font-size: 1.15rem;"></i>
               </button>
             </div>
           </div>
 
-          <div id="login-error" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
+          <div id="login-error" class="alert alert-danger" style="display:none;"></div>
 
-          <button type="submit" class="btn btn-dark btn-full" id="login-btn" style="padding:11px 18px;font-size:0.9rem;">
-            Sign In
+          <button type="submit" class="btn" id="login-btn">
+            <span>Sign In to System</span>
+            <i class="ph-bold ph-arrow-right"></i>
           </button>
 
-          <div id="google-login-separator" style="display:none;align-items:center;margin: 20px 0;text-align:center;">
-            <hr style="flex:1;border-color:var(--border);margin:0;"><span style="padding:0 10px;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;">or sign in with</span><hr style="flex:1;border-color:var(--border);margin:0;">
+          <div id="google-login-separator" style="display:none; align-items:center; margin: 22px 0; text-align:center;">
+            <hr style="flex:1; margin:0;"><span style="padding:0 10px; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.8px;">or continue with</span><hr style="flex:1; margin:0;">
           </div>
           
-          <div id="google-button-container" style="display:flex;justify-content:center;"></div>
+          <div id="google-button-container" style="display:flex; justify-content:center;"></div>
 
-          <div style="text-align:center; margin-top:22px; font-size:0.78rem; color:var(--text-muted); border-top:1px solid rgba(0,0,0,0.06); padding-top:16px;">
-            Need a staff account? Please contact your System Administrator.
+          <div class="login-footer-hint">
+            Protected Healthcare Portal &middot; Republic of the Philippines<br>
+            Need an account? Contact your <strong style="color:#ffffff;">System Administrator</strong>.
           </div>
         </form>
       </div>
@@ -146,23 +175,23 @@
 
   <!-- ==================== BHIS MODULAR ARCHITECTURE ==================== -->
   <!-- 1. Core Foundational Services -->
-  <script src="js/core/config.js?v=4"></script>
-  <script src="js/core/utils.js?v=4"></script>
-  <script src="js/core/api.js?v=4"></script>
-  <script src="js/core/auth.js?v=4"></script>
-  <script src="js/core/ui.js?v=4"></script>
-  <script src="js/modules/immunization-helpers.js?v=4"></script>
+  <script src="js/core/config.js?v=5"></script>
+  <script src="js/core/utils.js?v=5"></script>
+  <script src="js/core/api.js?v=5"></script>
+  <script src="js/core/auth.js?v=5"></script>
+  <script src="js/core/ui.js?v=5"></script>
+  <script src="js/modules/immunization-helpers.js?v=5"></script>
 
   <!-- 2. Domain Feature Modules -->
-  <script src="js/modules/dashboard.js?v=4"></script>
-  <script src="js/modules/users.js?v=4"></script>
-  <script src="js/modules/settings-audit.js?v=4"></script>
-  <script src="js/modules/prenatal.js?v=4"></script>
-  <script src="js/modules/immunization.js?v=4"></script>
-  <script src="js/modules/reports.js?v=4"></script>
+  <script src="js/modules/dashboard.js?v=5"></script>
+  <script src="js/modules/users.js?v=5"></script>
+  <script src="js/modules/settings-audit.js?v=5"></script>
+  <script src="js/modules/prenatal.js?v=8"></script>
+  <script src="js/modules/immunization.js?v=5"></script>
+  <script src="js/modules/reports.js?v=5"></script>
 
   <!-- 3. Router & Application Bootstrap -->
-  <script src="js/core/router.js?v=4"></script>
-  <script src="app.js?v=28"></script>
+  <script src="js/core/router.js?v=5"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>

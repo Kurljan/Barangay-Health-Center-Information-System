@@ -1,17 +1,27 @@
 'use strict';
 require('dotenv').config();
 const nodemailer = require('nodemailer');
+const { getActiveConfig } = require('./configHelper');
 
-function getMailer() {
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: process.env.EMAIL_SECURE === 'true',
+async function getMailer() {
+  const config = await getActiveConfig();
+  if (!config.email.enabled) {
+    return { disabled: true, config: config.email };
+  }
+  if (!config.email.user || !config.email.pass) {
+    console.warn('⚠️ SMTP user or password not configured in database or .env.');
+    return { unconfigured: true, config: config.email };
+  }
+  const transport = nodemailer.createTransport({
+    host: config.email.host,
+    port: config.email.port,
+    secure: config.email.secure,
     auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
+      user: config.email.user,
+      pass: config.email.pass,
     },
   });
+  return { transport, config: config.email };
 }
 
 function maskEmail(email) {
@@ -40,6 +50,18 @@ async function sendOtpEmail({ to, name, otp, purpose }) {
   console.log(`   Purpose          : ${purpose}`);
   console.log(`   OTP Code         : ${otp}`);
   console.log(`======================================================\n`);
+
+  const mailerResult = await getMailer();
+  if (mailerResult.disabled) {
+    console.log(`ℹ️ [Email Disabled] Email delivery is disabled in Admin Settings. Skipping OTP delivery to ${cleanTo}.`);
+    return { messageId: 'simulated-disabled', disabled: true };
+  }
+  if (mailerResult.unconfigured) {
+    console.log(`⚠️ [Email Unconfigured] Missing SMTP credentials. OTP for ${cleanTo}: ${otp}`);
+    return { messageId: 'simulated-unconfigured', unconfigured: true };
+  }
+
+  const { transport, config } = mailerResult;
 
   const text = `Hello ${name || 'User'},
 
@@ -74,12 +96,11 @@ Barangay Health Information System`;
     </div>
   `;
 
-  const mailer = getMailer();
   try {
-    const info = await mailer.sendMail({
-      from: '"Kibalabag Health Center" <maxismad63@gmail.com>',
+    const info = await transport.sendMail({
+      from: config.from || `"Kibalabag Health Center" <${config.user}>`,
       to: cleanTo,
-      replyTo: 'maxismad63@gmail.com',
+      replyTo: config.user,
       subject: `Barangay Health Information System - ${title}: ${otp}`,
       text,
       html,
@@ -94,7 +115,6 @@ Barangay Health Information System`;
 
 /**
  * Send New Account Email directly to the client's email address
- * Contains ONLY a link to the login screen and non-spam disclaimer
  */
 async function sendNewAccountEmail({ to, name }) {
   if (!to || !to.includes('@')) {
@@ -103,7 +123,18 @@ async function sendNewAccountEmail({ to, name }) {
   }
 
   const cleanTo = to.trim().toLowerCase();
-  const loginUrl = `${process.env.APP_URL || 'http://localhost:3000'}/app.html`;
+  const mailerResult = await getMailer();
+  if (mailerResult.disabled) {
+    console.log(`ℹ️ [Email Disabled] Email delivery is disabled in Admin Settings. Skipping new account notification to ${cleanTo}.`);
+    return { messageId: 'simulated-disabled', disabled: true };
+  }
+  if (mailerResult.unconfigured) {
+    console.log(`⚠️ [Email Unconfigured] Missing SMTP credentials. Skipping notification for ${cleanTo}.`);
+    return { messageId: 'simulated-unconfigured', unconfigured: true };
+  }
+
+  const { transport, config } = mailerResult;
+  const loginUrl = `${config.appUrl || 'http://localhost:3000'}/app.html`;
 
   console.log(`\n======================================================`);
   console.log(`📋 [BHIS NEW ACCOUNT CREATED]`);
@@ -145,12 +176,11 @@ Kibalabag Barangay Health Center`;
     </div>
   `;
 
-  const mailer = getMailer();
   try {
-    const info = await mailer.sendMail({
-      from: '"Kibalabag Health Center" <maxismad63@gmail.com>',
+    const info = await transport.sendMail({
+      from: config.from || `"Kibalabag Health Center" <${config.user}>`,
       to: cleanTo,
-      replyTo: 'maxismad63@gmail.com',
+      replyTo: config.user,
       subject,
       text,
       html,
@@ -163,9 +193,31 @@ Kibalabag Barangay Health Center`;
   }
 }
 
+/**
+ * Test SMTP connection
+ */
+async function testSmtpConnection(customConfig) {
+  const config = customConfig || (await getActiveConfig()).email;
+  if (!config.user || !config.pass) {
+    throw new Error('Username and Password are required to test SMTP connection.');
+  }
+  const transport = nodemailer.createTransport({
+    host: config.host || 'smtp.gmail.com',
+    port: Number(config.port) || 587,
+    secure: Boolean(config.secure),
+    auth: {
+      user: config.user,
+      pass: config.pass,
+    },
+  });
+  await transport.verify();
+  return { success: true, message: `SMTP connection to ${config.host}:${config.port} succeeded!` };
+}
+
 module.exports = {
   getMailer,
   maskEmail,
   sendOtpEmail,
   sendNewAccountEmail,
+  testSmtpConnection,
 };

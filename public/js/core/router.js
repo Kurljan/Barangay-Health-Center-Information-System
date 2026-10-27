@@ -7,14 +7,24 @@
 const Router = {
   currentRoute: null,
 
-  async init() {
-    // Load system settings and vaccine masterlist from DB
-    await Promise.all([
-      Pages.getSettings ? Pages.getSettings().catch(e => console.warn(e)) : Promise.resolve(),
-      this.reloadVaccines().catch(e => console.warn(e))
-    ]);
+  init() {
+    // 1. Immediately bind routing & render initial view with zero blocking wait
     window.addEventListener('hashchange', () => this.resolve());
     this.resolve();
+
+    // 2. Preload settings & API feature flags in background (non-blocking)
+    if (window.Auth && window.Auth.applyApiFlags) {
+      window.Auth.applyApiFlags().catch(() => {});
+    }
+
+    // 3. If an authenticated session is active, refresh vaccines & facility settings in background
+    const session = (window.Auth && window.Auth.getSession) ? window.Auth.getSession() : null;
+    if (session) {
+      if (window.Pages && window.Pages.getSettings) {
+        window.Pages.getSettings().catch(() => {});
+      }
+      this.reloadVaccines().catch(() => {});
+    }
   },
 
   async reloadVaccines() {
@@ -112,14 +122,14 @@ const Router = {
       case 'admin-immunization': Pages.immunizationPage(el, session, rk); break;
       case 'admin-scheduler': Pages.schedulerPage(el, session, 'admin-immunization'); break;
       case 'admin-reports': Pages.reportsPage(el, session, rk); break;
-      case 'admin-archives': Pages.archivesPage(el, session, rk); break;
+      case 'admin-archives': State.prenatal.activeTab = 'archives'; Pages.prenatalPage(el, session, 'admin-prenatal'); break;
       case 'admin-profile': Pages.profilePage(el, session); break;
       case 'midwife-dashboard': Pages.midwifeDashboard(el, session); break;
       case 'midwife-prenatal': Pages.prenatalPage(el, session, rk); break;
       case 'midwife-immunization': Pages.immunizationPage(el, session, rk); break;
       case 'midwife-scheduler': Pages.schedulerPage(el, session, 'midwife-immunization'); break;
       case 'midwife-reports': Pages.reportsPage(el, session, rk); break;
-      case 'midwife-archives': Pages.archivesPage(el, session, rk); break;
+      case 'midwife-archives': State.prenatal.activeTab = 'archives'; Pages.prenatalPage(el, session, 'midwife-prenatal'); break;
       case 'midwife-profile': Pages.profilePage(el, session); break;
       case 'bhw-dashboard': Pages.bhwDashboard(el, session); break;
       case 'bhw-prenatal': Pages.bhwPrenatal(el, session); break;

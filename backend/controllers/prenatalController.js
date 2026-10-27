@@ -143,7 +143,61 @@ async function addVisit(req, res) {
     const record = await Prenatal.findById(req.params.id);
     if (!record) return res.status(404).json({ error: 'Patient not found.' });
 
-    record.visits.push(req.body);
+    const visit = req.body;
+    record.visits.push(visit);
+
+    // Auto-sync schedule if provided
+    if (visit.nextVisitDate) {
+      record.nextVisitDate = visit.nextVisitDate;
+      if (visit.targetVisitLabel) record.targetVisitLabel = visit.targetVisitLabel;
+      if (visit.scheduledVisitNotes) record.scheduledVisitNotes = visit.scheduledVisitNotes;
+    }
+
+    // Auto-sync IFA supplementation if tablets given in this visit
+    if (visit.ironFolicTablets && Number(visit.ironFolicTablets) > 0) {
+      const vLabel = (visit.trimester || '1st') + ' Trimester Visit';
+      record.ironFolicAcid = record.ironFolicAcid || [];
+      const existingIFA = record.ironFolicAcid.find(x => x.visitLabel === vLabel);
+      if (existingIFA) {
+        existingIFA.tabletsGiven = (existingIFA.tabletsGiven || 0) + Number(visit.ironFolicTablets);
+        existingIFA.date = visit.date;
+      } else {
+        record.ironFolicAcid.push({ visitLabel: vLabel, date: visit.date, tabletsGiven: Number(visit.ironFolicTablets) });
+      }
+    }
+
+    // Auto-sync Calcium Carbonate supplementation if tablets given in this visit
+    if (visit.calciumTablets && Number(visit.calciumTablets) > 0) {
+      const vLabel = (visit.trimester || '2nd') + ' Trimester Visit';
+      record.calciumCarbonate = record.calciumCarbonate || [];
+      const existingCalc = record.calciumCarbonate.find(x => x.visitLabel === vLabel);
+      if (existingCalc) {
+        existingCalc.tabletsGiven = (existingCalc.tabletsGiven || 0) + Number(visit.calciumTablets);
+        existingCalc.date = visit.date;
+      } else {
+        record.calciumCarbonate.push({ visitLabel: vLabel, date: visit.date, tabletsGiven: Number(visit.calciumTablets) });
+      }
+    }
+
+    // Auto-sync Iodine capsule
+    if (visit.iodineGiven && !record.iodineCapsuleDate) {
+      record.iodineCapsuleDate = visit.date;
+    }
+
+    // Auto-sync Deworming tablet
+    if (visit.dewormingGiven && !record.dewormingTabletDate) {
+      record.dewormingTabletDate = visit.date;
+    }
+
+    // Auto-sync Tetanus Toxoid / Td immunization
+    if (visit.tetanusDose) {
+      record.immunizations = record.immunizations || [];
+      const existingTd = record.immunizations.find(x => x.doseLabel === visit.tetanusDose);
+      if (!existingTd) {
+        record.immunizations.push({ doseLabel: visit.tetanusDose, dateGiven: visit.date });
+      }
+    }
+
     await record.save();
 
     await createAuditLog({
@@ -152,7 +206,7 @@ async function addVisit(req, res) {
       role: req.user.role,
       action: 'create',
       target: `Prenatal Visit: ${record.name}`,
-      details: `Added prenatal visit log`,
+      details: `Added prenatal visit log (Date: ${visit.date}, AOG: ${visit.aog || visit.aogWeeks || '—'} wks, BP: ${visit.bp || '—'})`,
     });
 
     res.status(201).json({ record });

@@ -27,9 +27,23 @@ app.use('/api', apiRouter);
 
 // ── Serve Frontend Static Files ───────────────────────────────
 const FRONTEND_DIR = path.join(__dirname, '..', 'public');
+
+// Explicit route for Citizen Landing Page (no login / sign-up required for citizens)
+app.get('/', (req, res) => {
+  res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
+});
+app.get('/index.html', (req, res) => {
+  res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
+});
+
+// Explicit route for Health Staff Portal
+app.get('/app.html', (req, res) => {
+  res.sendFile(path.join(FRONTEND_DIR, 'app.html'));
+});
+
 app.use(express.static(FRONTEND_DIR));
 
-// SPA Fallback: serve app.html for any non-API client route
+// SPA Fallback: serve app.html for any internal hash/app routes
 app.get('*', (req, res) => {
   if (!req.path.startsWith('/api')) {
     res.sendFile(path.join(FRONTEND_DIR, 'app.html'));

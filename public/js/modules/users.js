@@ -305,6 +305,9 @@ Object.assign(window.Pages, {
   showResetPwModal(userId) {
     const u = State.cache.users.find(u => u.id === userId);
     if (!u) { UI.toast('User not found. Please refresh.', 'error'); return; }
+
+    const emailActive = window.BHIS_API_FLAGS ? window.BHIS_API_FLAGS.emailEnabled : (State.cache.settings?.emailEnabled !== false);
+
     UI.showModal(`
       <div class="modal-header">
         <div>
@@ -314,36 +317,53 @@ Object.assign(window.Pages, {
         <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
       </div>
 
-      <!-- Two-tab toggle -->
-      <div class="reset-tabs">
-        <button class="reset-tab active" id="rtab-email" onclick="Pages._switchResetTab('email')">Way 1 &mdash; Email Link</button>
-        <button class="reset-tab" id="rtab-temp" onclick="Pages._switchResetTab('temp')">Way 2 &mdash; Temp Password</button>
-      </div>
+      ${emailActive ? `
+        <!-- Two-tab toggle -->
+        <div class="reset-tabs">
+          <button class="reset-tab active" id="rtab-email" onclick="Pages._switchResetTab('email')">Way 1 &mdash; Email Link</button>
+          <button class="reset-tab" id="rtab-temp" onclick="Pages._switchResetTab('temp')">Way 2 &mdash; Temp Password</button>
+        </div>
 
-      <!-- WAY 1: Email reset link -->
-      <div id="rpanel-email">
-        <div class="reset-way-desc">
-          <strong>Secure Email Link</strong><br>
-          A one-time reset link (expires in 25 min) is emailed directly to the user. The admin never sees the new password.
-          ${u.email ? `<div class="reset-email-badge">${esc(u.email)}</div>` : '<div class="reset-warn">⚠️ No email on file. Edit the user first to add one.</div>'}
+        <!-- WAY 1: Email reset link -->
+        <div id="rpanel-email">
+          <div class="reset-way-desc">
+            <strong>Secure Email Link</strong><br>
+            A one-time reset link (expires in 25 min) is emailed directly to the user. The admin never sees the new password.
+            ${u.email ? `<div class="reset-email-badge">${esc(u.email)}</div>` : '<div class="reset-warn">⚠️ No email on file. Edit the user first to add one.</div>'}
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+            <button type="button" class="btn btn-dark" onclick="Pages.sendResetEmail('${u.id}')" ${!u.email ? 'disabled' : ''}>Send Reset Link</button>
+          </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="button" class="btn btn-dark" onclick="Pages.sendResetEmail('${u.id}')" ${!u.email ? 'disabled' : ''}>Send Reset Link</button>
-        </div>
-      </div>
 
-      <!-- WAY 2: Temp password (internal exception) -->
-      <div id="rpanel-temp" style="display:none;">
-        <div class="reset-way-desc">
-          <strong>Temporary Password</strong><br>
-          The system generates a random secure password. The user must create a permanent password on their very next login &mdash; they cannot access any data until they do.
+        <!-- WAY 2: Temp password -->
+        <div id="rpanel-temp" style="display:none;">
+          <div class="reset-way-desc">
+            <strong>Temporary Password</strong><br>
+            The system generates a random secure password. The user must create a permanent password on their very next login &mdash; they cannot access any data until they do.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+            <button type="button" class="btn btn-dark" onclick="Pages.generateTempPassword('${u.id}')">Generate Temp Password</button>
+          </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="button" class="btn btn-dark" onclick="Pages.generateTempPassword('${u.id}')">Generate Temp Password</button>
+      ` : `
+        <!-- Email disabled: only Temporary Password available -->
+        <div class="alert alert-info" style="font-size:0.8rem; margin-bottom:14px;">
+          ℹ️ Email API is currently disabled in System Settings. Direct email reset links are unavailable.
         </div>
-      </div>
+        <div id="rpanel-temp">
+          <div class="reset-way-desc">
+            <strong>Temporary Password</strong><br>
+            The system generates a random secure password. The user must create a permanent password on their very next login &mdash; they cannot access any data until they do.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+            <button type="button" class="btn btn-dark" onclick="Pages.generateTempPassword('${u.id}')">Generate Temp Password</button>
+          </div>
+        </div>
+      `}
     `);
     if (window.lucide) lucide.createIcons();
   },

@@ -4,39 +4,51 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BHIS — Barangay Health Information System</title>
+  <title>Kibalabag BHIS — Barangay Health Information System</title>
   <meta name="description"
-    content="Barangay Health Information System — A role-based digital platform for Midwives, Admins, and Barangay Health Workers.">
+    content="Official public health portal for Barangay Kibalabag, Malaybalay City. Access maternal prenatal care schedules, infant immunization tracking, and clinic directory.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <style>
-    /* ===== VARIABLES ===== */
+    /* ===== ZYLO-INSPIRED LUXURY DARK FOREST & LIME THEME ===== */
     :root {
-      --blue: #1a6fb5;
-      --blue-dark: #145a94;
-      --blue-light: #2196F3;
-      --blue-pale: #e8f4fd;
-      --navy: #0c1d2e;
-      --navy-light: #132d47;
-      --green: #27ae60;
-      --orange: #f5a623;
-      --red: #e74c6f;
-      --white: #ffffff;
-      --gray-50: #f8f9fc;
-      --gray-100: #f0f2f7;
-      --gray-200: #e2e6ee;
-      --gray-300: #c9cfd9;
-      --gray-500: #7a8494;
-      --gray-600: #5a6270;
-      --gray-700: #3d4350;
-      --gray-800: #252a33;
-      --text-dark: #1a1f2e;
-      --text-body: #4a5568;
-      --transition: all 0.3s ease;
+      --bg-darkest: #04140e;
+      --bg-main: #061d15;
+      --bg-surface: #0a271d;
+      --bg-card: rgba(13, 42, 32, 0.75);
+      --bg-card-hover: rgba(18, 56, 42, 0.95);
+      --bg-row: rgba(11, 35, 27, 0.6);
+      --bg-row-hover: rgba(18, 54, 41, 0.85);
+
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-card: rgba(255, 255, 255, 0.1);
+      --border-hover: rgba(212, 246, 71, 0.35);
+
+      --lime: #d4f647;
+      --lime-hover: #c5e638;
+      --lime-dim: rgba(212, 246, 71, 0.12);
+      --lime-glow: rgba(212, 246, 71, 0.25);
+
+      --emerald: #10b981;
+      --mint: #34d399;
+      --amber: #fbbf24;
+
+      --text-white: #ffffff;
+      --text-primary: #e6f0eb;
+      --text-muted: #8ea89d;
+      --text-dim: #547064;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+      --radius-full: 9999px;
+
+      --transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     *,
@@ -53,27 +65,27 @@
     }
 
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      color: var(--text-dark);
-      background: var(--white);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      color: var(--text-primary);
+      background-color: var(--bg-main);
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(20, 68, 51, 0.55) 0%, rgba(6, 29, 21, 0.95) 55%),
+        linear-gradient(180deg, #072219 0%, #061d15 50%, #04140e 100%);
+      background-attachment: fixed;
       overflow-x: hidden;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
 
-    h1,
-    h2,
-    h3,
-    h4,
-    h5 {
-      font-family: 'Outfit', system-ui, sans-serif;
+    h1, h2, h3, h4, h5 {
+      font-family: 'Outfit', sans-serif;
+      color: var(--text-white);
+      letter-spacing: -0.02em;
     }
 
     a {
       text-decoration: none;
       color: inherit;
-    }
-
-    ul {
-      list-style: none;
     }
 
     img {
@@ -84,6 +96,7 @@
       cursor: pointer;
       font-family: inherit;
       border: none;
+      background: transparent;
     }
 
     /* ===== NAVBAR ===== */
@@ -96,1018 +109,1081 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 60px;
-      height: 80px;
-      background: rgba(255, 255, 255, 0.97);
-      backdrop-filter: blur(12px);
+      padding: 0 54px;
+      height: 70px;
+      background: rgba(6, 29, 21, 0.85);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
       transition: var(--transition);
     }
 
     .navbar.scrolled {
-      height: 68px;
-      box-shadow: 0 2px 20px rgba(0, 0, 0, 0.08);
+      height: 62px;
+      background: rgba(4, 20, 14, 0.95);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+      border-bottom-color: rgba(212, 246, 71, 0.12);
     }
 
     .navbar-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
 
-    .brand-icon {
-      width: 42px;
-      height: 42px;
-      border: 2px solid var(--blue);
-      border-radius: 50%;
+    .brand-logo-wrap {
+      width: 36px;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
-      color: var(--blue);
-      position: relative;
     }
 
-    .brand-icon::after {
-      content: '+';
-      position: absolute;
-      top: -2px;
-      right: -4px;
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--blue);
-    }
-
-    .brand-name {
+    .brand-title {
       font-family: 'Outfit', sans-serif;
       font-weight: 700;
-      font-size: 1.4rem;
-      color: var(--navy);
-    }
-
-    .brand-name span {
-      color: var(--blue);
-    }
-
-    .nav-center {
+      font-size: 1.25rem;
+      letter-spacing: -0.4px;
+      color: var(--text-white);
       display: flex;
       align-items: center;
-      gap: 36px;
+      gap: 6px;
     }
 
-    .nav-center a {
-      font-size: 0.92rem;
+    .brand-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--lime);
+      color: #061d15;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .nav-links a {
+      font-size: 0.9rem;
       font-weight: 500;
-      color: var(--gray-700);
+      color: var(--text-muted);
       transition: var(--transition);
       position: relative;
       padding: 6px 0;
     }
 
-    .nav-center a:hover {
-      color: var(--blue);
+    .nav-links a:hover {
+      color: var(--text-white);
     }
 
-    .nav-center a.active {
-      color: var(--navy);
+    .nav-links a.active {
+      color: var(--text-white);
       font-weight: 600;
     }
 
-    .nav-center a.active::after {
+    .nav-links a.active::after {
       content: '';
       position: absolute;
       bottom: -2px;
       left: 0;
       right: 0;
       height: 2px;
-      background: var(--blue);
-      border-radius: 1px;
-    }
-
-    .nav-right {
-      display: flex;
-      align-items: center;
-      gap: 20px;
+      background: var(--lime);
+      border-radius: 2px;
     }
 
     .nav-cta {
-      padding: 12px 28px;
-      background: var(--blue);
-      color: var(--white);
-      font-weight: 600;
-      font-size: 0.9rem;
-      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 20px;
+      background: var(--lime);
+      color: #051a13;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border-radius: var(--radius-sm);
       transition: var(--transition);
+      box-shadow: 0 2px 12px rgba(212, 246, 71, 0.2);
     }
 
     .nav-cta:hover {
-      background: var(--blue-dark);
+      background: var(--lime-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 18px rgba(212, 246, 71, 0.35);
     }
 
-    /* ===== HERO ===== */
+    /* ===== HERO SECTION ===== */
     .hero {
-      min-height: 100vh;
+      padding: 135px 54px 45px;
+      max-width: 1200px;
+      margin: 0 auto;
+      text-align: center;
+      position: relative;
+    }
+
+    .hero-badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #d1e2da;
+      font-size: 0.82rem;
+      font-weight: 500;
+      margin-bottom: 24px;
+      backdrop-filter: blur(8px);
+    }
+
+    .hero-badge-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 8px var(--lime);
+    }
+
+    .hero-headline {
+      font-size: clamp(2.5rem, 5.2vw, 4.2rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: var(--text-white);
+      max-width: 860px;
+      margin: 0 auto 20px;
+    }
+
+    .hero-subtext {
+      font-size: 1.08rem;
+      color: var(--text-muted);
+      max-width: 660px;
+      margin: 0 auto 32px;
+      line-height: 1.7;
+      font-weight: 400;
+    }
+
+    .hero-actions {
       display: flex;
       align-items: center;
-      background-color: #eef5fb;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 52px;
+      flex-wrap: wrap;
+    }
+
+    .btn-lime {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 13px 26px;
+      background: var(--lime);
+      color: #051c14;
+      font-weight: 700;
+      font-size: 0.94rem;
+      border-radius: var(--radius-sm);
+      transition: var(--transition);
+      box-shadow: 0 4px 16px var(--lime-glow);
+    }
+
+    .btn-lime:hover {
+      background: var(--lime-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(212, 246, 71, 0.4);
+    }
+
+    .btn-outlined {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 13px 24px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-white);
+      font-weight: 600;
+      font-size: 0.94rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-card);
+      transition: var(--transition);
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-outlined:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    /* ===== HERO PREVIEW CARDS (Only What We Actually Do: 2 Core Services) ===== */
+    .hero-showcase-2col {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      text-align: left;
+      max-width: 960px;
+      margin: 0 auto 70px;
+    }
+
+    .showcase-card {
+      background: rgba(14, 44, 34, 0.75);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
       position: relative;
       overflow: hidden;
-      padding: 80px 60px 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: var(--transition);
     }
 
-    .hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle at 20% 80%, rgba(58, 130, 247, 0.08) 0%, transparent 50%),
-        radial-gradient(circle at 80% 20%, rgba(58, 130, 247, 0.05) 0%, transparent 50%);
-      pointer-events: none;
+    .showcase-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-3px);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
     }
 
-    /* Decorative topography pattern */
-    .hero-pattern {
-      position: absolute;
-      inset: 0;
-      background-image:
-        radial-gradient(circle at 0% 0%, transparent 40%, rgba(58, 130, 247, 0.05) 41%, transparent 42%),
-        radial-gradient(circle at 0% 0%, transparent 45%, rgba(58, 130, 247, 0.05) 46%, transparent 47%),
-        radial-gradient(circle at 0% 0%, transparent 50%, rgba(58, 130, 247, 0.05) 51%, transparent 52%),
-        radial-gradient(circle at 0% 0%, transparent 55%, rgba(58, 130, 247, 0.05) 56%, transparent 57%),
-        radial-gradient(circle at 0% 0%, transparent 60%, rgba(58, 130, 247, 0.05) 61%, transparent 62%),
-        radial-gradient(circle at 0% 0%, transparent 65%, rgba(58, 130, 247, 0.05) 66%, transparent 67%),
-        radial-gradient(circle at 0% 0%, transparent 70%, rgba(58, 130, 247, 0.05) 71%, transparent 72%),
-        radial-gradient(circle at 0% 0%, transparent 75%, rgba(58, 130, 247, 0.05) 76%, transparent 77%);
-      background-size: 100% 100%;
-      pointer-events: none;
+    .sc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
     }
 
-    /* Decorative floating shapes */
-    .hero-deco {
-      position: absolute;
-      border-radius: 50%;
-      pointer-events: none;
-      opacity: 0.15;
-    }
-
-    .hero-deco-1 {
-      width: 400px;
-      height: 400px;
-      border: 2px solid #3a82f7;
-      top: -100px;
-      right: -50px;
-    }
-
-    .hero-deco-2 {
-      width: 200px;
-      height: 200px;
-      border: 2px solid #3a82f7;
-      bottom: 100px;
-      left: 10%;
-    }
-
-    .hero-deco-3 {
-      width: 80px;
-      height: 80px;
-      background: #3a82f7;
-      top: 30%;
-      left: 15%;
-      opacity: 0.08;
-    }
-
-    .hero-content {
-      position: relative;
-      z-index: 2;
-      max-width: 700px;
-      padding-bottom: 100px;
-    }
-
-    .hero-subtitle {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: #3a82f7;
-      letter-spacing: 1.5px;
+    .sc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
       text-transform: uppercase;
-      margin-bottom: 20px;
+      letter-spacing: 0.5px;
+    }
+
+    .chip-lime {
+      background: rgba(212, 246, 71, 0.15);
+      color: var(--lime);
+      border: 1px solid rgba(212, 246, 71, 0.3);
+    }
+
+    .chip-mint {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--mint);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .sc-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .sc-title-row h4 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .sc-content-box {
+      background: rgba(6, 26, 19, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sc-data-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+    }
+
+    .sc-data-label {
+      color: var(--text-muted);
+    }
+
+    .sc-data-val {
+      color: var(--text-white);
+      font-weight: 600;
+    }
+
+    /* ===== HEALTH CARE STANDARD & PILLARS (Zylo 2x3 Grid Inspo) ===== */
+    .pillar-strip-section {
+      max-width: 1200px;
+      margin: 0 auto 90px;
+      padding: 0 54px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .pillar-left-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pillar-left-meta h3 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .star-rating {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--lime);
+      font-size: 1.05rem;
+    }
+
+    .pillar-rating-label {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .pillar-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--lime);
+      margin-top: 4px;
+      transition: var(--transition);
+    }
+
+    .pillar-link-btn:hover {
+      color: var(--text-white);
+      transform: translateX(3px);
+    }
+
+    .pillar-grid-2x3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .pillar-badge-card {
+      background: rgba(11, 37, 28, 0.7);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: var(--transition);
+      backdrop-filter: blur(10px);
+    }
+
+    .pillar-badge-card:hover {
+      border-color: var(--border-hover);
+      background: rgba(16, 52, 39, 0.9);
+      transform: translateY(-2px);
+    }
+
+    .pillar-badge-card i {
+      font-size: 1.35rem;
+      color: var(--lime);
+      flex-shrink: 0;
+    }
+
+    .pbc-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-white);
+      line-height: 1.3;
+    }
+
+    .pbc-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== SERVICES SECTION (Zylo Signature Split Section Layout) ===== */
+    .split-solutions-section {
+      max-width: 1200px;
+      margin: 0 auto 100px;
+      padding: 0 54px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 60px;
+      align-items: flex-start;
+    }
+
+    .solutions-left-col {
+      position: sticky;
+      top: 100px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+
+    .solutions-left-col h2 {
+      font-size: clamp(2rem, 3.6vw, 2.7rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+
+    .solutions-left-col p {
+      font-size: 1rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    .clinic-profile-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .cpc-header {
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    .hero-subtitle::before {
-      content: '';
-      display: inline-block;
-      width: 40px;
-      height: 2px;
-      background: #3a82f7;
-    }
-
-    .hero-title {
-      font-size: clamp(3rem, 6.5vw, 5.5rem);
-      font-weight: 900;
-      color: #1a2538;
-      line-height: 1.02;
-      letter-spacing: -2px;
-      margin-bottom: 24px;
-    }
-
-    .hero-desc {
-      font-size: 1.05rem;
-      line-height: 1.8;
-      color: #5a6270;
-      max-width: 500px;
-      margin-bottom: 40px;
-    }
-
-    .hero-buttons {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .btn-hero-primary {
-      padding: 16px 36px;
-      background: #3a82f7;
-      color: var(--white);
-      font-weight: 700;
-      font-size: 0.95rem;
-      border-radius: 6px;
-      transition: var(--transition);
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      border: none;
-    }
-
-    .btn-hero-primary:hover {
-      background: #2d68c9;
-      transform: translateY(-2px);
-    }
-
-    .btn-hero-outline {
-      padding: 16px 36px;
-      background: transparent;
-      color: #3a82f7;
-      font-weight: 600;
-      font-size: 0.95rem;
-      border: 1px solid #3a82f7;
-      border-radius: 6px;
-      transition: var(--transition);
-    }
-
-    .btn-hero-outline:hover {
-      border-color: #2d68c9;
-      background: rgba(58, 130, 247, 0.05);
-      color: #2d68c9;
-    }
-
-    .scroll-indicator {
-      position: absolute;
-      bottom: 40px;
-      right: 60px;
-      z-index: 2;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: #7a8494;
-      font-size: 0.82rem;
-      font-weight: 500;
-    }
-
-    .scroll-arrow {
-      animation: scrollBounce 2s ease-in-out infinite;
-    }
-
-    @keyframes scrollBounce {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      50% {
-        transform: translateY(5px);
-      }
-    }
-
-    /* ===== SERVICES SECTION ===== */
-    .services-section {
-      padding: 100px 60px;
-      background: var(--white);
-    }
-
-    .services-header {
-      margin-bottom: 64px;
-    }
-
-    .services-header .section-tag {
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--blue);
-      margin-bottom: 12px;
-    }
-
-    .services-header h2 {
-      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
-      font-weight: 900;
-      color: var(--text-dark);
-      letter-spacing: -1px;
-      line-height: 1.15;
-    }
-
-    .service-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 32px;
-      max-width: 1200px;
-    }
-
-    .service-item {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      padding: 40px;
-      background: var(--white);
-      border-radius: 16px;
-      border: 1px solid var(--gray-200);
-      transition: var(--transition);
-      position: relative;
-    }
-
-    .service-item:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
-      border-color: var(--blue-light);
-    }
-
-    .service-num {
-      font-family: 'Outfit', sans-serif;
-      font-size: 2.5rem;
-      font-weight: 800;
-      color: var(--blue-light);
-      opacity: 0.3;
-      transition: var(--transition);
-    }
-
-    .service-item:hover .service-num {
-      opacity: 0.8;
-    }
-
-    .service-body {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .service-name {
-      font-family: 'Outfit', sans-serif;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--text-dark);
-      margin-bottom: 12px;
-    }
-
-    .service-desc {
-      font-size: 0.95rem;
-      color: var(--text-body);
-      line-height: 1.7;
-    }
-
-    .service-arrow {
-      align-self: flex-start;
-      margin-top: auto;
+    .cpc-icon {
       width: 44px;
       height: 44px;
-      border: 1px solid var(--gray-200);
-      border-radius: 50%;
+      border-radius: var(--radius-sm);
+      background: rgba(212, 246, 71, 0.12);
+      border: 1px solid rgba(212, 246, 71, 0.25);
+      color: var(--lime);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--gray-500);
-      font-size: 1.2rem;
+      font-size: 1.4rem;
+    }
+
+    .cpc-details h4 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .cpc-details span {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .cpc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .cpc-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+    }
+
+    .cpc-item i {
+      color: var(--lime);
+      font-size: 1rem;
+    }
+
+    /* RIGHT COLUMN: STACKED ROW ITEMS WITH ARROWS ↗ */
+    .solutions-right-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .solution-row-item {
+      background: var(--bg-row);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 24px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
       transition: var(--transition);
-      background: transparent;
       cursor: pointer;
     }
 
-    .service-item:hover .service-arrow {
-      background: var(--blue);
-      border-color: var(--blue);
-      color: var(--white);
+    .solution-row-item:hover {
+      background: var(--bg-row-hover);
+      border-color: var(--border-hover);
+      transform: translateX(4px);
     }
 
-    /* ===== ABOUT SECTION ===== */
-    .about-section {
-      padding: 100px 60px;
-      background: var(--gray-50);
-    }
-
-    .about-layout {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 80px;
-      align-items: center;
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-
-    .about-visual {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-    }
-
-    .about-card {
-      border-radius: 16px;
-      padding: 32px;
+    .sri-left {
       display: flex;
-      flex-direction: column;
-      justify-content: center;
       align-items: flex-start;
-      border: 1px solid var(--gray-200);
-      background: var(--white);
-      transition: var(--transition);
-      min-height: 220px;
+      gap: 18px;
     }
 
-    .about-card:hover {
-      border-color: var(--blue-light);
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.05);
-      transform: translateY(-4px);
-    }
-
-    .ac-icon-wrapper {
+    .sri-icon {
       width: 48px;
       height: 48px;
-      border-radius: 12px;
-      background: var(--blue-pale);
-      color: var(--blue);
+      border-radius: 10px;
+      background: rgba(212, 246, 71, 0.08);
+      border: 1px solid rgba(212, 246, 71, 0.2);
+      color: var(--lime);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.5rem;
-      margin-bottom: 20px;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: var(--transition);
     }
 
-    .ac-label {
-      font-size: 0.75rem;
+    .solution-row-item:hover .sri-icon {
+      background: var(--lime);
+      color: #051c14;
+      border-color: var(--lime);
+    }
+
+    .sri-text h3 {
+      font-size: 1.2rem;
       font-weight: 700;
-      letter-spacing: 1px;
+      color: var(--text-white);
+      margin-bottom: 5px;
+      letter-spacing: -0.3px;
+    }
+
+    .sri-text p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .sri-arrow {
+      font-size: 1.35rem;
+      color: var(--text-dim);
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+
+    .solution-row-item:hover .sri-arrow {
+      color: var(--lime);
+      transform: translate(2px, -2px);
+    }
+
+    /* ===== LOCATION SECTION ===== */
+    .map-section {
+      max-width: 1200px;
+      margin: 0 auto 100px;
+      padding: 0 54px;
+    }
+
+    .map-header {
+      margin-bottom: 24px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .map-header h2 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .map-header p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .map-frame-box {
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border-card);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+      background: var(--bg-surface);
+      position: relative;
+    }
+
+    .map-frame-box iframe {
+      width: 100%;
+      height: 420px;
+      border: 0;
+      display: block;
+      filter: invert(90%) hue-rotate(180deg) contrast(90%);
+    }
+
+    /* ===== CONTACT & FACILITY DIRECTORY (Divided & High Aesthetic) ===== */
+    .contact-directory-section {
+      max-width: 1200px;
+      margin: 0 auto 120px;
+      padding: 0 54px;
+    }
+
+    .cd-header {
+      text-align: center;
+      max-width: 700px;
+      margin: 0 auto 46px;
+    }
+
+    .cd-header .section-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
       text-transform: uppercase;
-      color: var(--gray-500);
-      margin-bottom: 8px;
-    }
-
-    .ac-title {
-      font-family: 'Outfit', sans-serif;
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--text-dark);
-      line-height: 1.4;
-    }
-
-    .about-text .section-tag {
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--blue);
+      color: var(--lime);
+      padding: 5px 14px;
+      border-radius: var(--radius-full);
+      background: var(--lime-dim);
+      border: 1px solid rgba(212, 246, 71, 0.25);
       margin-bottom: 14px;
     }
 
-    .about-text h2 {
-      font-size: clamp(1.6rem, 3vw, 2.4rem);
-      font-weight: 900;
-      color: var(--text-dark);
-      letter-spacing: -0.8px;
-      line-height: 1.2;
-      margin-bottom: 20px;
-    }
-
-    .about-text p {
-      font-size: 0.95rem;
-      color: var(--text-body);
-      line-height: 1.8;
-      margin-bottom: 16px;
-    }
-
-    /* ===== ROLES SECTION ===== */
-    .roles-section {
-      padding: 100px 60px;
-      background: var(--white);
-    }
-
-    .roles-header {
-      text-align: center;
-      margin-bottom: 64px;
-    }
-
-    .roles-header .section-tag {
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--blue);
+    .cd-header h2 {
+      font-size: clamp(2.1rem, 4vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
       margin-bottom: 12px;
     }
 
-    .roles-header h2 {
-      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
-      font-weight: 900;
-      color: var(--text-dark);
-      letter-spacing: -1px;
-      margin-bottom: 14px;
+    .cd-header p {
+      font-size: 1rem;
+      color: var(--text-muted);
+      line-height: 1.6;
     }
 
-    .roles-header p {
-      font-size: 0.95rem;
-      color: var(--text-body);
-      line-height: 1.7;
-      max-width: 520px;
-      margin: 0 auto;
-    }
-
-    .roles-grid {
+    /* Part 1: Quick Action Contact Channels */
+    .contact-cards-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 28px;
-      max-width: 1100px;
-      margin: 0 auto;
+      gap: 20px;
+      margin-bottom: 50px;
     }
 
-    .role-card {
-      background: var(--white);
-      border: 1px solid var(--gray-200);
-      border-radius: 12px;
-      padding: 36px;
-      transition: var(--transition);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .role-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-      transition: var(--transition);
-    }
-
-    .role-card.admin::before {
-      background: var(--red);
-    }
-
-    .role-card.midwife::before {
-      background: var(--blue);
-    }
-
-    .role-card.bhw::before {
-      background: var(--orange);
-    }
-
-    .role-card:hover {
-      transform: translateY(-6px);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
-      border-color: transparent;
-    }
-
-    .rc-icon {
-      width: 56px;
-      height: 56px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.6rem;
-      margin-bottom: 20px;
-    }
-
-    .admin .rc-icon {
-      background: rgba(231, 76, 111, 0.1);
-    }
-
-    .midwife .rc-icon {
-      background: var(--blue-pale);
-    }
-
-    .bhw .rc-icon {
-      background: rgba(245, 166, 35, 0.1);
-    }
-
-    .rc-title {
-      font-family: 'Outfit', sans-serif;
-      font-size: 1.2rem;
-      font-weight: 800;
-      color: var(--text-dark);
-      margin-bottom: 8px;
-    }
-
-    .rc-desc {
-      font-size: 0.87rem;
-      color: var(--text-body);
-      line-height: 1.65;
-      margin-bottom: 20px;
-    }
-
-    .rc-list {
+    .cc-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      justify-content: space-between;
+      transition: var(--transition);
+      backdrop-filter: blur(12px);
     }
 
-    .rc-list li {
-      font-size: 0.82rem;
-      color: var(--gray-600);
+    .cc-card:hover {
+      border-color: var(--border-hover);
+      background: var(--bg-card-hover);
+      transform: translateY(-3px);
+    }
+
+    .cc-top-meta {
       display: flex;
       align-items: center;
-      gap: 10px;
-    }
-
-    .rc-list li::before {
-      content: '✓';
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-
-    .admin .rc-list li::before {
-      color: var(--red);
-    }
-
-    .midwife .rc-list li::before {
-      color: var(--blue);
-    }
-
-    .bhw .rc-list li::before {
-      color: var(--orange);
-    }
-
-    /* ===== LOGIN SECTION ===== */
-    .login-section {
-      padding: 100px 60px;
-      background: var(--gray-50);
-    }
-
-    .login-layout {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 80px;
-      align-items: center;
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-
-    .login-info .section-tag {
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--blue);
-      margin-bottom: 14px;
-    }
-
-    .login-info h2 {
-      font-size: clamp(1.6rem, 3vw, 2.4rem);
-      font-weight: 900;
-      color: var(--text-dark);
-      letter-spacing: -0.8px;
-      line-height: 1.2;
+      justify-content: space-between;
       margin-bottom: 16px;
     }
 
-    .login-info p {
-      font-size: 0.95rem;
-      color: var(--text-body);
-      line-height: 1.8;
-      margin-bottom: 28px;
-    }
-
-    .login-info-list {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .login-info-item {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-size: 0.9rem;
-      color: var(--text-body);
-    }
-
-    .login-info-icon {
-      width: 40px;
-      height: 40px;
-      flex-shrink: 0;
-      background: var(--blue-pale);
+    .cc-icon-pill {
+      width: 44px;
+      height: 44px;
       border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.1rem;
+      font-size: 1.35rem;
     }
 
-    .login-card {
-      background: var(--white);
-      border: 1px solid var(--gray-200);
-      border-radius: 16px;
-      padding: 40px;
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+    .cc-icon-pill.lime {
+      background: var(--lime-dim);
+      color: var(--lime);
+      border: 1px solid rgba(212, 246, 71, 0.25);
     }
 
-    .lc-header {
-      text-align: center;
-      margin-bottom: 28px;
+    .cc-icon-pill.mint {
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--mint);
+      border: 1px solid rgba(16, 185, 129, 0.25);
     }
 
-    .lc-logo {
-      width: 52px;
-      height: 52px;
-      margin: 0 auto 14px;
-      background: var(--blue);
-      border-radius: 12px;
+    .cc-icon-pill.amber {
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .cc-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: var(--radius-full);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .badge-live {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--mint);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 6px var(--mint);
+    }
+
+    .cc-body h4 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-white);
+      margin-bottom: 6px;
+    }
+
+    .cc-body .cc-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-white);
+      margin-bottom: 6px;
+      letter-spacing: -0.4px;
+      word-break: break-word;
+    }
+
+    .cc-body .cc-desc {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .cc-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-action-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      background: var(--lime);
+      color: #051c14;
+      font-weight: 700;
+      font-size: 0.84rem;
+      border-radius: var(--radius-sm);
+      transition: var(--transition);
+    }
+
+    .btn-action-primary:hover {
+      background: var(--lime-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-action-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-white);
+      font-weight: 600;
+      font-size: 0.84rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-card);
+      transition: var(--transition);
+    }
+
+    .btn-action-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--lime);
+      color: var(--lime);
+    }
+
+    /* THE DIVIDER */
+    .zylo-divider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin: 10px 0 46px;
+    }
+
+    .zylo-div-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(212, 246, 71, 0.22) 30%, rgba(212, 246, 71, 0.22) 70%, transparent);
+    }
+
+    .zylo-div-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 22px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      border: 1px solid rgba(212, 246, 71, 0.28);
+      color: var(--lime);
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Part 2: Official Directory Table */
+    .table-container-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .table-card-top {
+      padding: 24px 32px;
+      background: rgba(14, 43, 33, 0.85);
+      border-bottom: 1px solid var(--border-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .tct-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .tct-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--lime-dim);
+      color: var(--lime);
+      border: 1px solid rgba(212, 246, 71, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 24px;
-      color: var(--white);
+      font-size: 1.4rem;
     }
 
-    .lc-header h3 {
-      font-size: 1.2rem;
-      font-weight: 800;
-      color: var(--text-dark);
-    }
-
-    .lc-header p {
-      font-size: 0.82rem;
-      color: var(--gray-500);
-      margin-top: 4px;
-    }
-
-    .role-selector {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 24px;
-    }
-
-    .role-sel-btn {
-      padding: 10px 4px;
-      background: var(--gray-50);
-      border: 1px solid var(--gray-200);
-      border-radius: 8px;
-      text-align: center;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--gray-600);
-      transition: var(--transition);
-      cursor: pointer;
-      font-family: 'Inter', sans-serif;
-    }
-
-    .role-sel-btn .rs-icon {
-      display: block;
-      font-size: 1.3rem;
-      margin-bottom: 3px;
-    }
-
-    .role-sel-btn:hover,
-    .role-sel-btn.active {
-      border-color: var(--blue);
-      color: var(--blue);
-      background: var(--blue-pale);
-    }
-
-    .form-field {
-      margin-bottom: 16px;
-    }
-
-    .form-field label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--gray-700);
-      margin-bottom: 6px;
-    }
-
-    .form-input {
-      width: 100%;
-      padding: 12px 14px;
-      background: var(--gray-50);
-      border: 1px solid var(--gray-200);
-      border-radius: 8px;
-      color: var(--text-dark);
-      font-size: 0.9rem;
-      font-family: 'Inter', sans-serif;
-      transition: var(--transition);
-      outline: none;
-    }
-
-    .form-input:focus {
-      border-color: var(--blue);
-      box-shadow: 0 0 0 3px rgba(26, 111, 181, 0.1);
-      background: var(--white);
-    }
-
-    .form-input::placeholder {
-      color: var(--gray-300);
-    }
-
-    .btn-signin {
-      width: 100%;
-      padding: 14px;
-      background: var(--blue);
-      color: var(--white);
-      border-radius: 8px;
-      font-size: 0.95rem;
+    .tct-left h3 {
+      font-size: 1.22rem;
       font-weight: 700;
-      font-family: 'Outfit', sans-serif;
-      transition: var(--transition);
-      margin-top: 8px;
+      color: var(--text-white);
     }
 
-    .btn-signin:hover {
-      background: var(--blue-dark);
+    .tct-left p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
     }
 
-    .demo-creds {
-      margin-top: 20px;
-      padding: 14px;
-      background: var(--gray-50);
-      border: 1px solid var(--gray-200);
-      border-radius: 8px;
-      text-align: center;
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: var(--radius-full);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: var(--mint);
+      font-size: 0.78rem;
+      font-weight: 700;
     }
 
-    .demo-creds p {
-      font-size: 0.75rem;
-      color: var(--gray-500);
-      margin-bottom: 6px;
+    .directory-table-responsive {
+      overflow-x: auto;
     }
 
-    .demo-creds code {
-      font-size: 0.73rem;
-      color: var(--gray-600);
-      background: var(--white);
-      padding: 2px 8px;
-      border-radius: 4px;
+    .directory-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .directory-table th {
+      background: rgba(6, 26, 20, 0.7);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border-card);
+    }
+
+    .directory-table td {
+      padding: 20px 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.92rem;
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    .directory-table tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .directory-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .row-field {
+      font-weight: 600;
+      color: var(--text-white);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .row-field i {
+      font-size: 1.25rem;
+      color: var(--lime);
     }
 
     /* ===== FOOTER ===== */
     .site-footer {
-      background: var(--navy);
-      color: rgba(255, 255, 255, 0.8);
-      padding: 80px 60px 0;
+      background: var(--bg-darkest);
+      border-top: 1px solid var(--border-subtle);
+      padding: 70px 54px 30px;
     }
 
-    .footer-top {
+    .footer-grid {
+      max-width: 1200px;
+      margin: 0 auto 50px;
       display: grid;
-      grid-template-columns: 1.4fr 1fr 1fr 1fr;
-      gap: 48px;
-      padding-bottom: 60px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 40px;
     }
 
-    .footer-brand .fb-logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .footer-brand p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      margin-top: 14px;
+      max-width: 320px;
+    }
+
+    .footer-col h5 {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-white);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
       margin-bottom: 18px;
     }
 
-    .fb-icon {
-      width: 38px;
-      height: 38px;
-      border: 2px solid var(--blue-light);
-      border-radius: 50%;
+    .footer-col ul {
+      list-style: none;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      position: relative;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .fb-icon::after {
-      content: '+';
-      position: absolute;
-      top: -2px;
-      right: -4px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--blue-light);
-    }
-
-    .fb-name {
-      font-family: 'Outfit', sans-serif;
-      font-weight: 700;
-      font-size: 1.3rem;
-      color: var(--white);
-    }
-
-    .fb-name span {
-      color: var(--blue-light);
-    }
-
-    .footer-brand .fb-desc {
+    .footer-col ul li a,
+    .footer-col ul li span {
       font-size: 0.88rem;
-      line-height: 1.7;
-      color: rgba(255, 255, 255, 0.5);
-      max-width: 280px;
-    }
-
-    .footer-col h4 {
-      font-family: 'Outfit', sans-serif;
-      font-weight: 700;
-      font-size: 1.05rem;
-      color: var(--white);
-      margin-bottom: 20px;
-    }
-
-    .footer-col p,
-    .footer-col a {
-      font-size: 0.88rem;
-      color: rgba(255, 255, 255, 0.5);
-      line-height: 1.7;
-      display: block;
+      color: var(--text-muted);
       transition: var(--transition);
+      display: inline-block;
     }
 
-    .footer-col a {
-      margin-bottom: 10px;
-    }
-
-    .footer-col a:hover {
-      color: var(--blue-light);
-    }
-
-    .footer-contact-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .footer-contact-item .fci-icon {
-      font-size: 0.9rem;
-      margin-top: 3px;
-    }
-
-    .footer-contact-item span {
-      font-size: 0.88rem;
-      color: rgba(255, 255, 255, 0.5);
-      line-height: 1.6;
+    .footer-col ul li a:hover {
+      color: var(--lime);
+      transform: translateX(2px);
     }
 
     .footer-bottom {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding-top: 28px;
+      border-top: 1px solid var(--border-subtle);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 24px 0;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--text-dim);
     }
 
-    .footer-bottom p {
-      font-size: 0.8rem;
-      color: rgba(255, 255, 255, 0.35);
-    }
-
-    .footer-bottom-links {
+    /* ===== TOAST NOTIFICATION ===== */
+    #copyToast {
+      position: fixed;
+      bottom: 86px;
+      right: 30px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hover);
+      color: var(--text-white);
+      padding: 13px 22px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 600;
       display: flex;
-      gap: 20px;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+      z-index: 9999;
     }
 
-    .footer-bottom-links a {
-      font-size: 0.8rem;
-      color: rgba(255, 255, 255, 0.35);
-      transition: var(--transition);
-    }
-
-    .footer-bottom-links a:hover {
-      color: var(--blue-light);
+    #copyToast.show {
+      transform: translateY(0);
+      opacity: 1;
     }
 
     /* ===== BACK TO TOP ===== */
     .back-to-top {
       position: fixed;
-      bottom: 30px;
-      right: 30px;
+      bottom: 26px;
+      right: 26px;
       z-index: 999;
       width: 44px;
       height: 44px;
-      background: var(--blue);
-      color: var(--white);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-card);
+      color: var(--lime);
       border-radius: 50%;
-      border: none;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 1.2rem;
-      box-shadow: 0 4px 14px rgba(26, 111, 181, 0.4);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       transition: var(--transition);
       opacity: 0;
       pointer-events: none;
@@ -1119,90 +1195,72 @@
     }
 
     .back-to-top:hover {
-      transform: translateY(-3px);
+      background: var(--lime);
+      color: #051c14;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px var(--lime-glow);
     }
 
-    /* ===== RESPONSIVE ===== */
-    @media (max-width: 960px) {
+    /* ===== RESPONSIVENESS ===== */
+    @media (max-width: 1024px) {
       .navbar {
-        padding: 0 24px;
+        padding: 0 30px;
       }
-
-      .nav-center {
-        display: none;
-      }
-
       .hero {
-        padding: 80px 24px 0;
+        padding: 120px 30px 40px;
       }
-
-      .hero-content {
-        padding-bottom: 80px;
-      }
-
-      .scroll-indicator {
-        display: none;
-      }
-
-      .services-section {
-        padding: 64px 24px;
-      }
-
-      .about-section {
-        padding: 64px 24px;
-      }
-
-      .about-layout {
+      .hero-showcase-2col {
         grid-template-columns: 1fr;
-        gap: 40px;
       }
-
-      .roles-section {
-        padding: 64px 24px;
-      }
-
-      .roles-grid {
+      .pillar-strip-section {
         grid-template-columns: 1fr;
-        max-width: 460px;
-        margin: 0 auto;
+        padding: 0 30px;
       }
-
-      .login-section {
-        padding: 64px 24px;
+      .pillar-grid-2x3 {
+        grid-template-columns: repeat(2, 1fr);
       }
-
-      .login-layout {
+      .split-solutions-section {
         grid-template-columns: 1fr;
-        gap: 40px;
+        padding: 0 30px;
       }
-
-      .site-footer {
-        padding: 48px 24px 0;
+      .solutions-left-col {
+        position: static;
       }
-
-      .footer-top {
+      .contact-cards-row {
+        grid-template-columns: 1fr;
+      }
+      .map-section,
+      .contact-directory-section {
+        padding: 0 30px;
+      }
+      .footer-grid {
         grid-template-columns: 1fr 1fr;
-        gap: 32px;
       }
     }
 
-    @media (max-width: 540px) {
-      .hero-title {
-        font-size: 2.6rem;
-        letter-spacing: -1px;
+    @media (max-width: 768px) {
+      .navbar {
+        padding: 0 18px;
+        height: 62px;
       }
-
-      .about-visual {
+      .nav-links {
+        display: none;
+      }
+      .hero {
+        padding: 95px 18px 25px;
+      }
+      .pillar-grid-2x3 {
         grid-template-columns: 1fr;
       }
-
-      .footer-top {
+      .map-section,
+      .contact-directory-section {
+        padding: 0 18px;
+      }
+      .footer-grid {
         grid-template-columns: 1fr;
       }
-
-      .service-item {
-        flex-direction: column;
-        gap: 16px;
+      .site-footer {
+        padding: 50px 18px 24px;
       }
     }
   </style>
@@ -1213,201 +1271,758 @@
   <!-- ===== NAVBAR ===== -->
   <nav class="navbar" id="navbar">
     <div class="navbar-brand">
-      <img src="assets/logo/KibalabagLogo.svg" alt="Kibalabag Logo"
-        style="width: 42px; height: 42px; object-fit: contain;">
-      <div class="brand-name">Kibalabag<span>BHIS</span></div>
+      <div class="brand-logo-wrap">
+        <img src="assets/logo/KibalabagLogo.svg" alt="Barangay Seal" style="width: 34px; height: 34px; object-fit: contain;">
+      </div>
+      <div class="brand-title">
+        Kibalabag <span class="brand-badge">BHIS</span>
+      </div>
     </div>
-    <div class="nav-center">
+
+    <div class="nav-links">
       <a href="#home" class="active">Home</a>
       <a href="#services">Services</a>
-      <a href="#about">About</a>
       <a href="#location">Location</a>
+      <a href="#contact">Directory</a>
     </div>
-    <div class="nav-right">
-      <a href="app.html" class="nav-cta" style="padding: 10px 22px; background: var(--blue); color: #fff; font-weight: 600; font-size: 0.88rem; border-radius: 6px; text-decoration: none; transition: var(--transition);">
-        Portal Sign In &rarr;
-      </a>
-    </div>
+
+    <a href="#contact" class="nav-cta">
+      <span>Contact Clinic</span>
+      <i class="ph-bold ph-arrow-up-right"></i>
+    </a>
   </nav>
 
-  <!-- ===== HERO ===== -->
-  <section class="hero" id="home">
-    <div class="hero-pattern"></div>
-    <div class="hero-deco hero-deco-1"></div>
-    <div class="hero-deco hero-deco-2"></div>
-    <div class="hero-deco hero-deco-3"></div>
-    <div class="hero-content">
-      <div class="hero-subtitle">Kibalabag Digital Health Platform</div>
-      <h1 class="hero-title">Kibalabag<br>Barangay Health Center</h1>
-      <p class="hero-desc">
-        A role-based health information system designed for Kibalabag Barangay Health Center —
-        managing prenatal care, child immunization, resident profiles, and FHSIS reports.
+  <!-- ===== HERO SECTION ===== -->
+  <header class="hero" id="home">
+    <div class="hero-badge-pill">
+      <span class="dot"></span>
+      <span>Official Community Health Station &middot; Malaybalay City</span>
+    </div>
+
+    <h1 class="hero-headline">
+      Maternal &amp; Child Healthcare.<br>Dedicated to Kibalabag.
+    </h1>
+
+    <p class="hero-subtext">
+      The official health information portal for Barangay Kibalabag citizens. Access scheduled prenatal consultations, routine infant immunization (EPI) milestones, and official clinic directory details.
+    </p>
+
+    <div class="hero-actions">
+      <a href="#services" class="btn-outlined">
+        <span>Healthcare Programs</span>
+      </a>
+      <a href="#contact" class="btn-lime">
+        <span>View Clinic Directory</span>
+        <i class="ph-bold ph-arrow-up-right"></i>
+      </a>
+    </div>
+
+    <!-- 2 CORE SERVICES SHOWCASE (Prenatal & Child Immunization Only) -->
+    <div class="hero-showcase-2col">
+      <!-- Card 1: Maternal & Prenatal -->
+      <div class="showcase-card">
+        <div>
+          <div class="sc-header">
+            <span class="sc-chip chip-lime">Maternal Health Care</span>
+            <i class="ph-duotone ph-heartbeat" style="font-size: 1.4rem; color: var(--lime);"></i>
+          </div>
+          <div class="sc-title-row">
+            <h4>Prenatal Clinical Tracking</h4>
+          </div>
+          <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.55;">
+            Scheduled trimester checkups, blood pressure tracking, fundic height, EDD calculations, and proactive detection of high-risk pregnancies for expectant mothers.
+          </p>
+        </div>
+        <div class="sc-content-box">
+          <div class="sc-data-row">
+            <span class="sc-data-label">Routine Schedule</span>
+            <span class="sc-data-val">Tuesdays &amp; Thursdays</span>
+          </div>
+          <div class="sc-data-row">
+            <span class="sc-data-label">Clinical Provider</span>
+            <span class="sc-data-val">Licensed Rural Health Midwife</span>
+          </div>
+          <div class="sc-data-row">
+            <span class="sc-data-label">Safety Alerts</span>
+            <span class="sc-data-val" style="color: var(--lime);">High-Risk Detection &amp; Due Reminders</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Child Immunization (EPI) -->
+      <div class="showcase-card">
+        <div>
+          <div class="sc-header">
+            <span class="sc-chip chip-mint">Infant Registry &middot; EPI</span>
+            <i class="ph-duotone ph-baby" style="font-size: 1.4rem; color: var(--mint);"></i>
+          </div>
+          <div class="sc-title-row">
+            <h4>Child Immunization Milestones</h4>
+          </div>
+          <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.55;">
+            Tracking DOH-mandated infant vaccination schedules under the Expanded Program on Immunization (EPI) with overdue alerts and digital infant record cards.
+          </p>
+        </div>
+        <div class="sc-content-box">
+          <div class="sc-data-row">
+            <span class="sc-data-label">Standard Vaccines</span>
+            <span class="sc-data-val">BCG, HepB, Penta, OPV, IPV, Measles</span>
+          </div>
+          <div class="sc-data-row">
+            <span class="sc-data-label">Target Ages</span>
+            <span class="sc-data-val">Birth through 12 Months</span>
+          </div>
+          <div class="sc-data-row">
+            <span class="sc-data-label">Cost to Family</span>
+            <span class="sc-data-val" style="color: var(--mint);">100% Free DOH Provided</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== HEALTH CARE STANDARDS & PILLARS ===== -->
+  <section class="pillar-strip-section">
+    <div class="pillar-left-meta">
+      <div class="star-rating">
+        <i class="ph-fill ph-star"></i>
+        <i class="ph-fill ph-star"></i>
+        <i class="ph-fill ph-star"></i>
+        <i class="ph-fill ph-star"></i>
+        <i class="ph-fill ph-star"></i>
+      </div>
+      <h3>Community Care Standards</h3>
+      <div class="pillar-rating-label">
+        Serving over 3,500 residents across Purok 1 to Purok 7 in Barangay Kibalabag.
+      </div>
+      <a href="#contact" class="pillar-link-btn">
+        <span>View Clinic Schedule</span>
+        <i class="ph-bold ph-arrow-right"></i>
+      </a>
+    </div>
+
+    <div class="pillar-grid-2x3">
+      <div class="pillar-badge-card">
+        <i class="ph-duotone ph-heart-straight"></i>
+        <div>
+          <div class="pbc-name">Maternal Care</div>
+          <div class="pbc-sub">Prenatal Checkups</div>
+        </div>
+      </div>
+      <div class="pillar-badge-card">
+        <i class="ph-duotone ph-needle"></i>
+        <div>
+          <div class="pbc-name">EPI Immunization</div>
+          <div class="pbc-sub">100% Free Infant Vaccines</div>
+        </div>
+      </div>
+      <div class="pillar-badge-card">
+        <i class="ph-duotone ph-identification-card"></i>
+        <div>
+          <div class="pbc-name">Prenatal Records</div>
+          <div class="pbc-sub">Trimester Tracking</div>
+        </div>
+      </div>
+      <div class="pillar-badge-card">
+        <i class="ph-duotone ph-baby"></i>
+        <div>
+          <div class="pbc-name">Infant Registry</div>
+          <div class="pbc-sub">Milestone Tracking</div>
+        </div>
+      </div>
+      <div class="pillar-badge-card">
+        <i class="ph-duotone ph-calendar-check"></i>
+        <div>
+          <div class="pbc-name">Tues &amp; Thurs</div>
+          <div class="pbc-sub">Maternal Clinic Days</div>
+        </div>
+      </div>
+      <div class="pillar-badge-card">
+        <i class="ph-duotone ph-map-pin"></i>
+        <div>
+          <div class="pbc-name">Purok 1–7 Access</div>
+          <div class="pbc-sub">Barangay Coverage</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== HEALTHCARE SERVICES (Prenatal & Child Immunization Focus) ===== -->
+  <section class="split-solutions-section" id="services">
+    <!-- Left Column: Title & Profile Card -->
+    <div class="solutions-left-col">
+      <div>
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--lime); letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 8px;">
+          Healthcare Services
+        </div>
+        <h2>Dedicated Care for Mothers &amp; Infants</h2>
+      </div>
+
+      <p>
+        Our health center focuses exclusively on maternal health and infant survival through structured prenatal monitoring and timely routine vaccinations.
       </p>
-      <div class="hero-buttons">
-        <a href="#services" class="btn-hero-primary">Learn More</a>
-        <a href="#location" class="btn-hero-outline">View Location</a>
+
+      <div class="clinic-profile-card">
+        <div class="cpc-header">
+          <div class="cpc-icon">
+            <i class="ph-bold ph-buildings"></i>
+          </div>
+          <div class="cpc-details">
+            <h4>Kibalabag Health Station</h4>
+            <span>Malaybalay City Health Office</span>
+          </div>
+        </div>
+        <div class="cpc-list">
+          <div class="cpc-item">
+            <i class="ph-bold ph-check"></i>
+            <span>Prenatal Consultations: Tuesdays &amp; Thursdays</span>
+          </div>
+          <div class="cpc-item">
+            <i class="ph-bold ph-check"></i>
+            <span>Child Immunizations: Scheduled EPI Clinic Days</span>
+          </div>
+          <div class="cpc-item">
+            <i class="ph-bold ph-check"></i>
+            <span>Attended by Licensed Rural Health Midwife</span>
+          </div>
+          <div class="cpc-item">
+            <i class="ph-bold ph-check"></i>
+            <span>100% Free DOH vaccines for barangay children</span>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="scroll-indicator">
-      <span>Scroll Down</span>
-      <span class="scroll-arrow">↓</span>
+
+    <!-- Right Column: Stacked Interactive Row Items (Only Real Features) -->
+    <div class="solutions-right-list">
+      <!-- 01: Maternal & Prenatal Care -->
+      <div class="solution-row-item" onclick="location.href='#contact'">
+        <div class="sri-left">
+          <div class="sri-icon">
+            <i class="ph-duotone ph-heartbeat"></i>
+          </div>
+          <div class="sri-text">
+            <h3>Maternal &amp; Prenatal Care Program</h3>
+            <p>
+              Comprehensive trimester checkups, blood pressure tracking, fundic height measurements, EDD/AOG calculations, and proactive screening for high-risk pregnancies.
+            </p>
+          </div>
+        </div>
+        <div class="sri-arrow">
+          <i class="ph-bold ph-arrow-up-right"></i>
+        </div>
+      </div>
+
+      <!-- 02: Child Immunization & EPI -->
+      <div class="solution-row-item" onclick="location.href='#contact'">
+        <div class="sri-left">
+          <div class="sri-icon">
+            <i class="ph-duotone ph-baby"></i>
+          </div>
+          <div class="sri-text">
+            <h3>Child Immunization &amp; EPI Tracker</h3>
+            <p>
+              Full DOH Expanded Program on Immunization administering BCG, Hepatitis B, Pentavalent, OPV, IPV, and Measles with scheduled milestone due alerts.
+            </p>
+          </div>
+        </div>
+        <div class="sri-arrow">
+          <i class="ph-bold ph-arrow-up-right"></i>
+        </div>
+      </div>
+
+      <!-- 03: Patient Records & Cards -->
+      <div class="solution-row-item" onclick="location.href='#contact'">
+        <div class="sri-left">
+          <div class="sri-icon">
+            <i class="ph-duotone ph-identification-card"></i>
+          </div>
+          <div class="sri-text">
+            <h3>Official Maternal &amp; Child Health Cards</h3>
+            <p>
+              Organized digital record management replacing worn paper binders with printable patient cards, consultation visit logs, and vaccination histories.
+            </p>
+          </div>
+        </div>
+        <div class="sri-arrow">
+          <i class="ph-bold ph-arrow-up-right"></i>
+        </div>
+      </div>
+
+      <!-- 04: Scheduled Clinic Days -->
+      <div class="solution-row-item" onclick="location.href='#contact'">
+        <div class="sri-left">
+          <div class="sri-icon">
+            <i class="ph-duotone ph-calendar-check"></i>
+          </div>
+          <div class="sri-text">
+            <h3>Routine Clinic Consultation Schedule</h3>
+            <p>
+              Dedicated checkup schedules for expectant mothers every Tuesday and Thursday, alongside designated infant vaccination days at the health station.
+            </p>
+          </div>
+        </div>
+        <div class="sri-arrow">
+          <i class="ph-bold ph-arrow-up-right"></i>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- ===== SERVICES ===== -->
-  <section class="services-section" id="services">
-    <div class="services-header">
-      <div class="section-tag">Health Services</div>
-      <h2>Comprehensive barangay<br>health management</h2>
+  <!-- ===== LOCATION SECTION ===== -->
+  <section class="map-section" id="location">
+    <div class="map-header">
+      <div>
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--lime); letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 6px;">
+          Facility Map
+        </div>
+        <h2 id="location-hcn">Kibalabag Barangay Health Station</h2>
+      </div>
+      <p>
+        Located adjacent to the Barangay Hall Complex, Barangay Kibalabag, Malaybalay City, Bukidnon.
+      </p>
     </div>
-    <div class="service-list">
-      <div class="service-item">
-        <div class="service-num">01.</div>
-        <div class="service-body">
-          <div class="service-name">Prenatal Care Tracking</div>
-          <div class="service-desc">Register patients, log prenatal visits with BP, AOG, weight, fundal height, and
-            fetal heart rate. Track delivery outcomes and flag high-risk pregnancies automatically.</div>
-        </div>
-        <button class="service-arrow" onclick="location.href=''">→</button>
-      </div>
-      <div class="service-item">
-        <div class="service-num">02.</div>
-        <div class="service-body">
-          <div class="service-name">Child Immunization Records</div>
-          <div class="service-desc">Full vaccine schedule tracking — BCG, Hepatitis B, DPT, OPV, Rotavirus, PCV, and
-            Measles — with due/overdue alerts and completion percentage per child.</div>
-        </div>
-        <button class="service-arrow" onclick="location.href=''">→</button>
-      </div>
-      <div class="service-item">
-        <div class="service-num">03.</div>
-        <div class="service-body">
-          <div class="service-name">FHSIS &amp; MHO Reporting</div>
-          <div class="service-desc">Auto-generate monthly health reports per program type. Preview on-screen, then
-            export to PDF or Excel for submission to the Municipal Health Office.</div>
-        </div>
-        <button class="service-arrow" onclick="location.href=''">→</button>
-      </div>
 
-    </div>
-  </section>
-
-  <!-- ===== ABOUT ===== -->
-  <section class="about-section" id="about">
-    <div class="about-layout">
-      <div class="about-visual">
-        <div class="about-card">
-          <div class="ac-icon-wrapper"><i class="ph-duotone ph-desktop"></i></div>
-          <div class="ac-label">Digital Platform</div>
-          <div class="ac-title">Paperless health records management</div>
-        </div>
-        <div class="about-card">
-          <div class="ac-icon-wrapper"><i class="ph-duotone ph-shield-check"></i></div>
-          <div class="ac-label">Data Privacy</div>
-          <div class="ac-title">Secure &amp; confidential resident data</div>
-        </div>
-      </div>
-      <div class="about-text">
-        <div class="section-tag">About BHIS</div>
-        <h2>Your community's health is our priority</h2>
-        <p>
-          Kibalabag BHIS is a role-based web application built specifically for the Kibalabag barangay health center.
-          It replaces manual paper records with a streamlined digital system that tracks
-          prenatal care, child immunization, and generates
-          FHSIS reports automatically.
-        </p>
-        <p>
-          Designed for three distinct user roles — Admin, Midwife, and BHW — each with
-          their own dedicated dashboard and feature set. The system ensures complete data privacy through
-          comprehensive audit logging.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== LOCATION ===== -->
-  <section class="services-section" id="location" style="background:var(--gray-50);">
-    <div class="services-header" style="text-align: center;">
-      <div class="section-tag">Find Us</div>
-      <h2>Kibalabag Health Center</h2>
-      <p style="color:var(--text-body); max-width: 500px; margin: 10px auto;">Visit us at the barangay hall for
-        consultations, checkups, and vaccinations.</p>
-    </div>
-    <div
-      style="max-width:1100px; margin:0 auto; border-radius:16px; overflow:hidden; border:1px solid var(--gray-200); box-shadow:0 8px 30px rgba(0,0,0,0.05);">
+    <div class="map-frame-box">
       <iframe
         src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15814.770284483863!2d125.1011833!3d8.1578496!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff19f7b1154c59%3A0x6b63c9b8abcefa6e!2sKibalabag%2C%20Malaybalay%20City%2C%20Bukidnon!5e0!3m2!1sen!2sph!4v1700000000000!5m2!1sen!2sph"
-        width="100%" height="450" style="border:0; display:block;" allowfullscreen="" loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade"></iframe>
+        width="100%" height="420" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade">
+      </iframe>
+    </div>
+  </section>
+
+  <!-- ===== CONTACT & FACILITY DIRECTORY (Divided & High Aesthetic) ===== -->
+  <section class="contact-directory-section" id="contact">
+    <div class="cd-header">
+      <div class="section-tag">
+        <i class="ph-bold ph-phone-call"></i>
+        <span>Official Communication Channels</span>
+      </div>
+      <h2>Contact the Health Center</h2>
+      <p>
+        Direct hotline, facility address, and official barangay contact directory for prenatal checkups and child immunization assistance.
+      </p>
+    </div>
+
+    <!-- Part 1: Quick Action Contact Channels -->
+    <div class="contact-cards-row">
+      <!-- Card 1: Emergency Phone Hotline -->
+      <div class="cc-card">
+        <div>
+          <div class="cc-top-meta">
+            <div class="cc-icon-pill lime">
+              <i class="ph-duotone ph-phone-call"></i>
+            </div>
+            <span class="cc-status-badge badge-live">
+              <span class="pulse-dot"></span>
+              <span>Available Hotline</span>
+            </span>
+          </div>
+          <div class="cc-body">
+            <h4>Health Center Hotline</h4>
+            <div class="cc-val" id="quick-phone">09295823379</div>
+            <p class="cc-desc">
+              Direct telephone line for prenatal schedule verification, immunization questions, and clinic inquiries.
+            </p>
+          </div>
+        </div>
+        <div class="cc-actions">
+          <a href="tel:09295823379" class="btn-action-primary" id="btn-quick-call">
+            <i class="ph-bold ph-phone"></i>
+            <span>Call Hotline</span>
+          </a>
+          <button class="btn-action-ghost" onclick="copyContact()">
+            <i class="ph-bold ph-copy"></i>
+            <span>Copy Number</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 2: Physical Health Station Address -->
+      <div class="cc-card">
+        <div>
+          <div class="cc-top-meta">
+            <div class="cc-icon-pill mint">
+              <i class="ph-duotone ph-map-pin"></i>
+            </div>
+            <span class="cc-status-badge badge-live">
+              <span class="pulse-dot"></span>
+              <span>Public Facility</span>
+            </span>
+          </div>
+          <div class="cc-body">
+            <h4>Station Location</h4>
+            <div class="cc-val" style="font-size: 1.15rem;" id="quick-address">
+              Brgy. Kibalabag, Malaybalay City
+            </div>
+            <p class="cc-desc">
+              Beside Barangay Hall Complex, Barangay Kibalabag, Malaybalay City, Bukidnon.
+            </p>
+          </div>
+        </div>
+        <div class="cc-actions">
+          <a href="#location" class="btn-action-primary">
+            <i class="ph-bold ph-navigation-arrow"></i>
+            <span>View Map</span>
+          </a>
+          <button class="btn-action-ghost" onclick="copyAddress()">
+            <i class="ph-bold ph-copy"></i>
+            <span>Copy Address</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 3: Operating Schedule -->
+      <div class="cc-card">
+        <div>
+          <div class="cc-top-meta">
+            <div class="cc-icon-pill amber">
+              <i class="ph-duotone ph-clock"></i>
+            </div>
+            <span class="cc-status-badge badge-live">
+              <span class="pulse-dot"></span>
+              <span>Open Weekdays</span>
+            </span>
+          </div>
+          <div class="cc-body">
+            <h4>Consultation Schedule</h4>
+            <div class="cc-val" style="font-size: 1.25rem;">
+              Mon – Fri: 8AM – 5PM
+            </div>
+            <p class="cc-desc">
+              Maternal prenatal clinic on Tuesdays &amp; Thursdays. Child EPI vaccination on designated schedule.
+            </p>
+          </div>
+        </div>
+        <div class="cc-actions">
+          <a href="#contact" class="btn-action-primary">
+            <i class="ph-bold ph-calendar-check"></i>
+            <span>Clinic Hours</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- THE SECTION DIVIDER -->
+    <div class="zylo-divider-wrap">
+      <div class="zylo-div-line"></div>
+      <div class="zylo-div-pill">
+        <i class="ph-bold ph-database"></i>
+        <span>Official Barangay Facility Directory</span>
+      </div>
+      <div class="zylo-div-line"></div>
+    </div>
+
+    <!-- Part 2: Official Directory Table -->
+    <div class="table-container-card">
+      <div class="table-card-top">
+        <div class="tct-left">
+          <div class="tct-icon">
+            <i class="ph-duotone ph-buildings"></i>
+          </div>
+          <div>
+            <h3>Official Health Station Directory</h3>
+            <p>Synced with official Barangay Administration database records</p>
+          </div>
+        </div>
+        <div class="sync-badge">
+          <span class="pulse-dot"></span>
+          <span>Online Database Synced</span>
+        </div>
+      </div>
+
+      <div class="directory-table-responsive">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th style="width: 32%;">Facility Detail</th>
+              <th style="width: 44%;">Information</th>
+              <th style="width: 24%;">Quick Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div class="row-field">
+                  <i class="ph-duotone ph-first-aid"></i>
+                  <span>Health Station Name</span>
+                </div>
+              </td>
+              <td>
+                <strong id="tbl-health-center" style="color: var(--text-white);">Kibalabag Barangay Health Center</strong>
+              </td>
+              <td>
+                <span style="font-size: 0.82rem; color: var(--mint); font-weight: 600;">Maternal &amp; Child Facility</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="row-field">
+                  <i class="ph-duotone ph-map-trifold"></i>
+                  <span>Jurisdiction</span>
+                </div>
+              </td>
+              <td id="tbl-bgy-mun">Barangay Kibalabag, Malaybalay City</td>
+              <td>
+                <span style="font-size: 0.82rem; color: var(--text-muted);">Puroks 1 through 7</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="row-field">
+                  <i class="ph-duotone ph-map-pin"></i>
+                  <span>Physical Address</span>
+                </div>
+              </td>
+              <td id="tbl-address">Brgy. Kibalabag, Malaybalay City, Bukidnon</td>
+              <td>
+                <button class="btn-action-ghost" onclick="copyAddress()" style="padding: 6px 12px; font-size: 0.8rem;">
+                  <i class="ph-bold ph-copy"></i>
+                  <span>Copy Address</span>
+                </button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="row-field">
+                  <i class="ph-duotone ph-phone"></i>
+                  <span>Official Contact Number</span>
+                </div>
+              </td>
+              <td>
+                <a id="tbl-phone-link" href="tel:09295823379" style="color: var(--lime); font-weight: 700; font-family: 'Outfit', sans-serif; font-size: 1.1rem;">
+                  <span id="tbl-phone">09295823379</span>
+                </a>
+              </td>
+              <td>
+                <div style="display: flex; gap: 6px;">
+                  <a id="tbl-btn-call" href="tel:09295823379" class="btn-action-primary" style="padding: 6px 12px; font-size: 0.8rem;">
+                    <i class="ph-bold ph-phone"></i> Call
+                  </a>
+                  <a id="tbl-btn-sms" href="sms:09295823379" class="btn-action-ghost" style="padding: 6px 12px; font-size: 0.8rem;">
+                    <i class="ph-bold ph-chat-text"></i> SMS
+                  </a>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="row-field">
+                  <i class="ph-duotone ph-clock"></i>
+                  <span>Operating Schedule</span>
+                </div>
+              </td>
+              <td>
+                Monday &ndash; Friday &middot; 8:00 AM &ndash; 5:00 PM
+              </td>
+              <td>
+                <span class="cc-status-badge badge-live">
+                  <span class="pulse-dot"></span>
+                  <span>Active Service</span>
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
 
   <!-- ===== FOOTER ===== -->
   <footer class="site-footer">
-    <div class="footer-top">
+    <div class="footer-grid">
       <div class="footer-brand">
-        <div class="fb-logo">
-          <img src="assets/logo/KibalabagLogo.svg" alt="Kibalabag Logo"
-            style="width: 38px; height: 38px; object-fit: contain;">
-          <div class="fb-name">Kibalabag<span>BHIS</span></div>
+        <div class="brand-title">
+          Kibalabag <span class="brand-badge">BHIS</span>
         </div>
-        <p class="fb-desc">
-          A role-based health information system for barangay health centers — managing prenatal care, immunization,
-          and community health records.
+        <p>
+          Official public health management system for Barangay Kibalabag, Malaybalay City, Bukidnon. In coordination with the Malaybalay City Health Office and the Department of Health.
         </p>
       </div>
+
       <div class="footer-col">
-        <h4>Health Center</h4>
-        <p>Kibalabag Barangay Health Center</p>
-        <p style="margin-top:6px;">Malaybalay City</p>
-        <p style="margin-top:6px;">Philippines</p>
+        <h5>Health Station</h5>
+        <ul>
+          <li id="footer-hcn" style="font-weight: 600; color: var(--text-white);">Kibalabag Health Center</li>
+          <li id="footer-addr">Brgy. Kibalabag, Malaybalay City</li>
+          <li>
+            <a id="footer-phone-link" href="tel:09295823379">
+              <span id="footer-phone-txt">09295823379</span>
+            </a>
+          </li>
+          <li>Mon – Fri: 8:00 AM – 5:00 PM</li>
+        </ul>
       </div>
+
       <div class="footer-col">
-        <h4>Quick Links</h4>
-        <a href="#about">About</a>
-        <a href="#services">Services</a>
-        <a href="#location">Location</a>
+        <h5>Quick Links</h5>
+        <ul>
+          <li><a href="#home">Home Portal</a></li>
+          <li><a href="#services">Healthcare Services</a></li>
+          <li><a href="#location">Clinic Location</a></li>
+          <li><a href="#contact">Contact Directory</a></li>
+        </ul>
       </div>
+
       <div class="footer-col">
-        <h4>Team</h4>
-        <a href="team/kerlJan/index.html">KerlJan — Landing Page</a>
-        <a href="team/RegineMae/index.html">RegineMae — Admin Panel</a>
-        <a href="team/RizaJoy/index.html">RizaJoy — Midwife Dashboard</a>
-        <a href="team/beverly/index.html">Beverly — BHW Dashboard</a>
+        <h5>Core Programs</h5>
+        <ul>
+          <li><a href="#services">Maternal &amp; Prenatal Care</a></li>
+          <li><a href="#services">Child Immunization (EPI)</a></li>
+          <li><a href="#services">Maternal Health Cards</a></li>
+          <li><a href="#services">Infant Vaccine Schedule</a></li>
+          <li><a href="#location">Facility Map &amp; Directions</a></li>
+        </ul>
       </div>
     </div>
+
     <div class="footer-bottom">
-      <p>© 2026 BHIS. All rights reserved.</p>
-      <div class="footer-bottom-links">
-        <a href="#">Privacy Policy</a>
-        <a href="#">Terms &amp; Conditions</a>
+      <div>
+        &copy; 2026 Barangay Kibalabag Health Information System. All rights reserved.
+      </div>
+      <div>
+        Republic of the Philippines &middot; City of Malaybalay, Bukidnon
       </div>
     </div>
   </footer>
 
+  <!-- Toast Notification -->
+  <div id="copyToast">
+    <i class="ph-bold ph-check-circle" style="color: var(--lime); font-size: 1.3rem;"></i>
+    <span class="toast-msg">Copied to clipboard!</span>
+  </div>
+
   <!-- Back to Top -->
-  <button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+  <button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Back to top">
+    <i class="ph-bold ph-arrow-up"></i>
+  </button>
 
   <script>
+    // Live Barangay Settings Sync from MongoDB Database
+    async function loadBarangayInfo() {
+      try {
+        const res = await fetch('/api/settings');
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.settings;
+        if (!s) return;
 
-    // Navbar scroll
+        const bgy = s.barangayName || 'Kibalabag';
+        const mun = s.municipality || 'Malaybalay City';
+        const hcn = s.healthCenterName || (bgy + ' Barangay Health Center');
+        const addr = s.address || ('Brgy. ' + bgy + ', ' + mun);
+        const contact = s.contact || '09295823379';
+        const cleanTel = contact.replace(/[^0-9+]/g, '');
+
+        // Update Quick Action Cards
+        const qPhone = document.getElementById('quick-phone');
+        if (qPhone) qPhone.textContent = contact;
+
+        const qAddr = document.getElementById('quick-address');
+        if (qAddr) qAddr.textContent = addr;
+
+        const qCall = document.getElementById('btn-quick-call');
+        if (qCall) {
+          qCall.href = 'tel:' + cleanTel;
+        }
+
+        // Update Directory Table
+        const tblHcn = document.getElementById('tbl-health-center');
+        if (tblHcn) tblHcn.textContent = hcn;
+
+        const tblBgyMun = document.getElementById('tbl-bgy-mun');
+        if (tblBgyMun) tblBgyMun.textContent = 'Barangay ' + bgy + ', ' + mun;
+
+        const tblAddr = document.getElementById('tbl-address');
+        if (tblAddr) tblAddr.textContent = addr;
+
+        const tblPhone = document.getElementById('tbl-phone');
+        if (tblPhone) tblPhone.textContent = contact;
+
+        const tblPhoneLink = document.getElementById('tbl-phone-link');
+        if (tblPhoneLink) tblPhoneLink.href = 'tel:' + cleanTel;
+
+        const tblCall = document.getElementById('tbl-btn-call');
+        if (tblCall) tblCall.href = 'tel:' + cleanTel;
+
+        const tblSms = document.getElementById('tbl-btn-sms');
+        if (tblSms) tblSms.href = 'sms:' + cleanTel;
+
+        // Update Location Header
+        const locHcn = document.getElementById('location-hcn');
+        if (locHcn) locHcn.textContent = hcn;
+
+        // Update Footer
+        const fHcn = document.getElementById('footer-hcn');
+        if (fHcn) fHcn.textContent = hcn;
+
+        const fAddr = document.getElementById('footer-addr');
+        if (fAddr) fAddr.textContent = addr;
+
+        const fPhoneTxt = document.getElementById('footer-phone-txt');
+        if (fPhoneTxt) fPhoneTxt.textContent = contact;
+
+        const fPhoneLink = document.getElementById('footer-phone-link');
+        if (fPhoneLink) fPhoneLink.href = 'tel:' + cleanTel;
+
+      } catch (err) {
+        console.warn('Live barangay settings sync notice:', err);
+      }
+    }
+
+    // Toast Notification Helper
+    function showToast(msg) {
+      const toast = document.getElementById('copyToast');
+      if (!toast) return;
+      toast.querySelector('.toast-msg').textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    // Clipboard copy actions
+    function copyContact() {
+      const phoneEl = document.getElementById('tbl-phone') || document.getElementById('quick-phone');
+      const phone = phoneEl ? phoneEl.textContent.trim() : '09295823379';
+      navigator.clipboard.writeText(phone).then(() => {
+        showToast('Contact number copied: ' + phone);
+      }).catch(() => {
+        showToast('Hotline: ' + phone);
+      });
+    }
+
+    function copyAddress() {
+      const addrEl = document.getElementById('tbl-address') || document.getElementById('quick-address');
+      const addr = addrEl ? addrEl.textContent.trim() : 'Brgy. Kibalabag, Malaybalay City, Bukidnon';
+      navigator.clipboard.writeText(addr).then(() => {
+        showToast('Address copied to clipboard!');
+      }).catch(() => {
+        showToast('Address: ' + addr);
+      });
+    }
+
+    // Navbar scroll & back to top
     window.addEventListener('scroll', () => {
-      document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 30);
-      document.getElementById('backToTop').classList.toggle('visible', window.scrollY > 400);
+      const nav = document.getElementById('navbar');
+      if (nav) nav.classList.toggle('scrolled', window.scrollY > 30);
+      const btt = document.getElementById('backToTop');
+      if (btt) btt.classList.toggle('visible', window.scrollY > 400);
     });
 
     // Active nav link on scroll
-    const sections = document.querySelectorAll('section[id]');
-    const navLinks = document.querySelectorAll('.nav-center a');
+    const sections = document.querySelectorAll('section[id], header[id]');
+    const navLinks = document.querySelectorAll('.nav-links a');
     window.addEventListener('scroll', () => {
       let current = '';
       sections.forEach(s => {
-        if (window.scrollY >= s.offsetTop - 120) current = s.id;
+        if (window.scrollY >= s.offsetTop - 130) current = s.id;
       });
       navLinks.forEach(a => {
         a.classList.toggle('active', a.getAttribute('href') === '#' + current);
       });
     });
+
+    // Run on page load
+    window.addEventListener('DOMContentLoaded', loadBarangayInfo);
   </script>
 </body>
 

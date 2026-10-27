@@ -5,9 +5,11 @@
    ================================================================ */
 
 const State = {
-  cache: {},
-  prenatal: { page: 1, search: '', filter: 'all' },
-  children: { page: 1, search: '', filter: 'all', activeTab: 'children', schedulerFilter: 'all', schedulerVaccine: 'all', schedulerPeriod: 'all', schedulerSearch: '', schedulerPage: 1, verifierDob: '' },
+  cache: {
+    settings: (typeof Store !== 'undefined' && Store.get) ? Store.get(STORAGE.SETTINGS) : null,
+  },
+  prenatal: { page: 1, search: '', filter: 'all', activeTab: 'patients', schedulerSearch: '', schedulerFilter: 'all', schedulerTrimester: 'all', schedulerPeriod: 'all', schedulerPage: 1, archiveSearch: '' },
+  children: { page: 1, search: '', filter: 'all', activeTab: 'children', schedulerFilter: 'all', schedulerVaccine: 'all', schedulerPeriod: 'all', schedulerSearch: '', schedulerPage: 1, verifierDob: '', archiveSearch: '' },
   users: { page: 1, search: '', filter: 'all' },
   audit: { page: 1, search: '', filterAction: 'all', dateFrom: '', dateTo: '' },
   reports: { tab: 'generate' },
@@ -411,9 +413,6 @@ const UI = {
         ${overdueCount ? `<span style="background:#fee2e2; color:#dc2626; font-size:0.68rem; font-weight:700; margin-left:auto; border-radius:12px; padding:2px 8px;">${overdueCount}</span>` : ''}
       </button>
       ${role !== 'BHW' ? `
-      <button class="med-sidebar-item ${isScheduler ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-scheduler' : 'admin-scheduler'}');UI.closeSidebar()">
-        <i class="ph-bold ph-calendar-check"></i> <span>Vaccine Scheduler</span>
-      </button>
       <button class="med-sidebar-item ${isReports ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-reports' : 'admin-reports'}');UI.closeSidebar()">
         <i class="ph-bold ph-files"></i> <span>Health Reports</span>
       </button>
@@ -423,11 +422,6 @@ const UI = {
       ${role === 'Admin' ? `
       <button class="med-sidebar-item ${isUsers ? 'active' : ''}" onclick="Router.navigate('admin-users');UI.closeSidebar()">
         <i class="ph-bold ph-users"></i> <span>Health Staff</span>
-      </button>
-      ` : ''}
-      ${role !== 'BHW' ? `
-      <button class="med-sidebar-item ${isArchives ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-archives' : 'admin-archives'}');UI.closeSidebar()">
-        <i class="ph-bold ph-archive"></i> <span>Archives</span>
       </button>
       ` : ''}
       ${role === 'Admin' ? `

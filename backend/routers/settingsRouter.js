@@ -1,11 +1,12 @@
 'use strict';
 const express = require('express');
 const settingsController = require('../controllers/settingsController');
-const { protectRoute, requireRole } = require('../middleware/auth');
+const { protectRoute, requireRole, optionalAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/', settingsController.getSettings);
+router.get('/', optionalAuth, settingsController.getSettings);
 router.put('/', protectRoute, requireRole('Admin'), settingsController.updateSettings);
+router.post('/test-email', protectRoute, requireRole('Admin'), settingsController.testEmailConfig);
 
 module.exports = router;

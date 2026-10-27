@@ -5,15 +5,31 @@ const mongoose = require('mongoose');
 
 // Prenatal check-up visit (used in Section 3)
 const visitSchema = new mongoose.Schema({
-  date:          { type: String, required: true },   // ISO date string
-  trimester:     { type: String, enum: ['1st', '2nd', '3rd'], default: '1st' },
-  aog:           { type: Number },                    // Age of Gestation (weeks)
-  bp:            { type: String },                    // Blood pressure e.g. "120/80"
-  weight:        { type: Number },                    // kg
-  fundalHeight:  { type: Number },                    // cm
-  fhr:           { type: Number },                    // Fetal heart rate (bpm)
-  remarks:       { type: String, default: '' },
-}, { _id: true, timestamps: false });
+  date:                { type: String, required: true },   // ISO date string
+  trimester:           { type: String, default: '1st' },
+  aog:                 { type: Number },                    // Age of Gestation (weeks)
+  aogWeeks:            { type: Number },                    // alias compatibility
+  bp:                  { type: String },                    // Blood pressure e.g. "120/80"
+  weight:              { type: Number },                    // kg
+  weightKg:            { type: Number },                    // alias compatibility
+  fundalHeight:        { type: Number },                    // cm
+  fundicHeightCm:      { type: Number },                    // alias compatibility
+  fhr:                 { type: Number },                    // Fetal heart rate (bpm)
+  fetalHeartTone:      { type: Number },                    // alias compatibility
+  presentation:        { type: String, default: 'Cephalic' }, // Cephalic, Breech, Transverse, etc.
+  givenBy:             { type: String, default: '' },       // Attending Midwife / Provider
+  dangerSigns:         { type: String, default: 'None' },   // None, Mild edema, Severe PIH, Bleeding, etc.
+  remarks:             { type: String, default: '' },
+  findings:            { type: String, default: '' },       // Clinical notes
+  ironFolicTablets:    { type: Number, default: 0 },
+  calciumTablets:      { type: Number, default: 0 },
+  iodineGiven:         { type: Boolean, default: false },
+  dewormingGiven:      { type: Boolean, default: false },
+  tetanusDose:         { type: String, default: '' },       // e.g. "Td1/TT1"
+  nextVisitDate:       { type: String, default: '' },
+  targetVisitLabel:    { type: String, default: '' },
+  scheduledVisitNotes: { type: String, default: '' },
+}, { _id: true, timestamps: true, strict: false });
 
 // Iron sulfate w/ Folic Acid supplementation record
 const ironFolicSchema = new mongoose.Schema({
@@ -127,8 +143,10 @@ const prenatalSchema = new mongoose.Schema({
   highRisk:     { type: Boolean, default: false },
   highRiskNote: { type: String, default: '' },
   createdBy:    { type: String, required: true },
-  archived:     { type: Boolean, default: false },
-
+  archived:            { type: Boolean, default: false },
+  nextVisitDate:       { type: String, default: '' },
+  scheduledVisitNotes: { type: String, default: '' },
+  targetVisitLabel:    { type: String, default: '' },
 }, { timestamps: true });
 
 // Pre-save hook to ensure name field is always synchronized

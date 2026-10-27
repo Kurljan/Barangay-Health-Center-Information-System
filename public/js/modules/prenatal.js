@@ -10,7 +10,1119 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   // PRENATAL CARE (shared: admin-prenatal / midwife-prenatal)
   // ──────────────────────────────────────────────────────────────
-  prenatalPage(el, session, routeKey) { this._prenatalList(el, session, routeKey, 1); },
+  prenatalSchedulerPage(el, session, routeKey) {
+    State.prenatal.activeTab = 'scheduler';
+    this.prenatalPage(el, session, routeKey);
+  },
+
+  prenatalPage(el, session, routeKey) {
+    const tab = State.prenatal.activeTab || 'patients';
+    if (tab === 'scheduler') {
+      this._prenatalScheduler(el, session, routeKey);
+    } else if (tab === 'config') {
+      this._prenatalConfig(el, session, routeKey);
+    } else if (tab === 'archives') {
+      this._prenatalArchives(el, session, routeKey);
+    } else {
+      this._prenatalList(el, session, routeKey, State.prenatal.page || 1);
+    }
+  },
+
+  switchPrenatalTab(tab, routeKey) {
+    State.prenatal.activeTab = tab;
+    const el = document.getElementById('main-content');
+    const session = Auth.getSession();
+    this.prenatalPage(el, session, routeKey);
+  },
+
+  _prenatalTabHeaderHtml(activeTab, routeKey) {
+    return `
+      <div class="imm-tabs-nav" style="display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--border,#e2e8f0);padding-bottom:10px;flex-wrap:wrap;">
+        <button type="button" class="btn ${activeTab === 'patients' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchPrenatalTab('patients','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="users" style="width:16px;height:16px;"></i> Maternal Patients List
+        </button>
+        <button type="button" class="btn ${activeTab === 'scheduler' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchPrenatalTab('scheduler','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="calendar" style="width:16px;height:16px;"></i> Prenatal Checkup Scheduler &amp; Monitoring
+        </button>
+        <button type="button" class="btn ${activeTab === 'config' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchPrenatalTab('config','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="sliders" style="width:16px;height:16px;"></i> Prenatal Schedule Configuration
+        </button>
+        <button type="button" class="btn ${activeTab === 'archives' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchPrenatalTab('archives','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+          <i data-lucide="archive" style="width:16px;height:16px;"></i> Archived Maternal Records
+        </button>
+      </div>
+    `;
+  },
+
+  getPrenatalScheduleConfig() {
+    try {
+      const stored = localStorage.getItem('bhis_prenatal_schedule_config');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return {
+      tri1IntervalWeeks: 4,
+      tri2IntervalWeeks: 4,
+      tri3IntervalWeeks: 2,
+      termIntervalWeeks: 1,
+      highRiskIntervalWeeks: 1,
+      overdueThresholdDays: 28,
+      clinicDays: ['Tuesday', 'Thursday'],
+      autoScheduleNext: true,
+      protocolVersion: 'Philippine DOH CPG / AO 2008-0029'
+    };
+  },
+
+  savePrenatalScheduleConfig(e, routeKey) {
+    if (e && e.preventDefault) e.preventDefault();
+    const clinicDays = [];
+    ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].forEach(day => {
+      const chk = document.getElementById(`psc-day-${day}`);
+      if (chk && chk.checked) clinicDays.push(day);
+    });
+
+    const cfg = {
+      tri1IntervalWeeks: Number(document.getElementById('psc-tri1')?.value || 4),
+      tri2IntervalWeeks: Number(document.getElementById('psc-tri2')?.value || 4),
+      tri3IntervalWeeks: Number(document.getElementById('psc-tri3')?.value || 2),
+      termIntervalWeeks: Number(document.getElementById('psc-term')?.value || 1),
+      highRiskIntervalWeeks: Number(document.getElementById('psc-hr')?.value || 1),
+      overdueThresholdDays: Number(document.getElementById('psc-overdue')?.value || 28),
+      clinicDays: clinicDays.length ? clinicDays : ['Tuesday', 'Thursday'],
+      autoScheduleNext: !!document.getElementById('psc-auto')?.checked,
+      protocolVersion: 'Philippine DOH CPG / AO 2008-0029',
+      updatedAt: new Date().toISOString()
+    };
+
+    localStorage.setItem('bhis_prenatal_schedule_config', JSON.stringify(cfg));
+    UI.toast('Prenatal schedule configuration saved successfully!', 'success');
+    const el = document.getElementById('main-content');
+    const session = Auth.getSession();
+    Pages._prenatalConfig(el, session, routeKey);
+  },
+
+  resetPrenatalScheduleConfig(routeKey) {
+    UI.confirm('Reset Prenatal Schedule Rules', 'Revert all maternal checkup intervals and schedule configuration back to official Philippine DOH clinical guidelines?', () => {
+      localStorage.removeItem('bhis_prenatal_schedule_config');
+      UI.toast('Reset to official DOH Prenatal Protocol!', 'success');
+      const el = document.getElementById('main-content');
+      const session = Auth.getSession();
+      Pages._prenatalConfig(el, session, routeKey);
+    });
+  },
+
+  onSchedulePatientChange(patientId) {
+    const patients = State.cache.allPrenatal || State.cache.prenatal || [];
+    const p = patients.find(x => x.id === patientId);
+    const infoBox = document.getElementById('spv-patient-info');
+    if (!p || !infoBox) return;
+
+    const hasLmp = !!p.lmp;
+    const aog = hasLmp ? calcAOG(p.lmp) : 0;
+    const edc = p.edc || calcEDD(p.lmp);
+    const visits = (p.visits || []).filter(v => v && v.date).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const lastVisit = visits[0];
+
+    const cfg = Pages.getPrenatalScheduleConfig();
+    let recWeeks = 4;
+    let recLabel = 'Visit 1 (<14 wks Baseline)';
+    if (aog >= 36) { recWeeks = cfg.termIntervalWeeks || 1; recLabel = 'Visit 4+ (36+ wks Pre-delivery)'; }
+    else if (aog >= 28) { recWeeks = cfg.tri3IntervalWeeks || 2; recLabel = 'Visit 3 (28–36 wks Monitoring)'; }
+    else if (aog >= 14) { recWeeks = cfg.tri2IntervalWeeks || 4; recLabel = 'Visit 2 (14–27 wks Anatomy)'; }
+
+    if (p.highRisk) recWeeks = Math.min(recWeeks, cfg.highRiskIntervalWeeks || 1);
+
+    const base = lastVisit ? new Date(lastVisit.date) : (hasLmp ? new Date(p.lmp) : new Date());
+    const recDate = new Date(base.getTime() + recWeeks * 7 * 86400000).toISOString().split('T')[0];
+
+    infoBox.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
+        <div><span class="text-muted">Current AOG:</span> <strong>${hasLmp ? aog + ' weeks' : 'Pending'}</strong></div>
+        <div><span class="text-muted">Target EDC:</span> <strong>${fmtMDY(edc) || '—'}</strong></div>
+        <div><span class="text-muted">Last Checkup:</span> <strong>${lastVisit ? fmtMDY(lastVisit.date) : 'None'}</strong></div>
+        <div><span class="text-muted">Recommended:</span> <strong style="color:#0f766e;">+${recWeeks} wks (${fmtMDY(recDate)})</strong></div>
+      </div>
+      ${p.highRisk ? `<div style="margin-top:6px;color:#dc2626;font-weight:600;">⚠️ High-Risk Case: ${esc(p.highRiskNote || 'Needs close surveillance')}</div>` : ''}
+    `;
+
+    const lblSelect = document.getElementById('spv-label');
+    if (lblSelect) lblSelect.value = p.targetVisitLabel || recLabel;
+
+    const dateInput = document.getElementById('spv-date');
+    if (dateInput && !p.nextVisitDate) {
+      dateInput.value = recDate;
+    }
+  },
+
+  setSchedulePresetDays(days) {
+    const dateInput = document.getElementById('spv-date');
+    if (!dateInput) return;
+    const target = new Date(Date.now() + days * 86400000);
+    dateInput.value = target.toISOString().split('T')[0];
+  },
+
+  addToGoogleCalendarPrenatal(patientId) {
+    const patients = State.cache.allPrenatal || State.cache.prenatal || [];
+    const p = patients.find(x => x.id === patientId || String(x._id) === patientId);
+    if (!p) {
+      UI.toast('Patient record not found.', 'error');
+      return;
+    }
+
+    const nextDate = p.nextVisitDate;
+    if (!nextDate) {
+      UI.confirm(
+        'Schedule Required',
+        `No check-up date is currently scheduled for ${p.name || 'this patient'}. Would you like to schedule one now?`,
+        () => {
+          Pages.showSchedulePrenatalVisitModal(patientId, Router.currentRoute || 'admin-prenatal');
+        }
+      );
+      return;
+    }
+
+    const patientName = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Prenatal Patient';
+    const milestone = p.targetVisitLabel || 'Prenatal Consultation & Assessment';
+    const title = `Prenatal Checkup: ${patientName} (${milestone})`;
+    const location = 'Kibalabag Barangay Health Center — Maternal & Prenatal Care Clinic, Purok 1';
+
+    const aogStr = p.lmp ? `${calcAOG(p.lmp)} weeks` : 'Pending';
+    const edcStr = p.edc || p.edd ? fmtMDY(p.edc || p.edd) : 'Pending';
+    const directives = p.scheduledVisitNotes || 'Bring maternal health booklet, laboratory results, and latest ultrasound result.';
+
+    const description = [
+      `Kibalabag Barangay Health Center — Maternal Healthcare Service`,
+      `--------------------------------------------------`,
+      `Patient Name: ${patientName}`,
+      `Age / Category: ${p.ageCategory || (p.age ? p.age + ' y/o' : '—')}`,
+      `Family Serial No: ${p.familySerialNo || '—'}`,
+      `Address / Purok: ${p.address || '—'}`,
+      `Current AOG: ${aogStr}`,
+      `Target EDC / Delivery: ${edcStr}`,
+      `Milestone Objective: ${milestone}`,
+      `Clinical Directives / Notes: ${directives}`,
+      `Facility: ${location}`,
+      `--------------------------------------------------`,
+      `* Google Calendar notification reminder set for patient maternal check-up.`
+    ].join('\n');
+
+    const opts = {
+      title,
+      startDate: nextDate,
+      endDate: nextDate,
+      allDay: false,
+      location,
+      description
+    };
+
+    const gCalUrl = GoogleCalendar.createUrl(opts);
+
+    GoogleCalendar.showNotificationModal({
+      title,
+      dateFormatted: fmtMDY(nextDate),
+      timeFormatted: 'Morning Session (8:30 AM – 11:30 AM)',
+      location,
+      gCalUrl,
+      icsOpts: opts,
+      patientName
+    });
+  },
+
+  showSchedulePrenatalVisitModal(patientId, routeKey) {
+    const patients = (State.cache.allPrenatal || State.cache.prenatal || []).filter(p => !p.archived && p.status !== 'Delivered');
+    if (!patients.length) {
+      UI.toast('No active prenatal patients available to schedule.', 'warning');
+      return;
+    }
+
+    const selectedPatient = patientId ? patients.find(p => p.id === patientId) : patients[0];
+    const defaultDate = selectedPatient && selectedPatient.nextVisitDate ? selectedPatient.nextVisitDate : todayStr();
+
+    UI.showModal(`
+      <div class="modal-header">
+        <div>
+          <h3>Schedule Prenatal Check-up Visit</h3>
+          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Book upcoming checkup appointment &amp; clinical milestone</p>
+        </div>
+        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+      </div>
+
+      <form onsubmit="Pages.saveScheduledPrenatalVisit(event, '${routeKey}')" novalidate>
+        <div class="form-group">
+          <label>Select Prenatal Patient *</label>
+          <select class="form-control" id="spv-patient" required onchange="Pages.onSchedulePatientChange(this.value)">
+            ${patients.map(p => {
+              const name = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim();
+              const aog = p.lmp ? calcAOG(p.lmp) + ' wks' : 'Pending Info';
+              return `<option value="${p.id}" ${selectedPatient && selectedPatient.id === p.id ? 'selected' : ''}>${esc(name)} (AOG: ${aog} · FSN: ${esc(p.familySerialNo || '—')})</option>`;
+            }).join('')}
+          </select>
+        </div>
+
+        <div id="spv-patient-info" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:14px;font-size:0.83rem;">
+          <!-- dynamically populated -->
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Next Scheduled Check-up Date *</label>
+            <input type="date" class="form-control" id="spv-date" required value="${defaultDate}" min="${todayStr()}">
+          </div>
+          <div class="form-group">
+            <label>Target Visit Milestone *</label>
+            <select class="form-control" id="spv-label" required>
+              <option value="Visit 1 (<14 wks Baseline)">Visit 1 (&lt;14 weeks Baseline &amp; Labs)</option>
+              <option value="Visit 2 (14–27 wks Anatomy)">Visit 2 (14–27 weeks Growth &amp; Anatomy)</option>
+              <option value="Visit 3 (28–36 wks Monitoring)">Visit 3 (28–36 weeks Late Monitoring)</option>
+              <option value="Visit 4+ (36+ wks Pre-delivery)">Visit 4+ (36+ weeks Pre-Delivery Readiness)</option>
+              <option value="High-Risk Urgent Follow-up">High-Risk Urgent Follow-up</option>
+              <option value="Routine Follow-up">Routine Follow-up</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
+          <span style="font-size:0.75rem;color:var(--text-muted);">Quick Presets:</span>
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:2px 8px;" onclick="Pages.setSchedulePresetDays(7)">+1 Week</button>
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:2px 8px;" onclick="Pages.setSchedulePresetDays(14)">+2 Weeks</button>
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:2px 8px;" onclick="Pages.setSchedulePresetDays(28)">+4 Weeks (1 Month)</button>
+        </div>
+
+        <div class="form-group">
+          <label>Clinical Directives / Notes for Mother</label>
+          <textarea class="form-control" id="spv-notes" rows="2" placeholder="e.g., Bring urinalysis result, fasting blood sugar, ultrasound evaluation…">${selectedPatient ? esc(selectedPatient.scheduledVisitNotes || '') : ''}</textarea>
+        </div>
+
+        <div style="margin-bottom:14px;background:#f0fdf4;padding:8px 12px;border-radius:6px;border:1px solid #bbf7d0;">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;cursor:pointer;font-weight:600;color:#15803d;margin:0;">
+            <input type="checkbox" id="spv-open-gcal" checked>
+            Prompt to add to Google Calendar (Sets phone push alert &amp; email reminder)
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-dark"><i data-lucide="calendar-check"></i> Confirm &amp; Save Schedule</button>
+        </div>
+      </form>
+    `);
+    Pages.onSchedulePatientChange(selectedPatient ? selectedPatient.id : patients[0].id);
+    if (window.lucide) lucide.createIcons();
+  },
+
+  async saveScheduledPrenatalVisit(e, routeKey) {
+    e.preventDefault();
+    const btn = e.target.querySelector('[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+
+    const patientId = document.getElementById('spv-patient').value;
+    const nextVisitDate = document.getElementById('spv-date').value;
+    const targetVisitLabel = document.getElementById('spv-label').value;
+    const scheduledVisitNotes = document.getElementById('spv-notes').value.trim();
+    const openGcal = !!document.getElementById('spv-open-gcal')?.checked;
+
+    try {
+      const res = await API.put('/prenatal/' + patientId, {
+        nextVisitDate,
+        targetVisitLabel,
+        scheduledVisitNotes
+      });
+      UI.closeModal();
+      UI.toast(`Prenatal check-up scheduled for ${fmtMDY(nextVisitDate)}!`, 'success');
+      const el = document.getElementById('main-content');
+      const session = Auth.getSession();
+      await Pages.prenatalPage(el, session, routeKey);
+      if (openGcal) {
+        setTimeout(() => Pages.addToGoogleCalendarPrenatal(patientId), 250);
+      }
+    } catch (err) {
+      UI.toast('Error saving schedule: ' + err.message, 'error');
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="calendar-check"></i> Confirm &amp; Save Schedule'; }
+    }
+  },
+
+  async _prenatalScheduler(el, session, routeKey) {
+    const tabHeader = this._prenatalTabHeaderHtml('scheduler', routeKey);
+    el.innerHTML = `
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1>Prenatal Checkup Scheduler &amp; Monitoring</h1>
+          <p>Schedule upcoming prenatal check-up visits, monitor overdue follow-ups, and track maternal care appointments.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-dark" onclick="Pages.showSchedulePrenatalVisitModal(null, '${routeKey}')" style="background:#0f766e;color:#fff;display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;padding:8px 14px;border-radius:6px;font-weight:600;">
+            <i data-lucide="calendar-plus"></i> + Schedule Check-up
+          </button>
+        </div>
+      </div>
+      <div class="page-content">
+        ${tabHeader}
+        <div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading prenatal schedule records…</div>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+
+    let allPatients = [];
+    try {
+      const data = await API.get('/prenatal?limit=1000');
+      allPatients = (data.records || []).map(r => ({ ...r, id: String(r._id) }));
+      State.cache.allPrenatal = allPatients;
+      State.cache.prenatal = allPatients;
+    } catch (e) {
+      allPatients = State.cache.allPrenatal || State.cache.prenatal || [];
+    }
+
+    const cfg = this.getPrenatalScheduleConfig();
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    const activePatients = allPatients.filter(p => !p.archived && p.status !== 'Delivered');
+
+    const scheduleRows = activePatients.map(p => {
+      const hasLmp = !!p.lmp;
+      const aog = hasLmp ? calcAOG(p.lmp) : 0;
+      let trimester = '1st';
+      let targetMilestone = 'Visit 1 (<14 wks Baseline)';
+      let targetIntervalWeeks = cfg.tri1IntervalWeeks || 4;
+
+      if (aog >= 36) {
+        trimester = '3rd (Term)';
+        targetMilestone = 'Visit 4+ (36+ wks Pre-Delivery)';
+        targetIntervalWeeks = cfg.termIntervalWeeks || 1;
+      } else if (aog >= 28) {
+        trimester = '3rd';
+        targetMilestone = 'Visit 3 (28-36 wks Growth)';
+        targetIntervalWeeks = cfg.tri3IntervalWeeks || 2;
+      } else if (aog >= 14) {
+        trimester = '2nd';
+        targetMilestone = 'Visit 2 (14-27 wks Anatomy)';
+        targetIntervalWeeks = cfg.tri2IntervalWeeks || 4;
+      }
+
+      if (p.highRisk) {
+        targetIntervalWeeks = Math.min(targetIntervalWeeks, cfg.highRiskIntervalWeeks || 1);
+      }
+
+      const visits = (p.visits || []).filter(v => v && v.date).sort((a, b) => new Date(b.date) - new Date(a.date));
+      const lastVisit = visits[0] || null;
+
+      let nextDate = p.nextVisitDate || '';
+      let isManualScheduled = !!p.nextVisitDate;
+
+      if (!nextDate && hasLmp) {
+        const baseDate = lastVisit ? new Date(lastVisit.date) : new Date(p.lmp);
+        if (!isNaN(baseDate.getTime())) {
+          const calcNext = new Date(baseDate.getTime() + targetIntervalWeeks * 7 * 86400000);
+          nextDate = calcNext.toISOString().split('T')[0];
+        }
+      }
+
+      let daysUntil = null;
+      let status = 'upcoming';
+
+      if (nextDate) {
+        const nd = new Date(nextDate);
+        nd.setHours(0, 0, 0, 0);
+        daysUntil = Math.round((nd - now) / 86400000);
+
+        if (daysUntil < 0) {
+          status = 'overdue';
+        } else if (isManualScheduled) {
+          status = 'scheduled';
+        } else if (daysUntil <= 14) {
+          status = 'due';
+        }
+      }
+
+      if (isPrenatalOverdue(p)) {
+        status = 'overdue';
+      }
+
+      if (p.highRisk && status !== 'overdue') {
+        status = 'high-risk';
+      }
+
+      const displayName = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unnamed';
+
+      return {
+        id: p.id,
+        name: displayName,
+        age: p.age,
+        ageCategory: p.ageCategory,
+        purok: p.address || '—',
+        familySerialNo: p.familySerialNo || '—',
+        lmp: p.lmp,
+        edc: p.edc || p.edd,
+        aog,
+        trimester,
+        targetMilestone: p.targetVisitLabel || targetMilestone,
+        lastVisitDate: lastVisit ? lastVisit.date : '',
+        totalVisits: visits.length,
+        nextDate,
+        isManualScheduled,
+        daysUntil,
+        status,
+        highRisk: p.highRisk,
+        highRiskNote: p.highRiskNote,
+        notes: p.scheduledVisitNotes || '',
+        contact: p.contact || ''
+      };
+    });
+
+    // KPI Metrics
+    const totalCount = scheduleRows.length;
+    const scheduledCount = scheduleRows.filter(r => r.status === 'scheduled').length;
+    const dueCount = scheduleRows.filter(r => r.status === 'due').length;
+    const overdueCount = scheduleRows.filter(r => r.status === 'overdue').length;
+    const highRiskCount = scheduleRows.filter(r => r.highRisk).length;
+
+    // Filter controls
+    const searchTerm = (State.prenatal.schedulerSearch || '').toLowerCase().trim();
+    const filterStatus = State.prenatal.schedulerFilter || 'all';
+    const filterTrimester = State.prenatal.schedulerTrimester || 'all';
+    const filterPeriod = State.prenatal.schedulerPeriod || 'all';
+
+    let filtered = scheduleRows.filter(r => {
+      if (searchTerm) {
+        const match = r.name.toLowerCase().includes(searchTerm) ||
+          r.familySerialNo.toLowerCase().includes(searchTerm) ||
+          r.purok.toLowerCase().includes(searchTerm) ||
+          r.notes.toLowerCase().includes(searchTerm);
+        if (!match) return false;
+      }
+      if (filterStatus === 'scheduled' && r.status !== 'scheduled') return false;
+      if (filterStatus === 'due' && r.status !== 'due') return false;
+      if (filterStatus === 'overdue' && r.status !== 'overdue') return false;
+      if (filterStatus === 'high-risk' && !r.highRisk) return false;
+
+      if (filterTrimester === '1st' && !r.trimester.includes('1st')) return false;
+      if (filterTrimester === '2nd' && !r.trimester.includes('2nd')) return false;
+      if (filterTrimester === '3rd' && !r.trimester.includes('3rd')) return false;
+
+      if (filterPeriod === 'today') {
+        if (r.nextDate !== todayStr()) return false;
+      } else if (filterPeriod === 'this-week') {
+        if (r.daysUntil === null || r.daysUntil < 0 || r.daysUntil > 7) return false;
+      } else if (filterPeriod === 'next-30') {
+        if (r.daysUntil === null || r.daysUntil < 0 || r.daysUntil > 30) return false;
+      } else if (filterPeriod === 'overdue') {
+        if (r.status !== 'overdue') return false;
+      }
+
+      return true;
+    });
+
+    const curPage = State.prenatal.schedulerPage || 1;
+    const limit = 15;
+    const totalPages = Math.ceil(filtered.length / limit) || 1;
+    const paginated = filtered.slice((curPage - 1) * limit, curPage * limit);
+
+    const rowsHtml = paginated.length ? paginated.map(r => {
+      let badge = '';
+      if (r.status === 'overdue') {
+        badge = `<span class="badge badge-overdue">⚠️ Overdue</span>`;
+      } else if (r.status === 'scheduled') {
+        badge = `<span class="badge badge-active">📅 Scheduled</span>`;
+      } else if (r.status === 'due') {
+        badge = `<span class="badge badge-warning">⚡ Due Soon (${r.daysUntil}d)</span>`;
+      } else if (r.status === 'high-risk') {
+        badge = `<span class="badge badge-high-risk">⚠ High-Risk</span>`;
+      } else {
+        badge = `<span class="badge badge-outline">Targeting</span>`;
+      }
+
+      let dateDisplay = '—';
+      if (r.nextDate) {
+        const dStr = fmtMDY(r.nextDate);
+        if (r.daysUntil !== null) {
+          if (r.daysUntil === 0) dateDisplay = `<strong style="color:#059669;">Today (${dStr})</strong>`;
+          else if (r.daysUntil > 0) dateDisplay = `<strong>${dStr}</strong> <span class="text-muted" style="font-size:0.75rem;">(in ${r.daysUntil}d)</span>`;
+          else dateDisplay = `<strong style="color:#dc2626;">${dStr}</strong> <span class="text-muted" style="font-size:0.75rem;">(${Math.abs(r.daysUntil)}d ago)</span>`;
+        } else {
+          dateDisplay = dStr;
+        }
+      }
+
+      return `
+        <tr class="${r.status === 'overdue' ? 'row-overdue' : (r.highRisk ? 'row-highrisk' : '')}">
+          <td>
+            <div style="font-weight:600;font-size:0.92rem;">${esc(r.name)}</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">
+              ${r.age ? `<span class="text-muted" style="font-size:0.75rem;">${r.age} y/o</span>` : ''}
+              ${r.highRisk ? `<span class="badge badge-high-risk" style="font-size:0.65rem;">⚠ High-Risk</span>` : ''}
+              ${r.isManualScheduled ? `<span class="badge badge-info" style="font-size:0.65rem;">Booked Slot</span>` : ''}
+            </div>
+          </td>
+          <td>
+            <div><strong>${r.aog} wks</strong> <span class="text-muted">(${r.trimester})</span></div>
+            <div class="text-muted" style="font-size:0.75rem;">EDC: ${fmtMDY(r.edc)}</div>
+          </td>
+          <td>
+            <div style="font-size:0.83rem;">${esc(r.purok)}</div>
+            <div class="text-muted" style="font-size:0.75rem;font-family:monospace;">FSN: ${esc(r.familySerialNo)}</div>
+          </td>
+          <td>
+            <span class="badge badge-outline" style="font-size:0.75rem;">${esc(r.targetMilestone)}</span>
+          </td>
+          <td>
+            <div>${r.lastVisitDate ? fmtMDY(r.lastVisitDate) : '<span class="text-muted">No visits logged</span>'}</div>
+            <div class="text-muted" style="font-size:0.75rem;">${r.totalVisits} visit(s) on file</div>
+          </td>
+          <td>
+            ${dateDisplay}
+          </td>
+          <td>
+            ${badge}
+          </td>
+          <td>
+            <span style="font-size:0.78rem;color:var(--text-body);">${esc(r.notes || '—')}</span>
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark btn-sm" onclick="Pages.showSchedulePrenatalVisitModal('${r.id}','${routeKey}')" title="Schedule or reschedule next checkup visit">
+                <i data-lucide="calendar"></i> Schedule
+              </button>
+              ${r.nextDate ? `
+                <button type="button" class="btn btn-outline btn-sm" onclick="Pages.addToGoogleCalendarPrenatal('${r.id}')" title="Add to Google Calendar & set reminder" style="color:#0284c7;border-color:#bae6fd;">
+                  <i data-lucide="bell-ring"></i> G-Calendar
+                </button>
+              ` : ''}
+              <button type="button" class="btn btn-outline btn-sm" onclick="Pages.showLogVisitModal('${r.id}','${routeKey}')" title="Log clinical checkup visit">
+                <i data-lucide="plus"></i> Visit
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="Pages.showPrenatalDetail('${r.id}','${routeKey}')" title="View complete patient record">
+                <i data-lucide="eye"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('') : `<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon">📅</div><p>No prenatal schedule records matching criteria.</p></div></td></tr>`;
+
+    el.innerHTML = `
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1>Prenatal Checkup Scheduler &amp; Monitoring</h1>
+          <p>Schedule upcoming prenatal check-up visits, monitor overdue follow-ups, and track maternal care appointments.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-dark" onclick="Pages.showSchedulePrenatalVisitModal(null, '${routeKey}')" style="background:#0f766e;color:#fff;display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;padding:8px 14px;border-radius:6px;font-weight:600;">
+            <i data-lucide="calendar-plus"></i> + Schedule Check-up
+          </button>
+        </div>
+      </div>
+      <div class="page-content">
+        ${tabHeader}
+
+        <!-- Metric Cards -->
+        <div class="metrics-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:14px;margin-bottom:18px;">
+          <div class="metric-card" style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:14px;">
+            <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">Active Pregnancies</div>
+            <div style="font-size:1.6rem;font-weight:800;color:#1e293b;margin-top:4px;">${totalCount}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Currently under maternal care</div>
+          </div>
+          <div class="metric-card" style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:14px;cursor:pointer;" onclick="State.prenatal.schedulerFilter='scheduled';State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Filter by scheduled appointments">
+            <div style="font-size:0.75rem;color:#059669;font-weight:600;text-transform:uppercase;">Booked Appointments</div>
+            <div style="font-size:1.6rem;font-weight:800;color:#059669;margin-top:4px;">${scheduledCount}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">With confirmed visit dates</div>
+          </div>
+          <div class="metric-card" style="background:#ffffff;border:1px solid #fecaca;border-left:4px solid #dc2626;border-radius:8px;padding:14px;cursor:pointer;" onclick="State.prenatal.schedulerFilter='overdue';State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Filter by overdue follow-ups">
+            <div style="font-size:0.75rem;color:#b91c1c;font-weight:700;text-transform:uppercase;">Overdue Follow-ups</div>
+            <div style="font-size:1.6rem;font-weight:800;color:#dc2626;margin-top:4px;">${overdueCount}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Past due check-up target</div>
+          </div>
+          <div class="metric-card" style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:14px;cursor:pointer;" onclick="State.prenatal.schedulerFilter='due';State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Filter by checkups due in next 14 days">
+            <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">Due in Next 14 Days</div>
+            <div style="font-size:1.6rem;font-weight:800;color:#d97706;margin-top:4px;">${dueCount}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Target for upcoming visits</div>
+          </div>
+          <div class="metric-card" style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:14px;cursor:pointer;" onclick="State.prenatal.schedulerFilter='high-risk';State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Filter by high risk mothers">
+            <div style="font-size:0.75rem;color:#e11d48;font-weight:600;text-transform:uppercase;">High-Risk Pregnancies</div>
+            <div style="font-size:1.6rem;font-weight:800;color:#e11d48;margin-top:4px;">${highRiskCount}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Close clinical surveillance</div>
+          </div>
+        </div>
+
+        <!-- Filter Controls & Toolbar -->
+        <div class="table-wrapper">
+          <div class="table-toolbar" style="flex-wrap:wrap;gap:10px;padding:12px;">
+            <div class="search-input-wrapper" style="min-width:240px;flex:1;">
+              <span class="search-icon"><i data-lucide="search"></i></span>
+              <input type="text" class="search-input" placeholder="Search patient name, FSN, address, or directives…" value="${esc(State.prenatal.schedulerSearch || '')}"
+                oninput="State.prenatal.schedulerSearch=this.value; clearTimeout(window._preSchTmr); window._preSchTmr=setTimeout(()=>Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}'), 300);">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select class="form-control" style="width:auto;font-size:0.8rem;padding:4px 8px;" onchange="State.prenatal.schedulerFilter=this.value;State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
+                <option value="all" ${filterStatus === 'all' ? 'selected' : ''}>All Statuses</option>
+                <option value="scheduled" ${filterStatus === 'scheduled' ? 'selected' : ''}>📅 Booked Appointments (${scheduledCount})</option>
+                <option value="overdue" ${filterStatus === 'overdue' ? 'selected' : ''}>⚠️ Overdue Only (${overdueCount})</option>
+                <option value="due" ${filterStatus === 'due' ? 'selected' : ''}>⚡ Due Soon (14d) (${dueCount})</option>
+                <option value="high-risk" ${filterStatus === 'high-risk' ? 'selected' : ''}>🚨 High-Risk Cases (${highRiskCount})</option>
+              </select>
+
+              <select class="form-control" style="width:auto;font-size:0.8rem;padding:4px 8px;" onchange="State.prenatal.schedulerTrimester=this.value;State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
+                <option value="all" ${filterTrimester === 'all' ? 'selected' : ''}>All Trimesters</option>
+                <option value="1st" ${filterTrimester === '1st' ? 'selected' : ''}>1st Trimester (&lt;14 wks)</option>
+                <option value="2nd" ${filterTrimester === '2nd' ? 'selected' : ''}>2nd Trimester (14–27 wks)</option>
+                <option value="3rd" ${filterTrimester === '3rd' ? 'selected' : ''}>3rd Trimester (28+ wks)</option>
+              </select>
+
+              <select class="form-control" style="width:auto;font-size:0.8rem;padding:4px 8px;" onchange="State.prenatal.schedulerPeriod=this.value;State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
+                <option value="all" ${filterPeriod === 'all' ? 'selected' : ''}>All Time Periods</option>
+                <option value="today" ${filterPeriod === 'today' ? 'selected' : ''}>Due / Scheduled Today</option>
+                <option value="this-week" ${filterPeriod === 'this-week' ? 'selected' : ''}>This Week (Next 7 Days)</option>
+                <option value="next-30" ${filterPeriod === 'next-30' ? 'selected' : ''}>Next 30 Days</option>
+                <option value="overdue" ${filterPeriod === 'overdue' ? 'selected' : ''}>Overdue Follow-ups</option>
+              </select>
+
+              <button type="button" class="btn btn-dark btn-sm" onclick="Pages.showSchedulePrenatalVisitModal(null, '${routeKey}')" style="background:#0f766e;color:#fff;display:inline-flex;align-items:center;gap:4px;">
+                <i data-lucide="calendar-plus"></i> + Schedule
+              </button>
+
+              ${(searchTerm || filterStatus !== 'all' || filterTrimester !== 'all' || filterPeriod !== 'all') ? `
+                <button type="button" class="btn btn-outline btn-sm" onclick="State.prenatal.schedulerSearch='';State.prenatal.schedulerFilter='all';State.prenatal.schedulerTrimester='all';State.prenatal.schedulerPeriod='all';State.prenatal.schedulerPage=1;Pages._prenatalScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Reset Filters">
+                  <i data-lucide="rotate-ccw"></i> Reset
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mother Name &amp; Age</th>
+                  <th>AOG &amp; Trimester</th>
+                  <th>Family Serial / Address</th>
+                  <th>Target DOH Milestone</th>
+                  <th>Last Recorded Checkup</th>
+                  <th>Scheduled / Target Date</th>
+                  <th>Schedule Status</th>
+                  <th>Directives / Notes</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-footer">
+            <span class="table-info">Showing ${paginated.length} of ${filtered.length} maternal schedule records (Total: ${scheduleRows.length})</span>
+            ${UI.paginationHtml(curPage, totalPages, '_PreSchPg')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    window._PreSchPg = p => {
+      State.prenatal.schedulerPage = p;
+      Pages._prenatalScheduler(el, session, routeKey);
+    };
+
+    if (window.lucide) lucide.createIcons();
+  },
+
+  _prenatalConfig(el, session, routeKey) {
+    const tabHeader = this._prenatalTabHeaderHtml('config', routeKey);
+    const cfg = this.getPrenatalScheduleConfig();
+    const daysList = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    const sampleLmp = State.prenatal.verifierLmp || new Date(Date.now() - 56 * 86400000).toISOString().split('T')[0];
+    const lmpDate = new Date(sampleLmp);
+
+    // Calculate milestone schedule for sample LMP
+    const v1Start = new Date(lmpDate.getTime() + 8 * 7 * 86400000);
+    const v1End = new Date(lmpDate.getTime() + 12 * 7 * 86400000);
+    const v2Start = new Date(lmpDate.getTime() + 20 * 7 * 86400000);
+    const v2End = new Date(lmpDate.getTime() + 24 * 7 * 86400000);
+    const v3Start = new Date(lmpDate.getTime() + 28 * 7 * 86400000);
+    const v3End = new Date(lmpDate.getTime() + 32 * 7 * 86400000);
+    const v4Start = new Date(lmpDate.getTime() + 36 * 7 * 86400000);
+    const v4End = new Date(lmpDate.getTime() + 38 * 7 * 86400000);
+    const edcDate = new Date(lmpDate.getTime() + 280 * 86400000);
+
+    el.innerHTML = `
+      <div class="page-header">
+        <h1>Prenatal Schedule Configuration &amp; Rules</h1>
+        <p>Configure trimester check-up intervals, health center consultation days, overdue thresholds, and verify Philippine DOH maternal care protocol rules.</p>
+      </div>
+      <div class="page-content">
+        ${tabHeader}
+
+        <!-- Health Center Prenatal Schedule Settings Card -->
+        <div style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:20px 24px;margin-bottom:20px;box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:1px solid #f1f5f9;padding-bottom:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="badge badge-admin" style="font-weight:700;">CONFIG PANEL</span>
+                <strong style="font-size:1.05rem;color:var(--text-primary);">Barangay Health Center Prenatal Consultation Settings</strong>
+              </div>
+              <p style="font-size:0.82rem;color:var(--text-secondary);margin:4px 0 0;">
+                Clinical parameters for visit intervals, consultation clinic days, and overdue follow-up alerts according to DOH standards.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="badge badge-info" style="font-size:0.75rem;">${esc(cfg.protocolVersion || 'DOH Maternal Care')}</span>
+            </div>
+          </div>
+
+          <form onsubmit="Pages.savePrenatalScheduleConfig(event, '${routeKey}')" novalidate>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;margin-bottom:18px;">
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">Health Center Prenatal Consultation Days *</label>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+                  ${daysList.map(d => `
+                    <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.82rem;cursor:pointer;background:#f8fafc;padding:5px 10px;border-radius:6px;border:1px solid #e2e8f0;">
+                      <input type="checkbox" id="psc-day-${d}" ${(cfg.clinicDays || ['Tuesday', 'Thursday']).includes(d) ? 'checked' : ''}> ${d}
+                    </label>
+                  `).join('')}
+                </div>
+                <small class="text-muted" style="display:block;margin-top:4px;">Scheduled days when Midwife conducts routine maternal checkups.</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">1st Trimester (&lt;14 wks) Interval (Weeks) *</label>
+                <input type="number" class="form-control" id="psc-tri1" value="${cfg.tri1IntervalWeeks || 4}" min="1" max="12" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Target visit cadence during first trimester (DOH: at least 1 visit).</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">2nd Trimester (14–27 wks) Interval (Weeks) *</label>
+                <input type="number" class="form-control" id="psc-tri2" value="${cfg.tri2IntervalWeeks || 4}" min="1" max="12" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Target visit cadence during second trimester (DOH: at least 1 visit).</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">3rd Trimester (28–36 wks) Interval (Weeks) *</label>
+                <input type="number" class="form-control" id="psc-tri3" value="${cfg.tri3IntervalWeeks || 2}" min="1" max="8" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Bi-weekly cadence recommended during third trimester growth monitoring.</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">Late 3rd Trimester / Term (&gt;36 wks) (Weeks) *</label>
+                <input type="number" class="form-control" id="psc-term" value="${cfg.termIntervalWeeks || 1}" min="1" max="4" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Weekly checkup cadence for delivery readiness and birth planning.</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">High-Risk Surveillance Interval (Weeks) *</label>
+                <input type="number" class="form-control" id="psc-hr" value="${cfg.highRiskIntervalWeeks || 1}" min="1" max="4" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Maximum interval for flagged high-risk maternal cases.</small>
+              </div>
+
+              <div class="form-group" style="margin:0;">
+                <label style="font-weight:600;font-size:0.83rem;">Overdue Inactivity Threshold (Days) *</label>
+                <input type="number" class="form-control" id="psc-overdue" value="${cfg.overdueThresholdDays || 28}" min="7" max="60" required style="max-width:180px;">
+                <small class="text-muted" style="display:block;margin-top:4px;">Days without checkup before system automatically triggers Overdue alert.</small>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:14px;border-top:1px solid #f1f5f9;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;cursor:pointer;font-weight:500;">
+                <input type="checkbox" id="psc-auto" ${cfg.autoScheduleNext ? 'checked' : ''}> Automatically calculate and suggest next visit date when logging a prenatal checkup
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="Pages.resetPrenatalScheduleConfig('${routeKey}')"><i data-lucide="rotate-ccw"></i> Reset to DOH Protocol</button>
+                <button type="submit" class="btn btn-dark btn-sm"><i data-lucide="save"></i> Save Prenatal Configuration</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Interactive Prenatal Milestone & Schedule Calculator -->
+        <div style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:20px 24px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="badge badge-info" style="font-weight:700;">DOH CLINICAL PROTOCOL VERIFIER</span>
+                <strong style="font-size:0.95rem;color:var(--text-primary);">Interactive Prenatal Milestone &amp; Due Date Calculator</strong>
+              </div>
+              <p style="font-size:0.8rem;color:var(--text-secondary);margin:4px 0 0;">
+                Philippine DOH Maternal Practice Guidelines: <code>EDC = LMP + 280 days (Naegele's rule)</code> &middot; Minimum 4 visits
+              </p>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-dark btn-sm" onclick="Pages.showSchedulePrenatalVisitModal(null, '${routeKey}')"><i data-lucide="calendar-plus"></i> Open Scheduler Modal</button>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--bg-subtle,#f8fafc);padding:12px 14px;border-radius:8px;border:1px solid var(--border,#e2e8f0);margin-bottom:16px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label style="font-weight:600;font-size:0.82rem;margin:0;">Sample Mother's LMP (Last Menstrual Period):</label>
+              <input type="date" class="form-control" style="width:auto;display:inline-block;padding:4px 10px;font-size:0.85rem;" value="${sampleLmp}"
+                onchange="Pages.updatePrenatalVerifierLmp(this.value,'${routeKey}')">
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span style="font-size:0.75rem;color:var(--text-muted);margin-right:2px;">Quick Presets:</span>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updatePrenatalVerifierLmp('${new Date(Date.now() - 28 * 86400000).toISOString().split('T')[0]}','${routeKey}')">4 Weeks Ago</button>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updatePrenatalVerifierLmp('${new Date(Date.now() - 56 * 86400000).toISOString().split('T')[0]}','${routeKey}')">8 Weeks Ago</button>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updatePrenatalVerifierLmp('${new Date(Date.now() - 140 * 86400000).toISOString().split('T')[0]}','${routeKey}')">20 Weeks Ago</button>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updatePrenatalVerifierLmp('${new Date(Date.now() - 224 * 86400000).toISOString().split('T')[0]}','${routeKey}')">32 Weeks Ago</button>
+            </div>
+          </div>
+
+          <!-- Calculated Prenatal Schedule Matrix -->
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Clinical Visit</th>
+                  <th>Gestation Period</th>
+                  <th>Target Date Window</th>
+                  <th>DOH Clinical Objectives &amp; Supplementation</th>
+                  <th>Cadence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Visit 1 (Baseline)</strong></td>
+                  <td>&lt; 14 Weeks (1st Trimester)</td>
+                  <td><code>${fmtMDY(v1Start.toISOString())} – ${fmtMDY(v1End.toISOString())}</code></td>
+                  <td>Initial maternal risk assessment, BMI, CBC, Blood typing, Syphilis/HepB/HIV screening, Iron+Folic Acid, Td1</td>
+                  <td><span class="badge badge-info">1st Tri Target</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Visit 2 (Growth &amp; Anatomy)</strong></td>
+                  <td>14 – 27 Weeks (2nd Trimester)</td>
+                  <td><code>${fmtMDY(v2Start.toISOString())} – ${fmtMDY(v2End.toISOString())}</code></td>
+                  <td>Fundal height, Fetal heart tone, Calcium carbonate, Deworming tablet (if >20 wks), Gestational diabetes screen, Td2</td>
+                  <td><span class="badge badge-outline">2nd Tri Target</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Visit 3 (Late Monitoring)</strong></td>
+                  <td>28 – 36 Weeks (3rd Trimester)</td>
+                  <td><code>${fmtMDY(v3Start.toISOString())} – ${fmtMDY(v3End.toISOString())}</code></td>
+                  <td>Fetal growth check, maternal BP monitoring, pre-eclampsia screening, continuation of Calcium + Iron, birth plan</td>
+                  <td><span class="badge badge-outline">Bi-weekly Cadence</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Visit 4+ (Delivery Readiness)</strong></td>
+                  <td>&gt; 36 Weeks to Delivery</td>
+                  <td><code>${fmtMDY(v4Start.toISOString())} – ${fmtMDY(v4End.toISOString())}</code></td>
+                  <td>Fetal presentation/lie, delivery emergency preparedness, PhilHealth/BHW coordination, referral hospital designation</td>
+                  <td><span class="badge badge-active">Weekly Cadence</span></td>
+                </tr>
+                <tr style="background:#f8fafc;font-weight:700;">
+                  <td><strong style="color:#0f766e;">🎯 Target EDC / Delivery</strong></td>
+                  <td>40 Weeks (Full Term)</td>
+                  <td colspan="3"><strong style="color:#0f766e;font-size:0.95rem;">${fmtMDY(edcDate.toISOString())}</strong> &middot; Naegele's Rule (LMP + 280 days)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+  },
+
+  updatePrenatalVerifierLmp(val, routeKey) {
+    State.prenatal.verifierLmp = val;
+    const el = document.getElementById('main-content');
+    const session = Auth.getSession();
+    this._prenatalConfig(el, session, routeKey);
+  },
+
+  async _prenatalArchives(el, session, routeKey) {
+    const tabHeader = this._prenatalTabHeaderHtml('archives', routeKey);
+    el.innerHTML = `
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1>Archived Maternal Records</h1>
+          <p>Review archived prenatal cases, inspect past clinical histories, restore records to active care, or delete permanently.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-outline" onclick="Pages._prenatalArchives(document.getElementById('main-content'), Auth.getSession(), '${routeKey}')">
+            <i data-lucide="refresh-cw"></i> Refresh Archives
+          </button>
+        </div>
+      </div>
+      <div class="page-content">
+        ${tabHeader}
+
+        <div class="table-wrapper">
+          <div class="table-toolbar" style="flex-wrap:wrap;gap:10px;padding:12px;">
+            <div class="search-input-wrapper" style="min-width:260px;flex:1;">
+              <span class="search-icon"><i data-lucide="search"></i></span>
+              <input type="text" id="prenatal-archive-search" class="search-input" placeholder="Search archived patient name, serial no, purok, or address…"
+                value="${esc(State.prenatal.archiveSearch || '')}"
+                oninput="State.prenatal.archiveSearch=this.value; Pages._renderPrenatalArchivesTable('${routeKey}')">
+            </div>
+            <div style="font-size:0.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:6px;" id="prenatal-archive-count">
+              Loading records...
+            </div>
+          </div>
+          <div id="prenatal-archives-table-container">
+            <div style="text-align:center;padding:50px;color:var(--text-secondary);">
+              <i data-lucide="loader"></i> Loading archived maternal records…
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+
+    try {
+      const data = await API.get('/prenatal?limit=1000&archived=true');
+      State.cache.archivedPrenatal = (data.records || []).map(r => ({ ...r, id: String(r._id) }));
+      this._renderPrenatalArchivesTable(routeKey);
+    } catch (err) {
+      const container = document.getElementById('prenatal-archives-table-container');
+      if (container) {
+        container.innerHTML = `<div class="alert alert-danger" style="margin:20px;">Failed to load archived maternal records: ${esc(err.message)}</div>`;
+      }
+    }
+  },
+
+  _renderPrenatalArchivesTable(routeKey) {
+    const container = document.getElementById('prenatal-archives-table-container');
+    const countEl = document.getElementById('prenatal-archive-count');
+    if (!container) return;
+
+    const all = State.cache.archivedPrenatal || [];
+    const query = (State.prenatal.archiveSearch || '').trim().toLowerCase();
+    const filtered = all.filter(p => {
+      if (!query) return true;
+      const name = (p.name || `${p.firstName || ''} ${p.lastName || ''}`).toLowerCase();
+      const fsn = (p.familySerialNo || '').toLowerCase();
+      const addr = (p.address || '').toLowerCase();
+      const purok = (p.purok || '').toLowerCase();
+      const philhealth = (p.philhealthNo || '').toLowerCase();
+      return name.includes(query) || fsn.includes(query) || addr.includes(query) || purok.includes(query) || philhealth.includes(query);
+    });
+
+    if (countEl) {
+      countEl.innerHTML = `Showing <strong>${filtered.length}</strong> of ${all.length} archived records`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding:48px 20px;text-align:center;">
+          <div class="empty-state-icon" style="font-size:2.5rem;margin-bottom:8px;">📦</div>
+          <h3 style="font-size:1.1rem;margin-bottom:4px;color:var(--text-primary);">${all.length === 0 ? 'No Archived Maternal Records' : 'No Matching Archived Patients'}</h3>
+          <p class="text-muted" style="font-size:0.85rem;max-width:420px;margin:0 auto;">
+            ${all.length === 0 ? 'Patients archived from the Maternal Patients List will appear here.' : 'Try adjusting your search criteria.'}
+          </p>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    const session = Auth.getSession();
+    const canManage = session && (session.role === 'Admin' || session.role === 'Midwife');
+
+    container.innerHTML = `
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Patient Name</th>
+            <th>Obstetric Summary</th>
+            <th>Purok / Address</th>
+            <th>Archived On</th>
+            <th>Status / Outcome</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map(p => {
+            const displayName = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unnamed';
+            const fsn = p.familySerialNo || '—';
+            const ageStr = p.age ? `${p.age} yrs` : '—';
+            const obstStr = `G${p.gravida || 0} P${p.para || 0}`;
+            const eddStr = p.edc || p.edd ? fmtMDY(p.edc || p.edd) : '—';
+            const archivedDate = p.updatedAt ? fmtDate(p.updatedAt) : '—';
+            const statusBadge = p.status === 'Delivered' 
+              ? `<span class="badge badge-success">Delivered</span>` 
+              : `<span class="badge badge-archived">Archived</span>`;
+
+            return `
+              <tr>
+                <td>
+                  <div style="font-weight:600;color:var(--text-primary);">${esc(displayName)}</div>
+                  <div class="text-muted" style="font-size:0.75rem;">FSN: ${esc(fsn)} &middot; ${ageStr}</div>
+                </td>
+                <td>
+                  <div><strong>${obstStr}</strong></div>
+                  <div class="text-muted" style="font-size:0.75rem;">EDD: ${eddStr}</div>
+                </td>
+                <td>
+                  <div>${esc(p.purok || '—')}</div>
+                  <div class="text-muted" style="font-size:0.75rem;">${esc(p.address || '')}</div>
+                </td>
+                <td>
+                  <div style="font-size:0.85rem;">${archivedDate}</div>
+                </td>
+                <td>
+                  ${statusBadge}
+                </td>
+                <td style="text-align:right;">
+                  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')" title="View Full Record">
+                      <i data-lucide="eye"></i> View
+                    </button>
+                    ${canManage ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restorePrenatal('${p.id}','${routeKey}')" title="Restore back to active maternal care list" style="color:#059669;border-color:#a7f3d0;">
+                        <i data-lucide="rotate-ccw"></i> Restore
+                      </button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Pages.deletePrenatal('${p.id}','${routeKey}')" title="Delete record permanently">
+                        <i data-lucide="trash-2"></i> Delete
+                      </button>
+                    ` : ''}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    if (window.lucide) lucide.createIcons();
+  },
+
+  restorePrenatal(patientId, routeKey) {
+    const all = State.cache.archivedPrenatal || [];
+    const p = all.find(x => x.id === patientId || String(x._id) === patientId);
+    const pName = p ? (p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim()) : 'this patient';
+
+    UI.confirm(
+      'Restore Maternal Patient',
+      `Restore "${pName}" back to the active maternal care list?`,
+      async () => {
+        try {
+          await API.put('/prenatal/' + patientId, { archived: false, status: 'Active' });
+          UI.toast(`Patient "${pName}" restored successfully to active maternal care.`, 'success');
+          // Reload archives list
+          const el = document.getElementById('main-content');
+          Pages._prenatalArchives(el, Auth.getSession(), routeKey);
+        } catch (err) {
+          UI.toast('Failed to restore patient: ' + err.message, 'error');
+        }
+      }
+    );
+  },
+
+  deletePrenatal(patientId, routeKey) {
+    const all = State.cache.archivedPrenatal || [];
+    const p = all.find(x => x.id === patientId || String(x._id) === patientId);
+    const pName = p ? (p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim()) : 'this record';
+
+    UI.confirm(
+      'Delete Maternal Record Permanently',
+      `Permanently delete "${pName}"? This will permanently remove all maternal clinical histories and visits. This action CANNOT be undone.`,
+      async () => {
+        try {
+          await API.delete('/prenatal/' + patientId);
+          UI.toast(`Record for "${pName}" permanently deleted.`, 'success');
+          const el = document.getElementById('main-content');
+          Pages._prenatalArchives(el, Auth.getSession(), routeKey);
+        } catch (err) {
+          UI.toast('Failed to delete record: ' + err.message, 'error');
+        }
+      },
+      'danger'
+    );
+  },
 
   async _prenatalList(el, session, routeKey, page) {
     State.prenatal.page = page;
@@ -23,7 +1135,7 @@ Object.assign(window.Pages, {
     const isRefresh = !!(tbody && footer);
 
     if (!isRefresh) {
-      el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1><p>Register and track prenatal patients, log check-up visits, and record deliveries.</p></div><div class="page-content"><div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      el.innerHTML = `<div class="page-header"><h1>Prenatal Care</h1><p>Register and track prenatal patients, log check-up visits, and record deliveries.</p></div><div class="page-content">${this._prenatalTabHeaderHtml('patients', routeKey)}<div class="section-header mb-16"><div></div><button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
       if (window.lucide) lucide.createIcons();
     }
 
@@ -81,13 +1193,10 @@ Object.assign(window.Pages, {
                     <td>${hasMaternalInfo ? `G${p.gravida || 1}P${p.para || 0}` : '—'}</td>
                     <td>${statusBadge}</td>
                     <td class="text-muted">${lastV ? fmtMDY(lastV.date) : 'None'}</td>
-                    <td>
-                      <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                        ${!hasMaternalInfo ? `<button class="btn btn-dark btn-sm" onclick="Pages.showEditPrenatalModal('${p.id}','${routeKey}', 2)" title="Complete maternal & obstetric info">+ Maternal Info</button>` : ''}
-                        <button class="btn btn-outline btn-sm" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')" title="View complete 7-section record">View</button>
-                        <button class="btn btn-outline btn-sm" onclick="Pages.showEditPrenatalModal('${p.id}','${routeKey}', 1)" title="Edit record">Edit</button>
-                        <button class="btn btn-danger btn-sm" onclick="Pages.archivePrenatal('${p.id}','${routeKey}')" title="Archive record">Archive</button>
-                      </div>
+                    <td style="white-space:nowrap;text-align:right;">
+                      <button class="btn btn-dark btn-sm" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')" title="View Complete Record">
+                        <i data-lucide="eye"></i> View
+                      </button>
                     </td>
                   </tr>`;
     }).join('') : `<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon">🤰</div><p>No maternal care records found</p></div></td></tr>`;
@@ -118,9 +1227,11 @@ Object.assign(window.Pages, {
         <p>Register and track prenatal patients, log check-up visits, and record deliveries.</p>
       </div>
       <div class="page-content">
+        ${this._prenatalTabHeaderHtml('patients', routeKey)}
         <div class="section-header mb-16">
           <div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-outline" onclick="Pages.showSchedulePrenatalVisitModal(null, '${routeKey}')" style="display:inline-flex;align-items:center;gap:6px;"><i data-lucide="calendar-plus"></i> Schedule Check-up</button>
             <button class="btn btn-outline" onclick="Pages.showMaternalReportModal('${routeKey}')"><i data-lucide="file-bar-chart"></i> Generate Report</button>
             <button class="btn btn-dark" onclick="Pages.showAddPrenatalModal('${routeKey}')"><i data-lucide="plus"></i> Register Patient</button>
           </div>
@@ -161,7 +1272,7 @@ Object.assign(window.Pages, {
                   <th>G/P</th>
                   <th>Status</th>
                   <th>Last Visit</th>
-                  <th>Actions</th>
+                  <th style="text-align:right;white-space:nowrap;">Actions</th>
                 </tr>
               </thead>
               <tbody id="prenatal-tbody">
@@ -623,8 +1734,20 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   // VIEW COMPLETE 7-SECTION MATERNAL CARE RECORD
   // ──────────────────────────────────────────────────────────────
-  showPrenatalDetail(patientId, routeKey) {
-    const p = State.cache.prenatal.find(x => x.id === patientId);
+  async showPrenatalDetail(patientId, routeKey) {
+    let p = (State.cache.prenatal || []).find(x => x.id === patientId || String(x._id) === patientId)
+      || (State.cache.archivedPrenatal || []).find(x => x.id === patientId || String(x._id) === patientId)
+      || (State.cache.allPrenatal || []).find(x => x.id === patientId || String(x._id) === patientId);
+    if (!p) {
+      try {
+        const res = await API.get('/prenatal/' + patientId);
+        p = res.record || res.patient || res;
+        if (p) p.id = p.id || String(p._id);
+      } catch (err) {
+        UI.toast('Patient not found.', 'error');
+        return;
+      }
+    }
     if (!p) { UI.toast('Patient not found.', 'error'); return; }
     const visits = p.visits && p.visits.length ? [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date)) : [];
     const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
@@ -637,6 +1760,7 @@ Object.assign(window.Pages, {
     const getPpChk = (lbl) => (p.postpartumCheckups || []).find(x => x.label === lbl) || {};
 
     UI.showModal(`
+      <div id="prenatal-detail-modal-root" data-prenatal-detail-id="${p.id || p._id}">
       <div class="modal-header">
         <div>
           <h3>${esc(displayName)}</h3>
@@ -654,16 +1778,63 @@ Object.assign(window.Pages, {
       ${p.highRisk ? `<div class="alert alert-danger" style="margin-bottom:14px;">⚠ <strong>High-Risk Case:</strong> ${esc(p.highRiskNote || 'Marked as high risk')}</div>` : ''}
       ${isPrenatalOverdue(p) && p.status !== 'Delivered' ? `<div class="alert alert-warning" style="margin-bottom:14px;">⏰ This patient is <strong>overdue</strong> for a prenatal check-up visit.</div>` : ''}
 
-      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;">
-        <button class="btn btn-outline btn-sm" onclick="Pages.exportPatientMaternalPDF('${p.id}')" title="Export individual patient clinical card"><i data-lucide="download"></i> Patient Card (PDF)</button>
-        ${!p.lmp ? `<button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditPrenatalModal('${p.id}','${routeKey}', 2),150)"><i data-lucide="plus"></i> Complete Maternal Record</button>` : ''}
-        ${p.lmp && p.status !== 'Delivered' ? `<button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Check-up Visit</button>` : ''}
-        ${p.lmp && p.status !== 'Delivered' ? `<button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showDeliveryModal('${p.id}','${routeKey}'),150)">Record Delivery</button>` : ''}
-        <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditPrenatalModal('${p.id}','${routeKey}', 1),150)"><i data-lucide="edit-3"></i> Edit Full Record</button>
-        <button class="btn btn-${p.highRisk ? 'danger' : 'outline'} btn-sm" onclick="Pages.handleHighRisk('${p.id}','${routeKey}')">${p.highRisk ? '✓ High-Risk (Remove)' : 'Mark High-Risk'}</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">
+        <button class="btn btn-dark btn-sm" onclick="Pages.exportPatientMaternalPDF('${p.id}')" title="Download Official Patient Maternal Health Card (PDF)" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:600;">
+          <i data-lucide="printer"></i> Print / Download Card (PDF)
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditPrenatalModal('${p.id}','${routeKey}', 1),150)" title="Edit Patient &amp; Maternal Record" style="font-weight:600;">
+          <i data-lucide="edit-3"></i> Edit Record
+        </button>
+        ${!p.lmp ? `
+          <button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditPrenatalModal('${p.id}','${routeKey}', 2),150)" title="Complete maternal &amp; obstetric info">
+            <i data-lucide="file-plus"></i> Complete Maternal Info
+          </button>
+        ` : ''}
+        ${p.lmp && p.status !== 'Delivered' ? `
+          <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)" title="Log prenatal check-up visit">
+            <i data-lucide="clipboard-check"></i> Log Visit
+          </button>
+        ` : ''}
+        ${p.status !== 'Delivered' ? `
+          <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showSchedulePrenatalVisitModal('${p.id}','${routeKey}'),150)" title="Schedule check-up appointment">
+            <i data-lucide="calendar"></i> Schedule
+          </button>
+        ` : ''}
+        ${p.nextVisitDate ? `
+          <button class="btn btn-outline btn-sm" onclick="Pages.addToGoogleCalendarPrenatal('${p.id}')" style="color:#0284c7;border-color:#bae6fd;" title="Add to Google Calendar &amp; set reminder">
+            <i data-lucide="bell-ring"></i> G-Calendar
+          </button>
+        ` : ''}
+        ${p.lmp && p.status !== 'Delivered' ? `
+          <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showDeliveryModal('${p.id}','${routeKey}'),150)" title="Record delivery outcome">
+            <i data-lucide="baby"></i> Delivery
+          </button>
+        ` : ''}
+        <button class="btn btn-${p.highRisk ? 'danger' : 'outline'} btn-sm" onclick="Pages.handleHighRisk('${p.id}','${routeKey}')" title="Toggle high-risk classification">
+          ${p.highRisk ? '✓ High-Risk' : 'Mark High-Risk'}
+        </button>
+        <button class="btn btn-outline btn-sm" style="color:#ef4444;border-color:#fca5a5;margin-left:auto;" onclick="UI.closeModal();Pages.archivePrenatal('${p.id}','${routeKey}')" title="Archive Patient">
+          <i data-lucide="archive"></i> Archive
+        </button>
       </div>
 
       <div style="max-height:65vh;overflow-y:auto;padding-right:4px;">
+
+        <!-- Upcoming Appointment & Schedule Card -->
+        <div class="form-section-card" style="border-left:4px solid #0f766e;background:#f0fdfa;margin-bottom:12px;">
+          <div class="form-section-header" style="display:flex;justify-content:space-between;align-items:center;background:transparent;border-bottom:1px solid #ccfbf1;padding-bottom:6px;">
+            <div style="color:#0f766e;font-weight:700;"><i data-lucide="calendar" style="width:16px;height:16px;display:inline-block;vertical-align:middle;"></i> Upcoming Check-up Appointment Schedule</div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${p.nextVisitDate ? `<button type="button" class="btn btn-outline btn-sm" style="color:#0284c7;border-color:#bae6fd;padding:2px 8px;font-size:0.75rem;" onclick="Pages.addToGoogleCalendarPrenatal('${p.id}')"><i data-lucide="bell-ring"></i> G-Calendar Reminder</button>` : ''}
+              ${p.status !== 'Delivered' ? `<button class="btn btn-dark btn-sm" style="background:#0f766e;color:#fff;padding:2px 8px;font-size:0.75rem;" onclick="UI.closeModal();setTimeout(()=>Pages.showSchedulePrenatalVisitModal('${p.id}','${routeKey}'),150)">Manage Schedule</button>` : ''}
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:10px;font-size:0.83rem;margin-top:8px;">
+            <div><span class="text-muted">Target / Booked Date:</span> <strong style="color:#0f766e;">${p.nextVisitDate ? fmtMDY(p.nextVisitDate) : '<span class="text-muted">Not explicitly scheduled</span>'}</strong></div>
+            <div><span class="text-muted">Milestone Target:</span> <strong>${esc(p.targetVisitLabel || 'Routine Clinical Follow-up')}</strong></div>
+            <div style="grid-column:1/-1;"><span class="text-muted">Directives / Reminders:</span> <strong>${esc(p.scheduledVisitNotes || 'None recorded')}</strong></div>
+          </div>
+        </div>
         
         <!-- 1. Client Information -->
         <div class="form-section-card">
@@ -727,21 +1898,67 @@ Object.assign(window.Pages, {
             </div>
           </div>
 
-          <div style="font-weight:600;font-size:0.82rem;margin-bottom:6px;">Prenatal Check-up Visits History (${visits.length})</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <div style="font-weight:700;font-size:0.85rem;color:var(--text-primary);">
+              Prenatal Check-up Visits &amp; Clinical Progress Log (${visits.length})
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Pages.exportPatientMaternalPDF('${p.id}')" style="font-size:0.75rem;">
+              <i data-lucide="download"></i> Download Patient Card (PDF)
+            </button>
+          </div>
           ${visits.length ? `
             <div style="overflow-x:auto;">
-              <table style="font-size:0.8rem;width:100%;">
-                <thead><tr><th>Date</th><th>Trimester</th><th>AOG</th><th>BP</th><th>Weight</th><th>FH</th><th>FHR</th><th>Remarks</th></tr></thead>
-                <tbody>${visits.map(v => `<tr>
-                  <td>${fmtMDY(v.date)}</td>
-                  <td>${v.trimester ? v.trimester + ' Trim' : '—'}</td>
-                  <td>${v.aog ? v.aog + ' wks' : '—'}</td>
-                  <td>${v.bp || '—'}</td>
-                  <td>${v.weight ? v.weight + ' kg' : '—'}</td>
-                  <td>${v.fundalHeight ? v.fundalHeight + ' cm' : '—'}</td>
-                  <td>${v.fhr ? v.fhr + ' bpm' : '—'}</td>
-                  <td class="text-muted">${esc(v.remarks || '—')}</td>
-                </tr>`).join('')}</tbody>
+              <table style="font-size:0.78rem;width:100%;">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Trimester</th>
+                    <th>AOG</th>
+                    <th>BP</th>
+                    <th>Weight</th>
+                    <th>FH</th>
+                    <th>FHT</th>
+                    <th>Presentation</th>
+                    <th>Supplements / TT</th>
+                    <th>Examiner</th>
+                    <th>Findings &amp; Remarks</th>
+                  </tr>
+                </thead>
+                <tbody>${visits.map((v, idx) => {
+                  const suppList = [];
+                  if (v.ironFolicTablets) suppList.push(`<span class="badge badge-info" style="font-size:0.65rem;">IFA: ${v.ironFolicTablets}t</span>`);
+                  if (v.calciumTablets) suppList.push(`<span class="badge badge-info" style="font-size:0.65rem;">Ca: ${v.calciumTablets}t</span>`);
+                  if (v.iodineGiven) suppList.push(`<span class="badge badge-active" style="font-size:0.65rem;">Iodine</span>`);
+                  if (v.dewormingGiven) suppList.push(`<span class="badge badge-active" style="font-size:0.65rem;">Deworm</span>`);
+                  if (v.tetanusDose) suppList.push(`<span class="badge badge-delivered" style="font-size:0.65rem;">${esc(v.tetanusDose)}</span>`);
+                  const suppHtml = suppList.length ? suppList.join(' ') : '<span class="text-muted">—</span>';
+                  const aogVal = v.aog || v.aogWeeks;
+                  const wtVal = v.weight || v.weightKg;
+                  const fhVal = v.fundalHeight || v.fundicHeightCm || v.fundicHeight;
+                  const fhrVal = v.fhr || v.fetalHeartTone || v.fetalHeartRate;
+                  const remVal = v.remarks || v.findings || '—';
+                  const provVal = v.givenBy || v.attendant || 'Midwife';
+
+                  return `<tr>
+                    <td><strong>${idx + 1}</strong></td>
+                    <td><strong>${fmtMDY(v.date)}</strong></td>
+                    <td>${v.trimester ? v.trimester + ' Trim' : '—'}</td>
+                    <td>${aogVal ? aogVal + ' wks' : '—'}</td>
+                    <td><strong style="color:${v.bp && (v.bp.startsWith('14') || v.bp.startsWith('15')) ? '#dc2626' : 'inherit'};">${v.bp || '—'}</strong></td>
+                    <td>${wtVal ? wtVal + ' kg' : '—'}</td>
+                    <td>${fhVal ? fhVal + ' cm' : '—'}</td>
+                    <td>${fhrVal ? fhrVal + ' bpm' : '—'}</td>
+                    <td><span class="badge badge-outline" style="font-size:0.7rem;">${esc(v.presentation || 'Cephalic')}</span></td>
+                    <td>${suppHtml}</td>
+                    <td style="font-size:0.75rem;">${esc(provVal)}</td>
+                    <td style="max-width:200px;">
+                      <div>${esc(remVal)}</div>
+                      ${v.dangerSigns && v.dangerSigns !== 'None' ? `<div style="color:#dc2626;font-size:0.72rem;font-weight:600;">⚠️ ${esc(v.dangerSigns)}</div>` : ''}
+                      ${v.nextVisitDate ? `<div class="text-muted" style="font-size:0.7rem;">Next: ${fmtMDY(v.nextVisitDate)}</div>` : ''}
+                    </td>
+                  </tr>`;
+                }).join('')}</tbody>
               </table>
             </div>` : '<p class="text-muted" style="font-size:0.8rem;">No check-up visits logged yet.</p>'}
         </div>
@@ -805,6 +2022,7 @@ Object.assign(window.Pages, {
           ${p.remarks ? `<div style="font-size:0.8rem;"><strong>Remarks:</strong> ${esc(p.remarks)}</div>` : ''}
         </div>
 
+      </div>
       </div>
     `, { size: 'xl' });
   },
@@ -1240,37 +2458,198 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   // LOG PRENATAL CHECK-UP VISIT
   // ──────────────────────────────────────────────────────────────
-  showLogVisitModal(patientId, routeKey) {
-    const p = State.cache.prenatal.find(x => x.id === patientId);
+  async showLogVisitModal(patientId, routeKey) {
+    let p = (State.cache.prenatal || []).find(x => x.id === patientId || String(x._id) === patientId)
+      || (State.cache.archivedPrenatal || []).find(x => x.id === patientId || String(x._id) === patientId)
+      || (State.cache.allPrenatal || []).find(x => x.id === patientId || String(x._id) === patientId);
+    if (!p) {
+      try {
+        const res = await API.get('/prenatal/' + patientId);
+        p = res.record || res.patient || res;
+        if (p) p.id = p.id || String(p._id);
+      } catch (err) {
+        UI.toast('Patient not found.', 'error');
+        return;
+      }
+    }
     if (!p) return;
+
+    const session = Auth.getSession() || {};
+    const defaultExaminer = session.name || session.username || 'Rural Health Midwife';
+    const cfg = Pages.getPrenatalScheduleConfig();
+    const curAog = p.lmp ? calcAOG(p.lmp) : 0;
+    let nextWeeks = cfg.tri1IntervalWeeks || 4;
+    let targetMilestone = 'Visit 2 (14–27 wks Anatomy)';
+    if (curAog >= 36) { nextWeeks = cfg.termIntervalWeeks || 1; targetMilestone = 'Visit 4+ (36+ wks Pre-delivery)'; }
+    else if (curAog >= 28) { nextWeeks = cfg.tri3IntervalWeeks || 2; targetMilestone = 'Visit 3 (28–36 wks Monitoring)'; }
+    else if (curAog >= 14) { nextWeeks = cfg.tri2IntervalWeeks || 4; targetMilestone = 'Visit 2 (14–27 wks Anatomy)'; }
+    if (p.highRisk) nextWeeks = Math.min(nextWeeks, cfg.highRiskIntervalWeeks || 1);
+    const suggestedNextDate = new Date(Date.now() + nextWeeks * 7 * 86400000).toISOString().split('T')[0];
+
     UI.showModal(`
-      <div class="modal-header"><h3>Log Prenatal Visit — ${esc(p.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
-      <form onsubmit="Pages.addVisit(event,'${p.id}','${routeKey}')" novalidate>
-        <div class="form-row-3">
-          <div class="form-group"><label>Visit Date (Format: mm/dd/yy) *</label><input type="date" class="form-control" id="lv-date" value="${todayStr()}" required max="${todayStr()}"></div>
-          <div class="form-group"><label>Trimester *</label>
-            <select class="form-control" id="lv-trimester" required>
-              <option value="1st">1st Trimester</option>
-              <option value="2nd">2nd Trimester</option>
-              <option value="3rd">3rd Trimester</option>
-            </select>
+      <div class="modal-header">
+        <div>
+          <h3>Log Prenatal Check-up Visit — ${esc(p.name)}</h3>
+          <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">
+            FSN: <strong>${esc(p.familySerialNo || '—')}</strong> &middot; Current AOG: <strong>${curAog ? curAog + ' wks' : '—'}</strong> &middot; Gravida: <strong>${p.gravida || 1}</strong> &middot; Para: <strong>${p.para || 0}</strong>
           </div>
-          <div class="form-group"><label>AOG (weeks) *</label><input type="number" class="form-control" id="lv-aog" value="${calcAOG(p.lmp)}" required min="0" max="45"></div>
         </div>
-        <div class="form-row">
-          <div class="form-group"><label>Blood Pressure *</label><input type="text" class="form-control" id="lv-bp" required placeholder="120/80"></div>
-          <div class="form-group"><label>Weight (kg) *</label><input type="number" class="form-control" id="lv-weight" required step="0.1" min="30" max="150" placeholder="55.0"></div>
+        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+      </div>
+      <form onsubmit="Pages.addVisit(event,'${p.id || p._id}','${routeKey}')" novalidate style="max-height:75vh;overflow-y:auto;padding-right:4px;">
+        
+        <!-- SECTION 1: VISIT & MATERNAL VITALS -->
+        <div style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;">
+          <div style="font-weight:600;font-size:0.82rem;color:#0f766e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <i data-lucide="activity"></i> 1. Visit Date, Trimester &amp; Maternal Vitals
+          </div>
+          <div class="form-row-3">
+            <div class="form-group mb-8">
+              <label>Visit Date *</label>
+              <input type="date" class="form-control" id="lv-date" value="${todayStr()}" required max="${todayStr()}">
+            </div>
+            <div class="form-group mb-8">
+              <label>Trimester *</label>
+              <select class="form-control" id="lv-trimester" required>
+                <option value="1st" ${curAog < 14 ? 'selected' : ''}>1st Trimester (&lt; 14 wks)</option>
+                <option value="2nd" ${curAog >= 14 && curAog < 28 ? 'selected' : ''}>2nd Trimester (14–27 wks)</option>
+                <option value="3rd" ${curAog >= 28 ? 'selected' : ''}>3rd Trimester (≥ 28 wks)</option>
+              </select>
+            </div>
+            <div class="form-group mb-8">
+              <label>AOG (weeks) *</label>
+              <input type="number" class="form-control" id="lv-aog" value="${curAog}" required min="0" max="45" placeholder="e.g. 24">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group mb-8">
+              <label>Blood Pressure (mmHg) *</label>
+              <input type="text" class="form-control" id="lv-bp" required placeholder="120/80">
+            </div>
+            <div class="form-group mb-8">
+              <label>Weight (kg) *</label>
+              <input type="number" class="form-control" id="lv-weight" required step="0.1" min="30" max="150" placeholder="55.0">
+            </div>
+          </div>
         </div>
-        <div class="form-row">
-          <div class="form-group"><label>Fundal Height (cm) *</label><input type="number" class="form-control" id="lv-fh" required min="0" max="50" placeholder="20"></div>
-          <div class="form-group"><label>Fetal Heart Rate (bpm) *</label><input type="number" class="form-control" id="lv-fhr" required min="80" max="220" placeholder="140"></div>
+
+        <!-- SECTION 2: OBSTETRIC & FETAL ASSESSMENT -->
+        <div style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;">
+          <div style="font-weight:600;font-size:0.82rem;color:#0f766e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <i data-lucide="heart"></i> 2. Obstetric &amp; Fetal Assessment
+          </div>
+          <div class="form-row-3">
+            <div class="form-group mb-8">
+              <label>Fundal Height (cm) *</label>
+              <input type="number" class="form-control" id="lv-fh" required min="0" max="50" placeholder="22">
+            </div>
+            <div class="form-group mb-8">
+              <label>Fetal Heart Rate (bpm) *</label>
+              <input type="number" class="form-control" id="lv-fhr" required min="60" max="220" placeholder="140">
+            </div>
+            <div class="form-group mb-8">
+              <label>Fetal Presentation</label>
+              <select class="form-control" id="lv-presentation">
+                <option value="Cephalic" selected>Cephalic / Vertex</option>
+                <option value="Breech">Breech</option>
+                <option value="Transverse">Transverse Lie</option>
+                <option value="Floating">Floating / Not Engaged</option>
+                <option value="Engaged">Engaged</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group mb-8">
+              <label>Danger Signs &amp; Clinical Alerts</label>
+              <select class="form-control" id="lv-danger-signs">
+                <option value="None" selected>None / Normal</option>
+                <option value="Vaginal bleeding / Spotting">Vaginal bleeding / Spotting</option>
+                <option value="Severe headache / Blurring of vision">Severe headache / Blurring of vision</option>
+                <option value="High BP / Pre-eclampsia warning (≥140/90)">High BP / Pre-eclampsia warning (≥140/90)</option>
+                <option value="Severe abdominal / epigastric pain">Severe abdominal / epigastric pain</option>
+                <option value="Severe pedal or facial edema">Severe pedal or facial edema</option>
+                <option value="Decreased or absent fetal movements">Decreased or absent fetal movements</option>
+                <option value="Premature rupture of membranes (leaking fluid)">Premature rupture of membranes (leaking fluid)</option>
+                <option value="Persistent fever / chills">Persistent fever / chills</option>
+                <option value="Persistent vomiting / dehydration">Persistent vomiting / dehydration</option>
+              </select>
+            </div>
+            <div class="form-group mb-8">
+              <label>Attending Examiner / Health Worker *</label>
+              <input type="text" class="form-control" id="lv-given-by" value="${esc(defaultExaminer)}" required placeholder="e.g. Maria Clara, RHM">
+            </div>
+          </div>
         </div>
-        <div class="form-group"><label>Remarks / Notes</label><textarea class="form-control" id="lv-remarks" rows="2" placeholder="Any clinical observations, advice given…"></textarea></div>
+
+        <!-- SECTION 3: MICRONUTRIENT SUPPLEMENTS & IMMUNIZATION DISPENSED -->
+        <div style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;">
+          <div style="font-weight:600;font-size:0.82rem;color:#0f766e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <i data-lucide="pill"></i> 3. Supplements &amp; Vaccines Dispensed During This Visit
+          </div>
+          <div class="form-row-3">
+            <div class="form-group mb-8">
+              <label>Iron Folic Acid (tablets)</label>
+              <input type="number" class="form-control" id="lv-ifa-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
+            </div>
+            <div class="form-group mb-8">
+              <label>Calcium Carbonate (tablets)</label>
+              <input type="number" class="form-control" id="lv-calc-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
+            </div>
+            <div class="form-group mb-8">
+              <label>Tetanus Toxoid / Td Dose</label>
+              <select class="form-control" id="lv-td-dose">
+                <option value="">None Given</option>
+                <option value="Td1/TT1">Td1 / TT1</option>
+                <option value="Td2/TT2">Td2 / TT2</option>
+                <option value="Td3/TT3">Td3 / TT3</option>
+                <option value="Td4/TT4">Td4 / TT4</option>
+                <option value="Td5/TT5">Td5 / TT5</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:18px;margin-top:6px;flex-wrap:wrap;font-size:0.83rem;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="lv-iodine-chk"> <span>Iodine Capsule Dispensed (1st Visit)</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="lv-deworm-chk"> <span>Deworming Tablet Given (2nd / 3rd Trim)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- SECTION 4: CLINICAL FINDINGS & REMARKS -->
+        <div class="form-group mb-12">
+          <label>Clinical Findings, Diagnosis &amp; Management Notes</label>
+          <textarea class="form-control" id="lv-remarks" rows="2" placeholder="e.g. Normal fetal heart rate and growth. Advised on adequate hydration, balanced diet, and danger sign precautions."></textarea>
+        </div>
+
+        <!-- SECTION 5: NEXT CHECK-UP APPOINTMENT SCHEDULING -->
+        <div style="background:#f0fdf4;padding:12px 14px;border-radius:8px;border:1px solid #bbf7d0;margin-bottom:14px;">
+          <div style="font-weight:600;font-size:0.84rem;color:#166534;display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <i data-lucide="calendar"></i> Next Check-up Appointment Schedule (Recommended: +${nextWeeks} wks)
+          </div>
+          <div class="form-row">
+            <div class="form-group mb-8">
+              <label style="font-size:0.8rem;">Next Visit Date</label>
+              <input type="date" class="form-control" id="lv-next-date" value="${p.nextVisitDate || suggestedNextDate}" min="${todayStr()}">
+            </div>
+            <div class="form-group mb-8">
+              <label style="font-size:0.8rem;">Target Milestone</label>
+              <input type="text" class="form-control" id="lv-next-label" value="${esc(p.targetVisitLabel || targetMilestone)}">
+            </div>
+          </div>
+          <div class="form-group mb-0">
+            <label style="font-size:0.8rem;">Directives / Reminders for Next Visit</label>
+            <input type="text" class="form-control" id="lv-next-notes" value="${esc(p.scheduledVisitNotes || '')}" placeholder="e.g. Bring laboratory urinalysis and ultrasound result">
+          </div>
+        </div>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark">Save Visit Log</button>
+          <button type="submit" class="btn btn-dark"><i data-lucide="calendar-check"></i> Save Visit &amp; Schedule</button>
         </div>
       </form>`);
+    if (window.lucide) lucide.createIcons();
   },
 
   async addVisit(e, patientId, routeKey) {
@@ -1278,25 +2657,82 @@ Object.assign(window.Pages, {
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
+    const session = Auth.getSession() || {};
+    const aogVal = parseInt(document.getElementById('lv-aog').value) || 0;
+    const wtVal = parseFloat(document.getElementById('lv-weight').value) || 0;
+    const fhVal = parseInt(document.getElementById('lv-fh').value) || 0;
+    const fhrVal = parseInt(document.getElementById('lv-fhr').value) || 0;
+    const ifaTabs = parseInt(document.getElementById('lv-ifa-tabs')?.value) || 0;
+    const calcTabs = parseInt(document.getElementById('lv-calc-tabs')?.value) || 0;
+    const iodineGiven = !!document.getElementById('lv-iodine-chk')?.checked;
+    const dewormingGiven = !!document.getElementById('lv-deworm-chk')?.checked;
+    const tetanusDose = document.getElementById('lv-td-dose')?.value || '';
+    const presentation = document.getElementById('lv-presentation')?.value || 'Cephalic';
+    const dangerSigns = document.getElementById('lv-danger-signs')?.value || 'None';
+    const givenBy = document.getElementById('lv-given-by')?.value.trim() || session.name || session.username || 'Rural Health Midwife';
+    const remarks = document.getElementById('lv-remarks')?.value.trim() || '';
+
+    const nextVisitDate = document.getElementById('lv-next-date')?.value || '';
+    const targetVisitLabel = document.getElementById('lv-next-label')?.value || '';
+    const scheduledVisitNotes = document.getElementById('lv-next-notes')?.value || '';
+
     const visitData = {
       date: document.getElementById('lv-date').value,
       trimester: document.getElementById('lv-trimester').value,
-      aog: parseInt(document.getElementById('lv-aog').value),
+      aog: aogVal,
+      aogWeeks: aogVal,
       bp: document.getElementById('lv-bp').value.trim(),
-      weight: parseFloat(document.getElementById('lv-weight').value),
-      fundalHeight: parseInt(document.getElementById('lv-fh').value),
-      fhr: parseInt(document.getElementById('lv-fhr').value),
-      remarks: document.getElementById('lv-remarks').value.trim(),
+      weight: wtVal,
+      weightKg: wtVal,
+      fundalHeight: fhVal,
+      fundicHeightCm: fhVal,
+      fhr: fhrVal,
+      fetalHeartTone: fhrVal,
+      presentation,
+      dangerSigns,
+      givenBy,
+      ironFolicTablets: ifaTabs,
+      calciumTablets: calcTabs,
+      iodineGiven,
+      dewormingGiven,
+      tetanusDose,
+      remarks,
+      findings: remarks,
+      nextVisitDate,
+      targetVisitLabel,
+      scheduledVisitNotes
     };
 
     try {
-      await API.post('/prenatal/' + patientId + '/visits', visitData);
+      const res = await API.post('/prenatal/' + patientId + '/visits', visitData);
+      
+      // Update local cache record if present
+      const updatedPatient = res.record || res.patient;
+      if (updatedPatient) {
+        updatedPatient.id = updatedPatient.id || String(updatedPatient._id);
+        const updateInList = (list) => {
+          if (!list) return;
+          const idx = list.findIndex(x => x.id === patientId || String(x._id) === String(patientId));
+          if (idx !== -1) list[idx] = { ...list[idx], ...updatedPatient };
+        };
+        updateInList(State.cache.prenatal);
+        updateInList(State.cache.archivedPrenatal);
+        updateInList(State.cache.allPrenatal);
+      }
+
       UI.closeModal();
-      UI.toast('Check-up visit logged!', 'success');
-      await Pages._prenatalList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.prenatal.page);
+      UI.toast('Check-up visit logged and record updated!', 'success');
+
+      // Refresh view: if detail view was open, reload detail modal; otherwise reload list
+      if (document.getElementById('prenatal-detail-modal-root') || document.querySelector('[data-prenatal-detail-id]')) {
+        await Pages.showPrenatalDetail(patientId, routeKey);
+      } else {
+        const el = document.getElementById('main-content');
+        Pages.prenatalPage(el, session, routeKey);
+      }
     } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit Log'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
     }
   },
 
@@ -2107,7 +3543,19 @@ Object.assign(window.Pages, {
   },
 
   async exportPatientMaternalPDF(patientId) {
-    const p = State.cache.prenatal.find(x => x.id === patientId);
+    let p = (State.cache.prenatal || []).find(x => x.id === patientId || String(x._id) === patientId)
+      || (State.cache.archivedPrenatal || []).find(x => x.id === patientId || String(x._id) === patientId)
+      || (State.cache.allPrenatal || []).find(x => x.id === patientId || String(x._id) === patientId);
+    if (!p) {
+      try {
+        const res = await API.get('/prenatal/' + patientId);
+        p = res.record || res.patient || res;
+        if (p) p.id = p.id || String(p._id);
+      } catch (err) {
+        UI.toast('Patient not found.', 'error');
+        return;
+      }
+    }
     if (!p) { UI.toast('Patient not found.', 'error'); return; }
     if (!window.jspdf) { UI.toast('PDF library not loaded.', 'error'); return; }
 
@@ -2123,53 +3571,54 @@ Object.assign(window.Pages, {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100);
-    doc.text('Republic of the Philippines · Department of Health', 14, 12);
+    doc.text('Republic of the Philippines · Department of Health', 12, 12);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.setTextColor(15, 23, 42);
-    doc.text(healthCenter.toUpperCase(), 14, 18);
+    doc.text(healthCenter.toUpperCase(), 12, 18);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(71, 85, 105);
-    doc.text(`${barangay}${municipality ? ', ' + municipality : ''}`, 14, 23);
+    doc.text(`${barangay}${municipality ? ', ' + municipality : ''}`, 12, 23);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(13, 115, 119);
-    doc.text('INDIVIDUAL MATERNAL HEALTH & CLINICAL SUMMARY RECORD', 14, 29);
-    doc.line(14, 32, 196, 32);
+    doc.text('INDIVIDUAL MATERNAL HEALTH & CLINICAL SUMMARY RECORD', 12, 29);
+    doc.setDrawColor(203, 213, 225);
+    doc.line(12, 32, 198, 32);
 
     // Patient overview card
     doc.setFillColor(248, 250, 252);
-    doc.roundedRect(14, 35, 182, 38, 2, 2, 'F');
-    doc.rect(14, 35, 182, 38, 'S');
+    doc.roundedRect(12, 35, 186, 38, 2, 2, 'F');
+    doc.rect(12, 35, 186, 38, 'S');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text(displayName.toUpperCase(), 18, 42);
+    doc.text(displayName.toUpperCase(), 16, 42);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.2);
     doc.setTextColor(51, 65, 85);
-    doc.text(`Family Serial No.: ${p.familySerialNo || '—'}`, 18, 48);
-    doc.text(`Age: ${p.age || '—'} (${p.ageCategory || '—'})`, 18, 53);
-    doc.text(`Address / Purok: ${p.address || '—'}`, 18, 58);
-    doc.text(`Barangay: ${barangay}`, 18, 63);
-    doc.text(`Registration Date: ${fmtMDY(p.dateOfRegistration || p.createdAt)}`, 18, 68);
+    doc.text(`Family Serial No.: ${p.familySerialNo || '—'}`, 16, 48);
+    doc.text(`Age: ${p.age || '—'} (${p.ageCategory || '—'})`, 16, 53);
+    doc.text(`Address / Purok: ${p.address || '—'}`, 16, 58);
+    doc.text(`Barangay: ${barangay || 'Local Barangay'}`, 16, 63);
+    doc.text(`Registration Date: ${fmtMDY(p.dateOfRegistration || p.createdAt)}`, 16, 68);
 
-    doc.text(`Status: ${p.status || 'Active'}`, 110, 48);
-    doc.text(`High-Risk Case: ${p.highRisk ? 'YES - ' + (p.highRiskNote || 'Marked') : 'No'}`, 110, 53);
-    doc.text(`LMP: ${fmtMDY(p.lmp)}`, 110, 58);
-    doc.text(`EDC / EDD: ${fmtMDY(p.edc || p.edd)}`, 110, 63);
-    doc.text(`AOG: ${p.status !== 'Delivered' ? (p.lmp ? calcAOG(p.lmp) + ' wks' : '—') : 'Delivered'} | Gravida: ${p.gravida || 1} | Para: ${p.para || 0}`, 110, 68);
+    doc.text(`Status: ${p.status || 'Active'}`, 108, 48);
+    doc.text(`High-Risk Case: ${p.highRisk ? 'YES - ' + (p.highRiskNote || 'Marked') : 'No'}`, 108, 53);
+    doc.text(`LMP: ${fmtMDY(p.lmp)}`, 108, 58);
+    doc.text(`EDC / EDD: ${fmtMDY(p.edc || p.edd)}`, 108, 63);
+    doc.text(`AOG: ${p.status !== 'Delivered' ? (p.lmp ? calcAOG(p.lmp) + ' wks' : '—') : 'Delivered'} | Gravida: ${p.gravida || 1} | Para: ${p.para || 0}`, 108, 68);
 
-    let curY = 78;
+    let curY = 77;
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(8.8);
     doc.setTextColor(15, 23, 42);
-    doc.text('CLINICAL CARE, SUPPLEMENTATION & SCREENING', 14, curY);
-    curY += 4;
+    doc.text('CLINICAL CARE, SUPPLEMENTATION & SCREENING', 12, curY);
+    curY += 3;
 
     const suppData = [
       ['Nutritional BMI (1st Trim)', p.nutritionalAssessmentBMI || '—', 'Iodine Capsules (1st Visit)', p.iodineCapsuleDate ? fmtMDY(p.iodineCapsuleDate) : '—'],
@@ -2182,24 +3631,24 @@ Object.assign(window.Pages, {
       startY: curY,
       body: suppData,
       theme: 'plain',
-      styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+      styles: { fontSize: 7.5, cellPadding: 1.8, textColor: [30, 41, 59] },
       columnStyles: {
-        0: { fontStyle: 'bold', cellWidth: 46 },
+        0: { fontStyle: 'bold', cellWidth: 47 },
         1: { cellWidth: 46 },
-        2: { fontStyle: 'bold', cellWidth: 46 },
-        3: { cellWidth: 44 }
+        2: { fontStyle: 'bold', cellWidth: 47 },
+        3: { cellWidth: 46 }
       },
-      margin: { left: 14, right: 14 }
+      margin: { left: 12, right: 12 }
     });
 
-    curY = doc.lastAutoTable.finalY + 6;
+    curY = doc.lastAutoTable.finalY + 5;
 
     const del = p.delivery || {};
     if (p.status === 'Delivered' || del.outcome || del.deliveryDate) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.text('DELIVERY & POSTPARTUM OUTCOME', 14, curY);
-      curY += 4;
+      doc.setFontSize(8.8);
+      doc.text('DELIVERY & POSTPARTUM OUTCOME', 12, curY);
+      curY += 3;
       doc.autoTable({
         startY: curY,
         body: [
@@ -2207,68 +3656,128 @@ Object.assign(window.Pages, {
           ['Type of Delivery', del.deliveryType || del.type || '—', 'Baby Sex & Birth Weight', `${del.sex || '—'} / ${del.birthWeight || '—'}`]
         ],
         theme: 'plain',
-        styles: { fontSize: 8, cellPadding: 2 },
+        styles: { fontSize: 7.5, cellPadding: 1.8 },
         columnStyles: {
-          0: { fontStyle: 'bold', cellWidth: 46 },
+          0: { fontStyle: 'bold', cellWidth: 47 },
           1: { cellWidth: 46 },
-          2: { fontStyle: 'bold', cellWidth: 46 },
-          3: { cellWidth: 44 }
+          2: { fontStyle: 'bold', cellWidth: 47 },
+          3: { cellWidth: 46 }
         },
-        margin: { left: 14, right: 14 }
+        margin: { left: 12, right: 12 }
       });
-      curY = doc.lastAutoTable.finalY + 6;
+      curY = doc.lastAutoTable.finalY + 5;
     }
 
-    const visits = (p.visits || []).filter(v => v && v.date);
+    const visits = (p.visits || []).filter(v => v && v.date).sort((a,b) => new Date(a.date) - new Date(b.date));
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.text(`PRENATAL CHECK-UP VISITS LOG (${visits.length})`, 14, curY);
+    doc.setFontSize(8.8);
+    doc.text(`PRENATAL CHECK-UP VISITS LOG (${visits.length})`, 12, curY);
     curY += 3;
 
     if (visits.length) {
-      const vHeaders = ['#', 'Date', 'Trim', 'AOG (wks)', 'BP', 'Wt (kg)', 'Fundal Ht', 'FHR (bpm)', 'Clinical Remarks'];
-      const vRows = visits.map((v, i) => [
-        i + 1,
-        fmtMDY(v.date),
-        v.trimester || '—',
-        v.aog || '—',
-        v.bp || '—',
-        v.weight ? `${v.weight} kg` : '—',
-        v.fundalHeight ? `${v.fundalHeight} cm` : '—',
-        v.fhr ? `${v.fhr} bpm` : '—',
-        v.remarks || '—'
-      ]);
+      const vHeaders = ['#', 'Date', 'Trim / AOG', 'BP', 'Weight', 'FH / FHR', 'Presentation', 'Supplements & TT Given', 'Examiner', 'Clinical Findings, Alerts & Next Schedule'];
+      const vRows = visits.map((v, i) => {
+        const aogVal = v.aog || v.aogWeeks;
+        const wtVal = v.weight || v.weightKg;
+        const fhVal = v.fundalHeight || v.fundicHeightCm || v.fundicHeight;
+        const fhrVal = v.fhr || v.fetalHeartTone || v.fetalHeartRate;
+        const provVal = v.givenBy || v.attendant || 'Midwife';
+        
+        const supp = [];
+        if (v.ironFolicTablets) supp.push(`IFA: ${v.ironFolicTablets}t`);
+        if (v.calciumTablets) supp.push(`Ca: ${v.calciumTablets}t`);
+        if (v.iodineGiven) supp.push(`Iodine ✓`);
+        if (v.dewormingGiven) supp.push(`Deworm ✓`);
+        if (v.tetanusDose) supp.push(v.tetanusDose);
+        const suppText = supp.length ? supp.join('\n') : '—';
+
+        let clinicalNotes = (v.remarks || v.findings || 'Routine check-up').trim();
+        if (v.dangerSigns && v.dangerSigns !== 'None') {
+          clinicalNotes += `\n⚠️ Alert: ${v.dangerSigns}`;
+        }
+        if (v.nextVisitDate) {
+          clinicalNotes += `\nNext: ${fmtMDY(v.nextVisitDate)}${v.targetVisitLabel ? ' (' + v.targetVisitLabel + ')' : ''}`;
+        }
+
+        return [
+          i + 1,
+          fmtMDY(v.date),
+          `${v.trimester ? v.trimester + ' Trim' : '—'}\n${aogVal ? aogVal + ' wks' : '—'}`,
+          v.bp || '—',
+          wtVal ? `${wtVal} kg` : '—',
+          `FH: ${fhVal ? fhVal + 'cm' : '—'}\nFHR: ${fhrVal ? fhrVal + 'bpm' : '—'}`,
+          v.presentation || 'Cephalic',
+          suppText,
+          provVal,
+          clinicalNotes
+        ];
+      });
 
       doc.autoTable({
         startY: curY,
         head: [vHeaders],
         body: vRows,
         theme: 'striped',
-        styles: { fontSize: 7.5, cellPadding: 2.5 },
-        headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
-        margin: { left: 14, right: 14 }
+        styles: { fontSize: 6.8, cellPadding: 2, overflow: 'linebreak', textColor: [15, 23, 42] },
+        headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold', fontSize: 6.8 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 7, halign: 'center' },
+          1: { cellWidth: 17 },
+          2: { cellWidth: 17 },
+          3: { cellWidth: 14 },
+          4: { cellWidth: 14 },
+          5: { cellWidth: 19 },
+          6: { cellWidth: 17 },
+          7: { cellWidth: 26 },
+          8: { cellWidth: 18 },
+          9: { cellWidth: 37 }
+        },
+        margin: { left: 12, right: 12 },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          const curPage = data.pageNumber;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7);
+          doc.setTextColor(140);
+          doc.text(
+            `${barangay || 'Barangay'} Health Information System · Maternal Health Record · Confidential Medical Document`,
+            12,
+            doc.internal.pageSize.getHeight() - 6
+          );
+          doc.text(
+            `Page ${curPage} of ${pageCount}`,
+            doc.internal.pageSize.getWidth() - 28,
+            doc.internal.pageSize.getHeight() - 6
+          );
+        }
       });
       curY = doc.lastAutoTable.finalY + 8;
     } else {
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(8);
       doc.setTextColor(120);
-      doc.text('No prenatal check-up visits logged yet.', 14, curY + 4);
+      doc.text('No prenatal check-up visits logged yet.', 12, curY + 4);
       curY += 12;
     }
 
     const pageHeight = doc.internal.pageSize.getHeight();
-    const sigY = Math.max(curY + 12, pageHeight - 35);
+    if (curY + 28 > pageHeight) {
+      doc.addPage();
+      curY = 25;
+    }
+    const sigY = Math.max(curY + 12, pageHeight - 32);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
     doc.setTextColor(80);
-    doc.line(14, sigY, 74, sigY);
-    doc.text('Attending Midwife / Health Worker', 14, sigY + 4);
+    doc.line(14, sigY, 78, sigY);
+    doc.text('Attending Midwife / Health Worker Signature', 14, sigY + 4);
 
-    doc.line(130, sigY, 190, sigY);
+    doc.line(130, sigY, 194, sigY);
     doc.text('Patient / Mother Signature', 130, sigY + 4);
 
-    doc.save(`bhis-patient-${p.lastName || 'patient'}-${p.firstName || ''}.pdf`);
+    const cleanName = (p.lastName || 'patient').toLowerCase().replace(/[^a-z0-9]/g, '');
+    doc.save(`bhis-maternal-card-${cleanName}-${todayStr()}.pdf`);
     UI.toast('Patient Clinical Record exported to PDF!', 'success');
   },
 

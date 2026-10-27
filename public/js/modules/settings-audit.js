@@ -489,76 +489,502 @@ Object.assign(window.Pages, {
       UI.toast(err.message, 'error');
     }
   },
-  async adminSettings(el, session) {
-    const s = await Pages.getSettings();
+  async adminSettings(el, session, activeTab = 'api') {
+    let s = {}, cfg = {};
+    try {
+      const res = await API.get('/settings');
+      s = res.settings || {};
+      cfg = res.activeConfig || {};
+      State.cache.settings = s;
+      Store.set(STORAGE.SETTINGS, s);
+    } catch (e) {
+      console.warn('Could not fetch settings:', e);
+      s = await Pages.getSettings();
+    }
     const p = Store.get(STORAGE.DASH_PREFS) || { showUsers: true, showPrenatal: true, showChildren: true, showAlerts: true };
+
+    const isGoogleActive = s.googleAuthEnabled !== false;
+    const isEmailActive = s.emailEnabled !== false;
+    const isSmsActive = !!s.smsEnabled;
+
     el.innerHTML = `
       <div class="page-header">
-        <h1>System Settings</h1>
-        <p>Configure barangay and health center information used in all generated reports.</p>
+        <h1>App &amp; System Settings</h1>
+        <p>Configure health center information, manage external APIs (Google, SMTP, SMS), and control environment variable overrides.</p>
       </div>
       <div class="page-content">
-        <div class="card profile-card">
-          <h3 style="margin-bottom:18px;font-size:1rem;">🏥 Health Center Information</h3>
-          <form onsubmit="Pages.saveSettings(event)" novalidate>
-            <div class="form-group"><label>Barangay Name *</label><input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required></div>
-            <div class="form-group"><label>Municipality / City *</label><input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" required></div>
-            <div class="form-group"><label>Health Center Name *</label><input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required></div>
-            <div class="divider"></div>
-            <h3 style="margin-bottom:18px;font-size:1rem;">📞 Contact Details</h3>
-            <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required></div>
-            <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}"></div>
-            <div style="margin-top:20px;">
-              <button type="submit" class="btn btn-dark"><i data-lucide="save"></i> Save Settings</button>
+
+        <!-- Navigation Tabs -->
+        <div class="settings-tabs">
+          <button type="button" class="settings-tab-btn ${activeTab === 'api' ? 'active' : ''}" onclick="Pages.switchSettingsTab('api')">
+            <i data-lucide="plug"></i> API &amp; Cloud Integrations
+          </button>
+          <button type="button" class="settings-tab-btn ${activeTab === 'general' ? 'active' : ''}" onclick="Pages.switchSettingsTab('general')">
+            <i data-lucide="building"></i> Facility &amp; Barangay
+          </button>
+          <button type="button" class="settings-tab-btn ${activeTab === 'dash' ? 'active' : ''}" onclick="Pages.switchSettingsTab('dash')">
+            <i data-lucide="layout-dashboard"></i> Dashboard Preferences
+          </button>
+        </div>
+
+        <!-- TAB 1: API & INTEGRATIONS -->
+        <div id="tab-pane-api" style="display:${activeTab === 'api' ? 'block' : 'none'};">
+          <form onsubmit="Pages.saveSettings(event, 'api')" novalidate>
+
+            <!-- 1. GOOGLE OAUTH / GIS -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(66, 133, 244, 0.1); color:#4285f4;">
+                    <i class="ph-bold ph-google-logo"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+                      Google Sign-In &amp; OAuth 2.0 API
+                      <span id="badge-google-status" class="${isGoogleActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isGoogleActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Controls Google Identity Services login button on the sign-in portal and account verification.
+                    </p>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Google Auth</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-google-enabled" ${isGoogleActive ? 'checked' : ''} onchange="Pages.toggleApiBadge('badge-google-status', this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-8">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Google OAuth Client ID
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-google-client-id"
+                    value="${esc(s.googleClientId || '')}"
+                    placeholder="e.g. 900334273513-xxx.apps.googleusercontent.com"
+                    oninput="Pages.updateEnvPill('pill-google-env', this.value, '${esc(cfg.google?.envClientIdMasked || '')}')"
+                  >
+                  <div id="pill-google-env">
+                    ${(s.googleClientId && s.googleClientId.trim())
+                      ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Credential Active (Replaces .env)</span>`
+                      : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using fallback from .env: <code>${esc(cfg.google?.envClientIdMasked || 'Not set in .env')}</code></span>`}
+                  </div>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Enter your custom Google Cloud Client ID to replace the system .env value. Clear to restore .env fallback.
+                  </span>
+                </div>
+
+                <div class="col-md-4">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Client Secret (Optional)
+                  </label>
+                  <input
+                    type="password"
+                    class="form-control"
+                    id="s-google-client-secret"
+                    value="${esc(s.googleClientSecret || '')}"
+                    placeholder="${s.googleClientSecret ? '••••••••••••••••' : 'Optional client secret'}"
+                  >
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Required only if your OAuth2 web flow requires backend exchange.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. EMAIL & SMTP SERVICE -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(16, 185, 129, 0.1); color:#10b981;">
+                    <i class="ph-bold ph-envelope-simple"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+                      Email &amp; SMTP Notifications API
+                      <span id="badge-email-status" class="${isEmailActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isEmailActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Delivers OTP authentication codes, password resets, and account creation notices to staff members.
+                    </p>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Email API</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-email-enabled" ${isEmailActive ? 'checked' : ''} onchange="Pages.toggleApiBadge('badge-email-status', this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    SMTP Host
+                  </label>
+                  <input type="text" class="form-control" id="s-email-host" value="${esc(s.emailHost || '')}" placeholder="smtp.gmail.com">
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    e.g. smtp.gmail.com, smtp.office365.com, or mail.yourdomain.com
+                  </span>
+                </div>
+
+                <div class="col-md-3">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    SMTP Port
+                  </label>
+                  <input type="number" class="form-control" id="s-email-port" value="${s.emailPort || 587}">
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Common: 587 (TLS), 465 (SSL)
+                  </span>
+                </div>
+
+                <div class="col-md-3" style="display:flex; flex-direction:column; justify-content:center; padding-top:10px;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; font-weight:600; cursor:pointer;">
+                    <input type="checkbox" id="s-email-secure" ${s.emailSecure ? 'checked' : ''}>
+                    Use SSL (Port 465)
+                  </label>
+                  <span style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">
+                    Unchecked for port 587 (STARTTLS)
+                  </span>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    SMTP Username / Email Address
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-email-user"
+                    value="${esc(s.emailUser || '')}"
+                    placeholder="e.g. clinic.kibalabag@gmail.com"
+                    oninput="Pages.updateEnvPill('pill-email-env', this.value, '${esc(cfg.email?.envUser || '')}')"
+                  >
+                  <div id="pill-email-env">
+                    ${(s.emailUser && s.emailUser.trim())
+                      ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom SMTP User Active (Replaces .env)</span>`
+                      : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using fallback from .env: <code>${esc(cfg.email?.envUser || 'Not set in .env')}</code></span>`}
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    SMTP App Password / Password
+                  </label>
+                  <div style="position:relative;">
+                    <input
+                      type="password"
+                      class="form-control"
+                      id="s-email-pass"
+                      placeholder="${cfg.email?.hasPassword ? '•••••••••••••••• (Configured — leave blank to keep unchanged)' : 'Enter SMTP password or App Password'}"
+                      style="padding-right:40px;"
+                    >
+                    <button
+                      type="button"
+                      onclick="const p = document.getElementById('s-email-pass'); const i = this.querySelector('i'); if (p.type==='password'){ p.type='text'; i.classList.replace('ph-eye-slash','ph-eye'); }else{ p.type='password'; i.classList.replace('ph-eye','ph-eye-slash'); }"
+                      style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer;"
+                    >
+                      <i class="ph-bold ph-eye-slash"></i>
+                    </button>
+                  </div>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    For Gmail, generate an <strong>App Password</strong> in Google Account Security.
+                  </span>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Default "From" Sender Name &amp; Address
+                  </label>
+                  <input type="text" class="form-control" id="s-email-from" value="${esc(s.emailFrom || '')}" placeholder='"Kibalabag Health Center" &lt;noreply@gmail.com&gt;'>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Displayed in the sender field of emails received by patients and staff.
+                  </span>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    System Portal URL
+                  </label>
+                  <input type="text" class="form-control" id="s-app-url" value="${esc(s.appUrl || '')}" placeholder="http://localhost:3000">
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Base URL for links included in reset emails and notifications.
+                  </span>
+                </div>
+              </div>
+
+              <!-- Test SMTP Connection Action -->
+              <div style="margin-top:20px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
+                <button type="button" class="btn btn-outline" id="btn-test-smtp" onclick="Pages.testEmailConnection(event)">
+                  <i data-lucide="send"></i> Test SMTP Connection
+                </button>
+                <span id="smtp-test-result" style="font-size:0.84rem;"></span>
+              </div>
+            </div>
+
+            <!-- 3. SMS GATEWAY NOTIFICATIONS (SEMAPHORE / PHILIPPINES SMS) -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(245, 158, 11, 0.1); color:#f59e0b;">
+                    <i class="ph-bold ph-device-mobile"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+                      SMS Gateway Notifications API
+                      <span id="badge-sms-status" class="${isSmsActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isSmsActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Optional integration with Philippine SMS gateways (Semaphore / PhilSMS) for immunization reminders.
+                    </p>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable SMS API</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-sms-enabled" ${isSmsActive ? 'checked' : ''} onchange="Pages.toggleApiBadge('badge-sms-status', this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-8">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    SMS Gateway API Key
+                  </label>
+                  <input
+                    type="password"
+                    class="form-control"
+                    id="s-sms-apikey"
+                    value="${esc(s.smsApiKey || '')}"
+                    placeholder="${s.smsApiKey ? '••••••••••••••••' : 'Enter Semaphore or SMS API Key (Optional)'}"
+                  >
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Enter your Semaphore API key here to replace the system .env variable.
+                  </span>
+                </div>
+
+                <div class="col-md-4">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Sender Name
+                  </label>
+                  <input type="text" class="form-control" id="s-sms-sender" value="${esc(s.smsSenderName || '')}" placeholder="BHIS">
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Registered alphanumeric sender identifier.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBMIT BUTTON -->
+            <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:10px;">
+              <button type="submit" class="btn btn-dark" style="padding:11px 24px;">
+                <i data-lucide="save"></i> Save API Configurations
+              </button>
             </div>
           </form>
         </div>
 
-        <div class="card profile-card" style="margin-top:20px;">
-          <h3 style="margin-bottom:6px;font-size:1rem;">🖥️ Dashboard Preferences</h3>
-          <p class="text-muted" style="font-size:0.82rem;margin-bottom:18px;">Choose which stat cards appear on the Admin Dashboard.</p>
-          <form onsubmit="Pages.saveDashPrefs(event)" novalidate>
-            <div style="display:grid;gap:10px;">
-              <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                <input type="checkbox" id="dp-users" ${p.showUsers ? 'checked' : ''}> Active Users card
-              </label>
-              <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                <input type="checkbox" id="dp-prenatal" ${p.showPrenatal ? 'checked' : ''}> Prenatal Patients card
-              </label>
-              <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                <input type="checkbox" id="dp-children" ${p.showChildren ? 'checked' : ''}> Registered Children card
-              </label>
-              <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                <input type="checkbox" id="dp-alerts" ${p.showAlerts ? 'checked' : ''}> Overdue Vaccine Alerts card
-              </label>
-            </div>
-            <div style="margin-top:20px;">
-              <button type="submit" class="btn btn-dark"><i data-lucide="layout-dashboard"></i> Save Dashboard Preferences</button>
-            </div>
-          </form>
+        <!-- TAB 2: GENERAL FACILITY INFO -->
+        <div id="tab-pane-general" style="display:${activeTab === 'general' ? 'block' : 'none'};">
+          <div class="card profile-card">
+            <h3 style="margin-bottom:18px;font-size:1rem;font-weight:700;">🏥 Health Center &amp; Barangay Details</h3>
+            <form onsubmit="Pages.saveSettings(event, 'general')" novalidate>
+              <div class="form-group"><label>Barangay Name *</label><input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required></div>
+              <div class="form-group"><label>Municipality / City *</label><input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" required></div>
+              <div class="form-group"><label>Health Center Name *</label><input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required></div>
+              <div class="divider"></div>
+              <h3 style="margin-bottom:18px;font-size:1rem;font-weight:700;">📞 Contact Details</h3>
+              <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required></div>
+              <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}"></div>
+              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn btn-dark" style="padding:11px 24px;"><i data-lucide="save"></i> Save Facility Details</button>
+              </div>
+            </form>
+          </div>
         </div>
+
+        <!-- TAB 3: DASHBOARD PREFERENCES -->
+        <div id="tab-pane-dash" style="display:${activeTab === 'dash' ? 'block' : 'none'};">
+          <div class="card profile-card">
+            <h3 style="margin-bottom:6px;font-size:1rem;font-weight:700;">🖥️ Dashboard Preferences</h3>
+            <p class="text-muted" style="font-size:0.82rem;margin-bottom:18px;">Choose which stat cards appear on the Admin Dashboard.</p>
+            <form onsubmit="Pages.saveDashPrefs(event)" novalidate>
+              <div style="display:grid;gap:12px;">
+                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
+                  <input type="checkbox" id="dp-users" ${p.showUsers ? 'checked' : ''}> Active Users card
+                </label>
+                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
+                  <input type="checkbox" id="dp-prenatal" ${p.showPrenatal ? 'checked' : ''}> Prenatal Patients card
+                </label>
+                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
+                  <input type="checkbox" id="dp-children" ${p.showChildren ? 'checked' : ''}> Registered Children card
+                </label>
+                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
+                  <input type="checkbox" id="dp-alerts" ${p.showAlerts ? 'checked' : ''}> Overdue Vaccine Alerts card
+                </label>
+              </div>
+              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn btn-dark" style="padding:11px 24px;"><i data-lucide="layout-dashboard"></i> Save Dashboard Preferences</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
       </div>`;
     if (window.lucide) lucide.createIcons();
   },
 
-  saveSettings(e) {
+  switchSettingsTab(tabName) {
+    document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('[id^="tab-pane-"]').forEach(p => p.style.display = 'none');
+
+    const pane = document.getElementById(`tab-pane-${tabName}`);
+    if (pane) pane.style.display = 'block';
+
+    const activeBtn = Array.from(document.querySelectorAll('.settings-tab-btn')).find(b => b.textContent.toLowerCase().includes(tabName === 'api' ? 'api' : tabName === 'general' ? 'facility' : 'dashboard'));
+    if (activeBtn) activeBtn.classList.add('active');
+
+    if (window.lucide) lucide.createIcons();
+  },
+
+  toggleApiBadge(badgeId, isChecked) {
+    const badge = document.getElementById(badgeId);
+    if (!badge) return;
+    badge.className = isChecked ? 'api-badge-active' : 'api-badge-disabled';
+    badge.textContent = isChecked ? '● Active' : '● Disabled';
+  },
+
+  updateEnvPill(pillId, currentVal, envMasked) {
+    const el = document.getElementById(pillId);
+    if (!el) return;
+    if (currentVal && currentVal.trim()) {
+      el.innerHTML = `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Credential Active (Replaces .env)</span>`;
+    } else {
+      el.innerHTML = `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using fallback from .env: <code>${esc(envMasked || 'None')}</code></span>`;
+    }
+    if (window.lucide) lucide.createIcons();
+  },
+
+  async testEmailConnection(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-test-smtp');
+    const resultEl = document.getElementById('smtp-test-result');
+
+    const host = document.getElementById('s-email-host')?.value.trim();
+    const port = document.getElementById('s-email-port')?.value;
+    const secure = document.getElementById('s-email-secure')?.checked;
+    const user = document.getElementById('s-email-user')?.value.trim();
+    const pass = document.getElementById('s-email-pass')?.value;
+
+    if (btn) btn.disabled = true;
+    if (resultEl) {
+      resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Testing SMTP connection...</span>';
+    }
+
+    try {
+      const res = await API.post('/settings/test-email', { host, port, secure, user, pass });
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> ${esc(res.message || 'SMTP Connection Succeeded!')}</span>`;
+      }
+      UI.toast(res.message || 'SMTP Connection Verified!', 'success');
+    } catch (err) {
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'SMTP Connection Failed')}</span>`;
+      }
+      UI.toast('SMTP Test Failed: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  saveSettings(e, tabSource = 'general') {
     e.preventDefault();
-    UI.confirm('System Settings', 'Are you sure you want to save these system settings?', async () => {
-      const settings = {
-        barangayName: document.getElementById('s-bgy').value.trim(),
-        municipality: document.getElementById('s-mun').value.trim(),
-        healthCenterName: document.getElementById('s-hcn').value.trim(),
-        address: document.getElementById('s-addr').value.trim(),
-        contact: document.getElementById('s-tel').value.trim(),
-      };
+    UI.confirm('System Settings', 'Are you sure you want to save these system settings and API configurations?', async () => {
+      const settings = {};
+
+      // General fields
+      const bgy = document.getElementById('s-bgy');
+      const mun = document.getElementById('s-mun');
+      const hcn = document.getElementById('s-hcn');
+      const addr = document.getElementById('s-addr');
+      const tel = document.getElementById('s-tel');
+
+      if (bgy) settings.barangayName = bgy.value.trim();
+      if (mun) settings.municipality = mun.value.trim();
+      if (hcn) settings.healthCenterName = hcn.value.trim();
+      if (addr) settings.address = addr.value.trim();
+      if (tel) settings.contact = tel.value.trim();
+
+      // Google OAuth fields
+      const gEnabled = document.getElementById('s-google-enabled');
+      const gClientId = document.getElementById('s-google-client-id');
+      const gSecret = document.getElementById('s-google-client-secret');
+
+      if (gEnabled) settings.googleAuthEnabled = gEnabled.checked;
+      if (gClientId) settings.googleClientId = gClientId.value.trim();
+      if (gSecret) settings.googleClientSecret = gSecret.value.trim();
+
+      // Email / SMTP fields
+      const eEnabled = document.getElementById('s-email-enabled');
+      const eHost = document.getElementById('s-email-host');
+      const ePort = document.getElementById('s-email-port');
+      const eSecure = document.getElementById('s-email-secure');
+      const eUser = document.getElementById('s-email-user');
+      const ePass = document.getElementById('s-email-pass');
+      const eFrom = document.getElementById('s-email-from');
+      const eUrl = document.getElementById('s-app-url');
+
+      if (eEnabled) settings.emailEnabled = eEnabled.checked;
+      if (eHost) settings.emailHost = eHost.value.trim();
+      if (ePort) settings.emailPort = Number(ePort.value) || 587;
+      if (eSecure) settings.emailSecure = eSecure.checked;
+      if (eUser) settings.emailUser = eUser.value.trim();
+      if (ePass && ePass.value.trim()) settings.emailPass = ePass.value.trim();
+      if (eFrom) settings.emailFrom = eFrom.value.trim();
+      if (eUrl) settings.appUrl = eUrl.value.trim();
+
+      // SMS fields
+      const sEnabled = document.getElementById('s-sms-enabled');
+      const sKey = document.getElementById('s-sms-apikey');
+      const sSender = document.getElementById('s-sms-sender');
+
+      if (sEnabled) settings.smsEnabled = sEnabled.checked;
+      if (sKey && sKey.value.trim()) settings.smsApiKey = sKey.value.trim();
+      if (sSender) settings.smsSenderName = sSender.value.trim();
+
       try {
         const res = await API.put('/settings', settings);
         const saved = res.settings || settings;
         State.cache.settings = saved;
         Store.set(STORAGE.SETTINGS, saved);
-        UI.toast('Settings saved successfully to database!', 'success');
+        if (window.Auth && window.Auth.applyApiFlags) {
+          await window.Auth.applyApiFlags();
+        }
+        UI.toast('Settings and API credentials saved successfully!', 'success');
         const sideEl = document.getElementById('sidebar-barangay');
-        if (sideEl) sideEl.textContent = saved.barangayName;
+        if (sideEl && saved.barangayName) sideEl.textContent = saved.barangayName;
+
+        // Refresh settings view
+        const mainEl = document.getElementById('page-container');
+        if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), tabSource);
       } catch (err) {
         UI.toast('Failed to save settings: ' + err.message, 'error');
       }
@@ -901,106 +1327,7 @@ Object.assign(window.Pages, {
 
 
   archivesPage(el, session, routeKey) {
-    el.innerHTML = `<div class="page-header"><h1>Data Archives</h1><p>Manage archived children and prenatal records.</p></div>
-    <div class="page-content">
-      <div class="tab-menu" style="margin-bottom:20px;">
-        <button class="tab-btn active" onclick="this.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active');Pages._archivesList(document.getElementById('archives-content'), Auth.getSession(), '${routeKey}', 'children')">Children</button>
-        <button class="tab-btn" onclick="this.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active');Pages._archivesList(document.getElementById('archives-content'), Auth.getSession(), '${routeKey}', 'prenatal')">Prenatal</button>
-      </div>
-      <div id="archives-content"><div style="text-align:center;padding:40px;"><i data-lucide="loader"></i> Loading...</div></div>
-    </div>`;
-    if (window.lucide) lucide.createIcons();
-    this._archivesList(document.getElementById('archives-content'), session, routeKey, 'children');
-  },
-
-  async _archivesList(el, session, routeKey, type) {
-    el.innerHTML = `<div style="text-align:center;padding:40px;"><i data-lucide="loader"></i> Loading...</div>`;
-    try {
-      if (type === 'children') {
-        const data = await API.get('/children?limit=1000&archived=true');
-        const items = data.records || [];
-        el.innerHTML = `<div class="table-wrapper">
-          <table>
-            <thead><tr><th>Name</th><th>DOB</th><th>Mother</th><th>Archived On</th><th>Actions</th></tr></thead>
-            <tbody>
-              ${items.length === 0 ? '<tr><td colspan="5" style="text-align:center;padding:20px;">No archived children.</td></tr>' : ''}
-              ${items.map(c => `<tr>
-                <td><strong>${esc(c.name)}</strong></td>
-                <td>${fmtDate(c.dob)}</td>
-                <td>${esc(c.motherName)}</td>
-                <td>${fmtDate(c.updatedAt)}</td>
-                <td>
-                  <button class="btn btn-outline btn-sm" onclick="Pages.restoreChild('${c._id}', '${routeKey}', 'children')">Restore</button>
-                  <button class="btn btn-danger btn-sm" onclick="Pages.deleteChild('${c._id}', '${routeKey}', 'children')">Delete Perm</button>
-                </td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>`;
-      } else {
-        const data = await API.get('/prenatal?limit=1000&archived=true');
-        const items = data.records || [];
-        el.innerHTML = `<div class="table-wrapper">
-          <table>
-            <thead><tr><th>Name</th><th>Age</th><th>EDD</th><th>Archived On</th><th>Actions</th></tr></thead>
-            <tbody>
-              ${items.length === 0 ? '<tr><td colspan="5" style="text-align:center;padding:20px;">No archived prenatal patients.</td></tr>' : ''}
-              ${items.map(p => `<tr>
-                <td><strong>${esc(p.name)}</strong></td>
-                <td>${p.age}</td>
-                <td>${fmtDate(p.edd)}</td>
-                <td>${fmtDate(p.updatedAt)}</td>
-                <td>
-                  <button class="btn btn-outline btn-sm" onclick="Pages.restorePrenatal('${p._id}', '${routeKey}', 'prenatal')">Restore</button>
-                  <button class="btn btn-danger btn-sm" onclick="Pages.deletePrenatal('${p._id}', '${routeKey}', 'prenatal')">Delete Perm</button>
-                </td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>`;
-      }
-    } catch (err) {
-      el.innerHTML = `<div class="alert alert-danger">Error: ${esc(err.message)}</div>`;
-    }
-  },
-
-  restoreChild(id, routeKey, type) {
-    UI.confirm('Restore Child', 'Restore this record to the active list?', async () => {
-      try {
-        await API.put('/children/' + id, { archived: false });
-        UI.toast('Child restored.');
-        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
-      } catch (err) { UI.toast(err.message, 'error'); }
-    });
-  },
-
-  deleteChild(id, routeKey, type) {
-    UI.confirm('Delete Permanently', 'Permanently delete this child record? This cannot be undone.', async () => {
-      try {
-        await API.req('/children/' + id, 'DELETE');
-        UI.toast('Child permanently deleted.');
-        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
-      } catch (err) { UI.toast(err.message, 'error'); }
-    });
-  },
-
-  restorePrenatal(id, routeKey, type) {
-    UI.confirm('Restore Patient', 'Restore this patient to the active list?', async () => {
-      try {
-        await API.put('/prenatal/' + id, { archived: false, status: 'Active' });
-        UI.toast('Patient restored.');
-        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
-      } catch (err) { UI.toast(err.message, 'error'); }
-    });
-  },
-
-  deletePrenatal(id, routeKey, type) {
-    UI.confirm('Delete Permanently', 'Permanently delete this patient record? This cannot be undone.', async () => {
-      try {
-        await API.req('/prenatal/' + id, 'DELETE');
-        UI.toast('Patient permanently deleted.');
-        this._archivesList(document.getElementById('archives-content'), Auth.getSession(), routeKey, type);
-      } catch (err) { UI.toast(err.message, 'error'); }
-    });
+    State.prenatal.activeTab = 'archives';
+    Pages.prenatalPage(el, session, routeKey && routeKey.includes('midwife') ? 'midwife-prenatal' : 'admin-prenatal');
   }
 });

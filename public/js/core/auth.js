@@ -5,8 +5,113 @@
              First-Login OTP & Google Auth Verification, Resets
    ================================================================ */
 
+// ── Global API feature flags (loaded on page init) ──────────────
+window.BHIS_API_FLAGS = {
+  emailEnabled: true,   // default optimistic; overwritten by applyApiFlags()
+  googleEnabled: true,
+};
+
 const Auth = {
   SESSION_TIMEOUT: 30 * 60 * 1000,
+
+  _apiFlagsApplied: false,
+  _googleButtonRendered: false,
+
+  /**
+   * Fetch public settings, then show/hide login-page
+   * UI elements depending on which APIs the admin has enabled.
+   */
+  async applyApiFlags(force = false) {
+    if (this._apiFlagsApplied && !force) return;
+    this._apiFlagsApplied = true;
+
+    try {
+      // Use cached settings if already loaded in memory to avoid redundant network hits
+      let s = (window.State && window.State.cache && window.State.cache.settings) ? window.State.cache.settings : null;
+      if (!s) {
+        if (window.Pages && window.Pages.getSettings) {
+          s = await window.Pages.getSettings();
+        } else {
+          const res = await API.get('/settings');
+          s = res?.settings;
+        }
+      }
+
+      const emailEnabled  = s ? (s.emailEnabled !== false) : true;
+      const googleEnabled = s ? (s.googleAuthEnabled !== false) : true;
+
+      window.BHIS_API_FLAGS.emailEnabled  = emailEnabled;
+      window.BHIS_API_FLAGS.googleEnabled = googleEnabled;
+
+      // ── Forgot Password link ─────────────────────────────────
+      const forgotLink = document.getElementById('forgot-pw-link');
+      if (forgotLink) {
+        forgotLink.style.display       = emailEnabled ? '' : 'none';
+        forgotLink.style.pointerEvents = emailEnabled ? '' : 'none';
+      }
+
+      // ── Google Sign-In button + separator ────────────────────
+      const separator       = document.getElementById('google-login-separator');
+      const googleContainer = document.getElementById('google-button-container');
+      if (separator)       separator.style.display       = googleEnabled ? 'flex' : 'none';
+      if (googleContainer) googleContainer.style.display = googleEnabled ? 'flex' : 'none';
+
+      // Initialize Google button once if enabled
+      if (googleEnabled && !this._googleButtonRendered) {
+        API.get('/auth/google-config').then(g => {
+          if (g && g.enabled && g.clientId) {
+            Auth._renderGoogleLoginButton(g.clientId);
+          }
+        }).catch(() => {});
+      }
+
+    } catch (e) {
+      console.warn('[applyApiFlags] Could not load API flags:', e);
+    }
+  },
+
+  /**
+   * Render the Google Sign-In button on the login page with retry timeout protection.
+   */
+  _renderGoogleLoginButton(clientId) {
+    if (this._googleButtonRendered) return;
+    const container = document.getElementById('google-button-container');
+    if (!container) return;
+
+    let attempts = 0;
+    const initBtn = () => {
+      attempts++;
+      if (window.google && window.google.accounts) {
+        this._googleButtonRendered = true;
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (resp) => {
+            try {
+              const data = await API.post('/auth/google-login', { token: resp.credential });
+              if (data.token && data.user) {
+                Auth.setSession(data.token, data.user);
+                await Promise.all([
+                  Pages.getSettings ? Pages.getSettings().catch(() => {}) : Promise.resolve(),
+                  Router.reloadVaccines().catch(() => {}),
+                ]);
+                Router.navigate(Auth.defaultRoute(data.user.role));
+              }
+            } catch (err) {
+              UI.toast(err.message || 'Google sign-in failed.', 'error');
+            }
+          },
+        });
+        container.innerHTML = '';
+        window.google.accounts.id.renderButton(
+          container,
+          { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' }
+        );
+      } else if (attempts < 20) {
+        setTimeout(initBtn, 250);
+      }
+    };
+    initBtn();
+  },
 
   getSession() {
     const s = sessionStorage.getItem(STORAGE.SESSION);
@@ -181,8 +286,17 @@ const Auth = {
 
     const userId = data.userId;
     const email = data.email || data.rawEmail || 'your registered Gmail';
-    const isOtpDone = !!data.isOtpVerified;
-    const isGoogleDone = !!data.isGoogleVerified;
+    const emailActive = data.emailEnabled !== undefined ? Boolean(data.emailEnabled) : (window.BHIS_API_FLAGS?.emailEnabled !== false);
+    const googleActive = data.googleEnabled !== undefined ? Boolean(data.googleEnabled) : (window.BHIS_API_FLAGS?.googleEnabled !== false);
+    const isOtpDone = !emailActive || !!data.isOtpVerified;
+    const isGoogleDone = !googleActive || !!data.isGoogleVerified;
+
+    let subMsg = 'As a first-step security requirement, you must verify your Gmail with an OTP code and complete Google Authentication.';
+    if (!emailActive && googleActive) {
+      subMsg = 'As a first-step security requirement, you must complete Google Authentication to verify your identity.';
+    } else if (emailActive && !googleActive) {
+      subMsg = 'As a first-step security requirement, you must verify your Gmail with a one-time OTP verification code.';
+    }
 
     overlay.innerHTML = `
       <div class="first-login-card">
@@ -192,12 +306,12 @@ const Auth = {
           </div>
           <h2 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-bottom: 6px;">First-Time Login Verification</h2>
           <p style="font-size: 0.85rem; color: #64748b; line-height: 1.5; margin: 0;">
-            As a first-step security requirement, you must verify your Gmail with an OTP code and complete Google Authentication.
+            ${subMsg}
           </p>
         </div>
 
-        <!-- STEP 1: Gmail OTP -->
-        <div class="verification-step-box ${isOtpDone ? 'completed' : 'active'}" id="fl-step-otp">
+        <!-- STEP 1: Gmail OTP (hidden if email service disabled) -->
+        <div class="verification-step-box ${isOtpDone ? 'completed' : 'active'}" id="fl-step-otp" style="${emailActive ? '' : 'display:none;'}">
           <div class="step-header">
             <div class="step-title">
               <i class="ph-bold ${isOtpDone ? 'ph-check-circle text-success' : 'ph-envelope-simple'}" style="font-size:1.15rem; color: ${isOtpDone ? '#10b981' : '#2563eb'};"></i>
@@ -240,8 +354,8 @@ const Auth = {
           </div>
         </div>
 
-        <!-- STEP 2: Google Authentication -->
-        <div class="verification-step-box ${isGoogleDone ? 'completed' : (isOtpDone ? 'active' : '')}" id="fl-step-google">
+        <!-- STEP 2: Google Authentication (hidden if Google Auth disabled) -->
+        <div class="verification-step-box ${isGoogleDone ? 'completed' : (isOtpDone ? 'active' : '')}" id="fl-step-google" style="${googleActive ? '' : 'display:none;'}">
           <div class="step-header">
             <div class="step-title">
               <i class="ph-bold ${isGoogleDone ? 'ph-check-circle text-success' : 'ph-google-logo'}" style="font-size:1.15rem; color: ${isGoogleDone ? '#10b981' : '#ea4335'};"></i>
@@ -279,8 +393,8 @@ const Auth = {
 
     document.body.appendChild(overlay);
 
-    // Render Google button if not yet completed
-    if (!isGoogleDone) {
+    // Render Google button if Google Auth is enabled and not yet completed
+    if (googleActive && !isGoogleDone) {
       Auth.renderFirstLoginGoogleButton(userId);
     }
   },
@@ -378,6 +492,15 @@ const Auth = {
     if (!container) return;
 
     API.get('/auth/google-config').then(cfg => {
+      if (cfg.enabled === false) {
+        container.innerHTML = '<span style="color:#64748b;font-size:0.82rem;font-weight:600;">Google verification is disabled by system administrator (bypassed).</span>';
+        const badge = document.getElementById('fl-badge-google');
+        if (badge) {
+          badge.className = 'step-badge completed';
+          badge.textContent = 'Disabled ✓';
+        }
+        return;
+      }
       if (!cfg.clientId) {
         container.innerHTML = '<span style="color:#ef4444;font-size:0.8rem;">Google Client ID not configured.</span>';
         return;
@@ -444,6 +567,13 @@ const Auth = {
 
   showForgotPasswordModal(e) {
     if (e) e.preventDefault();
+
+    // Guard: block if email API is disabled by admin
+    if (window.BHIS_API_FLAGS && !window.BHIS_API_FLAGS.emailEnabled) {
+      UI.toast('Forgot Password is unavailable — email notifications are currently disabled by the administrator.', 'error');
+      return;
+    }
+
     document.getElementById('forgot-pw-overlay')?.remove();
 
     const overlay = document.createElement('div');
@@ -477,13 +607,14 @@ const Auth = {
           </form>
         </div>
 
-        <!-- STEP 2: Enter OTP and New Password -->
+        <!-- STEP 2: Enter OTP only -->
         <div id="fp-step-2" style="display:none;">
-          <p style="font-size:0.85rem; color:#64748b; line-height:1.5; margin-bottom:18px;">
-            We sent a 6-digit OTP code to <strong id="fp-masked-email" style="color:#0f172a;"></strong>. Enter the OTP code and set your new password:
+          <p style="font-size:0.85rem; color:#64748b; line-height:1.5; margin-bottom:8px;">
+            We sent a 6-digit OTP code to <strong id="fp-masked-email" style="color:#0f172a;"></strong>.
           </p>
+          <p style="font-size:0.82rem; color:#64748b; margin-bottom:18px;">Enter the code below to verify your identity first.</p>
 
-          <form onsubmit="Auth.submitResetPasswordOtp(event)" novalidate>
+          <form onsubmit="Auth.submitVerifyOtp(event)" novalidate>
             <input type="hidden" id="fp-user-id">
 
             <div class="form-group">
@@ -495,9 +626,32 @@ const Auth = {
                 maxlength="6"
                 placeholder="&bull;&bull;&bull;&bull;&bull;&bull;"
                 autocomplete="one-time-code"
+                inputmode="numeric"
                 required
               >
             </div>
+
+            <div id="fp-err-2" class="alert alert-danger" style="display:none; font-size:0.82rem; padding:8px 12px; margin-bottom:14px;"></div>
+
+            <div style="display:flex; gap:10px;">
+              <button type="submit" class="btn btn-dark" id="fp-btn-2" style="flex:2; padding:10px 16px;">
+                Verify OTP
+              </button>
+              <button type="button" class="btn btn-outline" id="fp-resend-btn" onclick="Auth.resendForgotPasswordOtp()" style="flex:1; padding:10px 12px; font-size:0.8rem;">
+                Resend OTP
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- STEP 3: Set New Password (only after OTP verified) -->
+        <div id="fp-step-3" style="display:none;">
+          <p style="font-size:0.85rem; color:#64748b; line-height:1.5; margin-bottom:18px;">
+            ✅ OTP verified! Now set your new password.
+          </p>
+
+          <form onsubmit="Auth.submitResetPasswordOtp(event)" novalidate>
+            <input type="hidden" id="fp-reset-token">
 
             <div class="form-group">
               <label for="fp-new-pw">New Password (Min. 6 characters)</label>
@@ -513,22 +667,17 @@ const Auth = {
               <label for="fp-conf-pw">Confirm New Password</label>
               <div style="position: relative;">
                 <input type="password" id="fp-conf-pw" class="form-control" placeholder="Confirm new password" minlength="6" required style="padding-right: 40px;">
-                <button type="button" onclick="const p = document.getElementById('fp-conf-pw'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
+                <button type="button" onclick="const p = document.getElementById('fp-conf-pw'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye', 'ph-eye-slash'); } else { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
                   <i class="ph-bold ph-eye-slash" style="font-size: 1.1rem;"></i>
                 </button>
               </div>
             </div>
 
-            <div id="fp-err-2" class="alert alert-danger" style="display:none; font-size:0.82rem; padding:8px 12px; margin-bottom:14px;"></div>
+            <div id="fp-err-3" class="alert alert-danger" style="display:none; font-size:0.82rem; padding:8px 12px; margin-bottom:14px;"></div>
 
-            <div style="display:flex; gap:10px;">
-              <button type="submit" class="btn btn-dark" id="fp-btn-2" style="flex:2; padding:10px 16px;">
-                Reset Password
-              </button>
-              <button type="button" class="btn btn-outline" id="fp-resend-btn" onclick="Auth.resendForgotPasswordOtp()" style="flex:1; padding:10px 12px; font-size:0.8rem;">
-                Resend OTP
-              </button>
-            </div>
+            <button type="submit" class="btn btn-dark btn-full" id="fp-btn-3" style="padding:10px 16px;">
+              Reset Password
+            </button>
           </form>
         </div>
       </div>
@@ -560,8 +709,7 @@ const Auth = {
 
       document.getElementById('fp-step-1').style.display = 'none';
       document.getElementById('fp-step-2').style.display = 'block';
-      document.getElementById('fp-user-id').value = res.userId;
-      const maskEl = document.getElementById('fp-masked-email');
+      document.getElementById('fp-user-id').value = res.userId;      const maskEl = document.getElementById('fp-masked-email');
       if (maskEl) maskEl.textContent = res.email;
 
       UI.toast(res.message || 'OTP sent to your Gmail!', 'success');
@@ -604,12 +752,11 @@ const Auth = {
     }
   },
 
-  async submitResetPasswordOtp(e) {
+  // Step 2: Verify OTP only — called by fp-step-2 form
+  async submitVerifyOtp(e) {
     e.preventDefault();
     const userId = document.getElementById('fp-user-id')?.value;
     const otp = document.getElementById('fp-otp-code')?.value.trim();
-    const newPassword = document.getElementById('fp-new-pw')?.value;
-    const confPassword = document.getElementById('fp-conf-pw')?.value;
     const errEl = document.getElementById('fp-err-2');
     const btn = document.getElementById('fp-btn-2');
 
@@ -619,6 +766,35 @@ const Auth = {
       if (errEl) { errEl.textContent = 'Please enter the 6-digit OTP code.'; errEl.style.display = 'block'; }
       return;
     }
+
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Verifying...'; }
+
+    try {
+      const res = await API.post('/auth/forgot-password-otp/verify-otp', { userId, otp });
+
+      // Store the short-lived reset token then advance to Step 3
+      document.getElementById('fp-reset-token').value = res.resetToken;
+      document.getElementById('fp-step-2').style.display = 'none';
+      document.getElementById('fp-step-3').style.display = 'block';
+      document.getElementById('fp-new-pw')?.focus();
+      UI.toast('OTP verified! Please set your new password.', 'success');
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message || 'Invalid OTP code.'; errEl.style.display = 'block'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Verify OTP'; }
+    }
+  },
+
+  // Step 3: Set new password — called by fp-step-3 form
+  async submitResetPasswordOtp(e) {
+    e.preventDefault();
+    const resetToken = document.getElementById('fp-reset-token')?.value;
+    const newPassword = document.getElementById('fp-new-pw')?.value;
+    const confPassword = document.getElementById('fp-conf-pw')?.value;
+    const errEl = document.getElementById('fp-err-3');
+    const btn = document.getElementById('fp-btn-3');
+
+    if (errEl) errEl.style.display = 'none';
+
     if (!newPassword || newPassword.length < 6) {
       if (errEl) { errEl.textContent = 'New password must be at least 6 characters.'; errEl.style.display = 'block'; }
       return;
@@ -631,11 +807,7 @@ const Auth = {
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Resetting...'; }
 
     try {
-      const res = await API.post('/auth/forgot-password-otp/verify-reset', {
-        userId,
-        otp,
-        newPassword,
-      });
+      const res = await API.post('/auth/forgot-password-otp/do-reset', { resetToken, newPassword });
 
       document.getElementById('forgot-pw-overlay')?.remove();
       UI.toast(res.message || 'Password reset successfully! Please sign in.', 'success');
@@ -647,15 +819,9 @@ const Auth = {
         const idVal = document.getElementById('fp-identifier')?.value;
         if (idVal) uField.value = idVal;
       }
-      if (pField) {
-        pField.value = '';
-        pField.focus();
-      }
+      if (pField) { pField.value = ''; pField.focus(); }
     } catch (err) {
-      if (errEl) {
-        errEl.textContent = err.message || 'Password reset failed.';
-        errEl.style.display = 'block';
-      }
+      if (errEl) { errEl.textContent = err.message || 'Password reset failed. Session may have expired — please start over.'; errEl.style.display = 'block'; }
       if (btn) { btn.disabled = false; btn.textContent = 'Reset Password'; }
     }
   },
