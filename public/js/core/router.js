@@ -29,13 +29,8 @@ const Router = {
 
   async reloadVaccines() {
     try {
-      const s = sessionStorage.getItem(STORAGE.SESSION);
-      const token = s ? JSON.parse(s).token : null;
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = 'Bearer ' + token;
-      const res = await fetch('/api/vaccines', { headers });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await API.get('/vaccines');
+      if (data && data.vaccines) {
         VACCINE_SCHEDULE = (data.vaccines || []).map(v => ({
           id: String(v._id),
           _id: String(v._id),

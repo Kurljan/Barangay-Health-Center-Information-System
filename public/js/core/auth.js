@@ -9,6 +9,7 @@
 window.BHIS_API_FLAGS = {
   emailEnabled: true,   // default optimistic; overwritten by applyApiFlags()
   googleEnabled: true,
+  reCaptchaEnabled: false,
 };
 
 const Auth = {
@@ -16,6 +17,7 @@ const Auth = {
 
   _apiFlagsApplied: false,
   _googleButtonRendered: false,
+  _recaptchaWidgetId: null,
 
   /**
    * Fetch public settings, then show/hide login-page
@@ -37,11 +39,13 @@ const Auth = {
         }
       }
 
-      const emailEnabled  = s ? (s.emailEnabled !== false) : true;
-      const googleEnabled = s ? (s.googleAuthEnabled !== false) : true;
+      const emailEnabled     = s ? (s.emailEnabled !== false) : true;
+      const googleEnabled    = s ? (s.googleAuthEnabled !== false) : true;
+      const reCaptchaEnabled = Boolean(s && s.reCaptchaEnabled && s.reCaptchaSiteKey);
 
-      window.BHIS_API_FLAGS.emailEnabled  = emailEnabled;
-      window.BHIS_API_FLAGS.googleEnabled = googleEnabled;
+      window.BHIS_API_FLAGS.emailEnabled     = emailEnabled;
+      window.BHIS_API_FLAGS.googleEnabled    = googleEnabled;
+      window.BHIS_API_FLAGS.reCaptchaEnabled = reCaptchaEnabled;
 
       // ── Forgot Password link ─────────────────────────────────
       const forgotLink = document.getElementById('forgot-pw-link');
@@ -63,6 +67,14 @@ const Auth = {
             Auth._renderGoogleLoginButton(g.clientId);
           }
         }).catch(() => {});
+      }
+
+      // ── Google reCAPTCHA v2 Widget ───────────────────────────
+      if (reCaptchaEnabled) {
+        Auth._renderRecaptchaWidget(s.reCaptchaSiteKey);
+      } else {
+        const wrapper = document.getElementById('recaptcha-wrapper');
+        if (wrapper) wrapper.style.display = 'none';
       }
 
     } catch (e) {
@@ -111,6 +123,41 @@ const Auth = {
       }
     };
     initBtn();
+  },
+
+  /**
+   * Render Google reCAPTCHA v2 checkbox widget with polling for script load
+   */
+  _renderRecaptchaWidget(siteKey) {
+    if (this._recaptchaWidgetId !== null) return;
+    const container = document.getElementById('recaptcha-container');
+    const wrapper = document.getElementById('recaptcha-wrapper');
+    if (!container || !wrapper) return;
+
+    wrapper.style.display = 'flex';
+
+    let attempts = 0;
+    const initWidget = () => {
+      attempts++;
+      if (window.grecaptcha && typeof window.grecaptcha.render === 'function') {
+        try {
+          if (container.children.length > 0) return;
+          this._recaptchaWidgetId = window.grecaptcha.render(container, {
+            sitekey: siteKey,
+            theme: 'light',
+            callback: () => {
+              const errEl = document.getElementById('login-error');
+              if (errEl) errEl.style.display = 'none';
+            }
+          });
+        } catch (err) {
+          console.warn('[reCAPTCHA] render error:', err);
+        }
+      } else if (attempts < 30) {
+        setTimeout(initWidget, 200);
+      }
+    };
+    initWidget();
   },
 
   getSession() {
@@ -240,15 +287,29 @@ const Auth = {
     const btn = document.getElementById('login-btn');
 
     errEl.style.display = 'none';
+
+    // Verify reCAPTCHA token if enabled
+    let recaptchaToken = '';
+    if (window.BHIS_API_FLAGS?.reCaptchaEnabled) {
+      if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
+        recaptchaToken = grecaptcha.getResponse(Auth._recaptchaWidgetId);
+      }
+      if (!recaptchaToken) {
+        errEl.textContent = 'Please complete the "I\'m not a robot" challenge before signing in.';
+        errEl.style.display = 'flex';
+        return;
+      }
+    }
+
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> Signing in...';
     try {
-      const data = await API.post('/auth/login', { username: uname, password: pw });
+      const data = await API.post('/auth/login', { username: uname, password: pw, recaptchaToken });
 
       // First-login verification required (OTP + Google Auth)
       if (data.requiresFirstLoginVerification) {
         btn.disabled = false;
-        btn.innerHTML = 'Sign In';
+        btn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
         Auth.showFirstLoginModal(data);
         return;
       }
@@ -260,7 +321,7 @@ const Auth = {
         document.getElementById('login-page').style.display = 'none';
         Auth.showForceChangeModal();
         btn.disabled = false;
-        btn.innerHTML = 'Sign In';
+        btn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
         return;
       }
 
@@ -270,10 +331,14 @@ const Auth = {
       ]);
       Router.navigate(Auth.defaultRoute(data.user.role));
     } catch (err) {
+      // Reset reCAPTCHA challenge on failed login attempt
+      if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
+        try { grecaptcha.reset(Auth._recaptchaWidgetId); } catch (e) {}
+      }
       errEl.textContent = err.message || 'Invalid username or password.';
       errEl.style.display = 'flex';
       btn.disabled = false;
-      btn.innerHTML = 'Sign In';
+      btn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
     }
   },
 
@@ -976,14 +1041,7 @@ const Auth = {
     if (newPw !== confPw) { errEl.textContent = 'Passwords do not match.'; errEl.style.display = 'block'; return; }
     btn.disabled = true; btn.textContent = 'Saving...';
     try {
-      await fetch('/api/auth/reset-via-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: uid, token, newPassword: newPw })
-      }).then(async r => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data.error || 'Failed to reset password');
-      });
+      await API.post('/auth/reset-via-token', { userId: uid, token, newPassword: newPw });
 
       document.getElementById('force-pw-overlay')?.remove();
       UI.toast('Password reset successfully! You can now sign in.', 'success');

@@ -7,7 +7,8 @@ const router = express.Router();
 router.use(protectRoute);
 
 router.get('/', reportsController.getReports);
-router.post('/', requireRole('Midwife', 'Admin'), reportsController.createReport);
+// Allow larger body payloads (25MB) specifically for scanned image / PDF report uploads
+router.post('/', requireRole('Midwife', 'Admin'), express.json({ limit: '25mb' }), reportsController.createReport);
 router.delete('/:id', requireRole('Midwife', 'Admin'), reportsController.deleteReport);
 
 module.exports = router;

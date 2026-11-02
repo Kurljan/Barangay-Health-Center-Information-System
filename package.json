@@ -4,6 +4,9 @@
   "description": "Barangay Health Information System",
   "scripts": {
     "start": "cd backend && node server.js",
-    "dev":   "cd backend && npx nodemon server.js"
+    "dev": "cd backend && npx nodemon server.js",
+    "api": "cd backend && node server.js --api-only",
+    "client": "cd backend && node server.js --frontend-only",
+    "frontend": "cd backend && node server.js --frontend-only"
   }
 }

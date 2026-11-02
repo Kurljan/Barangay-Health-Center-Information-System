@@ -34,6 +34,8 @@ The BHIS replaces this manual workflow with a role-based digital system that tra
 | **Report Engine** | Generating monthly program reports; storing scanned uploaded reports; report history |
 | **PDF/Excel Export** | Client-side generation via jsPDF + SheetJS (CDN-loaded in the frontend) |
 | **BHW Offline Mode** | IndexedDB-backed offline data entry with auto-sync when connectivity is restored |
+| **Application Security** | Anti-clickjacking & security headers, sliding-window rate limiting, OTP brute-force limits, ReDoS protection, bcrypt 10 rounds, secret masking |
+| **Admin Operations & Presence** | Real-time system monitoring, staff presence directory prioritizing online users, live security audit stream, API gateway health, separate tab management for clinical services handoff |
 
 ### 2.2 Out of Scope (Current Version)
 

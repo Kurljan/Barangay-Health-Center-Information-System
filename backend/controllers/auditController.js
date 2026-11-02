@@ -1,6 +1,7 @@
 'use strict';
 const AuditLog = require('../models/AuditLog');
 const { createAuditLog } = require('../middleware/audit');
+const { escapeRegex } = require('../utils/regexHelper');
 
 /**
  * Get audit trail logs with search, action, and date range filters
@@ -13,8 +14,8 @@ async function getAuditLogs(req, res) {
 
     if (action !== 'all') filter.action = action;
 
-    if (search) {
-      const re = new RegExp(search, 'i');
+    if (search && search.trim()) {
+      const re = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ username: re }, { target: re }, { details: re }];
     }
 

@@ -23,7 +23,7 @@ c:\Combined\
 │   └── package.json
 ├── docs/                   ← Project documentation files
 ├── public/                 ← Frontend application files (SPA)
-│   ├── design-style/       ← Categorized design system stylesheets (core, dashboard, clinical, diagram)
+│   ├── design-style/       ← Categorized design system stylesheets (core, dashboard, clinical, diagram, landing, staff portal)
 │   ├── app.html            ← Main SPA application shell
 │   ├── app.js              ← Core client application logic & IndexedDB offline sync
 │   ├── index.html          ← Public landing page and entrance portal

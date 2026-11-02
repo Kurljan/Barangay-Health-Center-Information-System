@@ -4,6 +4,7 @@ const User = require('../models/User');
 const OtpToken = require('../models/OtpToken');
 const { sendNewAccountEmail } = require('../utils/mailer');
 const { createAuditLog } = require('../middleware/audit');
+const { escapeRegex } = require('../utils/regexHelper');
 
 /**
  * Get all users with filters and pagination
@@ -15,8 +16,8 @@ async function getUsers(req, res) {
     const filter = {};
     if (role !== 'all') filter.role = role;
     if (status !== 'all') filter.status = status;
-    if (search) {
-      const re = new RegExp(search, 'i');
+    if (search && search.trim()) {
+      const re = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ name: re }, { username: re }];
     }
 

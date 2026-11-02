@@ -5,6 +5,18 @@ const { getActiveConfig, invalidateConfigCache, getRawSettings } = require('../u
 const { testSmtpConnection } = require('../utils/mailer');
 
 /**
+ * Strips/masks raw secret credentials before sending settings to client
+ */
+function sanitizeSettingsForAdmin(settingsDoc) {
+  const s = typeof settingsDoc.toObject === 'function' ? settingsDoc.toObject() : { ...settingsDoc };
+  if (s.emailPass) s.emailPass = '••••••••';
+  if (s.smsApiKey) s.smsApiKey = '••••••••';
+  if (s.googleClientSecret) s.googleClientSecret = '••••••••';
+  if (s.reCaptchaSecretKey) s.reCaptchaSecretKey = '••••••••';
+  return s;
+}
+
+/**
  * Get health center and barangay settings (Singleton)
  * GET /api/settings
  * If admin, returns full settings and active API config (with .env status).
@@ -20,9 +32,9 @@ async function getSettings(req, res) {
     const isAdmin = req.user && req.user.role === 'Admin';
 
     if (isAdmin) {
-      // Return full configuration for Admin UI
+      // Return sanitized configuration for Admin UI (secrets masked)
       res.json({
-        settings,
+        settings: sanitizeSettingsForAdmin(settings),
         activeConfig: {
           google: {
             enabled: settings.googleAuthEnabled !== false,
@@ -52,6 +64,14 @@ async function getSettings(req, res) {
             senderName: settings.smsSenderName || '',
             hasEnvFallback: !!process.env.SEMAPHORE_API_KEY,
             isOverridden: !!(settings.smsApiKey && settings.smsApiKey.trim()),
+          },
+          reCaptcha: {
+            enabled: settings.reCaptchaEnabled !== undefined ? Boolean(settings.reCaptchaEnabled) : (process.env.RECAPTCHA_ENABLED === 'true'),
+            siteKey: settings.reCaptchaSiteKey || process.env.RECAPTCHA_SITE_KEY || '',
+            hasSecretKey: !!(settings.reCaptchaSecretKey || process.env.RECAPTCHA_SECRET_KEY),
+            hasEnvFallback: !!process.env.RECAPTCHA_SITE_KEY,
+            envSiteKey: process.env.RECAPTCHA_SITE_KEY || '',
+            isOverridden: !!(settings.reCaptchaSiteKey && settings.reCaptchaSiteKey.trim()),
           }
         }
       });
@@ -67,6 +87,8 @@ async function getSettings(req, res) {
           googleAuthEnabled: settings.googleAuthEnabled !== false,
           emailEnabled: settings.emailEnabled !== false,
           smsEnabled: Boolean(settings.smsEnabled),
+          reCaptchaEnabled: Boolean(settings.reCaptchaEnabled && (settings.reCaptchaSiteKey || process.env.RECAPTCHA_SITE_KEY) && (settings.reCaptchaSecretKey || process.env.RECAPTCHA_SECRET_KEY)),
+          reCaptchaSiteKey: settings.reCaptchaEnabled ? (settings.reCaptchaSiteKey || process.env.RECAPTCHA_SITE_KEY || '') : '',
         }
       });
     }
@@ -120,6 +142,13 @@ async function updateSettings(req, res) {
     }
     if (body.smsSenderName !== undefined) settings.smsSenderName = body.smsSenderName.trim();
 
+    // 5. Google reCAPTCHA v2 Integration
+    if (body.reCaptchaEnabled !== undefined) settings.reCaptchaEnabled = Boolean(body.reCaptchaEnabled);
+    if (body.reCaptchaSiteKey !== undefined) settings.reCaptchaSiteKey = body.reCaptchaSiteKey.trim();
+    if (body.reCaptchaSecretKey !== undefined && !body.reCaptchaSecretKey.includes('••••')) {
+      settings.reCaptchaSecretKey = body.reCaptchaSecretKey.trim();
+    }
+
     await settings.save();
     invalidateConfigCache();
 
@@ -134,7 +163,7 @@ async function updateSettings(req, res) {
 
     res.json({
       message: 'Settings updated successfully.',
-      settings,
+      settings: sanitizeSettingsForAdmin(settings),
       activeConfig: {
         google: {
           enabled: settings.googleAuthEnabled !== false,
@@ -157,6 +186,12 @@ async function updateSettings(req, res) {
           apiKey: settings.smsApiKey || '',
           senderName: settings.smsSenderName || '',
           isOverridden: !!(settings.smsApiKey && settings.smsApiKey.trim()),
+        },
+        reCaptcha: {
+          enabled: settings.reCaptchaEnabled !== undefined ? Boolean(settings.reCaptchaEnabled) : (process.env.RECAPTCHA_ENABLED === 'true'),
+          siteKey: settings.reCaptchaSiteKey || process.env.RECAPTCHA_SITE_KEY || '',
+          hasSecretKey: !!(settings.reCaptchaSecretKey || process.env.RECAPTCHA_SECRET_KEY),
+          isOverridden: !!(settings.reCaptchaSiteKey && settings.reCaptchaSiteKey.trim()),
         }
       }
     });
@@ -194,8 +229,109 @@ async function testEmailConfig(req, res) {
   }
 }
 
+/**
+ * Restore system default (.env) credentials for a service or all services
+ * POST /api/settings/restore-env (Admin only)
+ */
+async function restoreDefaultEnv(req, res) {
+  try {
+    let settings = await Settings.findOne();
+    if (!settings) {
+      settings = await Settings.create({});
+    }
+
+    const { service = 'all' } = req.body || {};
+
+    if (service === 'google' || service === 'all') {
+      settings.googleClientId = '';
+      settings.googleClientSecret = '';
+    }
+
+    if (service === 'email' || service === 'all') {
+      settings.emailHost = '';
+      settings.emailPort = 587;
+      settings.emailSecure = false;
+      settings.emailUser = '';
+      settings.emailPass = '';
+      settings.emailFrom = '';
+      settings.appUrl = '';
+    }
+
+    if (service === 'sms' || service === 'all') {
+      settings.smsApiKey = '';
+      settings.smsSenderName = '';
+    }
+
+    if (service === 'recaptcha' || service === 'all') {
+      settings.reCaptchaSiteKey = '';
+      settings.reCaptchaSecretKey = '';
+    }
+
+    await settings.save();
+    invalidateConfigCache();
+
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'update',
+      target: 'System & API Settings',
+      details: `Reverted ${service === 'all' ? 'all API integrations' : service + ' integration'} to system .env defaults`,
+    });
+
+    const active = await getActiveConfig();
+
+    res.json({
+      message: `System default (.env) credentials restored for ${service === 'all' ? 'all services' : service}.`,
+      settings: sanitizeSettingsForAdmin(settings),
+      activeConfig: {
+        google: {
+          enabled: settings.googleAuthEnabled !== false,
+          clientId: active.google.clientId || '',
+          hasEnvFallback: !!process.env.GOOGLE_CLIENT_ID,
+          envClientIdMasked: process.env.GOOGLE_CLIENT_ID
+            ? process.env.GOOGLE_CLIENT_ID.substring(0, 14) + '••••••••.apps.googleusercontent.com'
+            : '',
+          isOverridden: false,
+        },
+        email: {
+          enabled: settings.emailEnabled !== false,
+          host: active.email.host || '',
+          port: active.email.port || 587,
+          secure: !!active.email.secure,
+          user: active.email.user || '',
+          hasPassword: !!active.email.pass,
+          hasEnvFallback: !!process.env.EMAIL_USER,
+          envUser: process.env.EMAIL_USER || '',
+          from: active.email.from || '',
+          appUrl: active.email.appUrl || '',
+          isOverridden: false,
+        },
+        sms: {
+          enabled: !!settings.smsEnabled,
+          apiKey: '',
+          senderName: '',
+          hasEnvFallback: !!process.env.SEMAPHORE_API_KEY,
+          isOverridden: false,
+        },
+        reCaptcha: {
+          enabled: settings.reCaptchaEnabled !== undefined ? Boolean(settings.reCaptchaEnabled) : (process.env.RECAPTCHA_ENABLED === 'true'),
+          siteKey: active.reCaptcha.siteKey || '',
+          hasSecretKey: !!active.reCaptcha.secretKey,
+          hasEnvFallback: !!process.env.RECAPTCHA_SITE_KEY,
+          envSiteKey: process.env.RECAPTCHA_SITE_KEY || '',
+          isOverridden: false,
+        }
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
 module.exports = {
   getSettings,
   updateSettings,
   testEmailConfig,
+  restoreDefaultEnv,
 };

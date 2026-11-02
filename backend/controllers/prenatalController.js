@@ -1,6 +1,7 @@
 'use strict';
 const Prenatal = require('../models/PrenatalPatient');
 const { createAuditLog } = require('../middleware/audit');
+const { escapeRegex } = require('../utils/regexHelper');
 
 /**
  * Get all prenatal patient records with filters
@@ -34,8 +35,8 @@ async function getPrenatalRecords(req, res) {
       andClauses.push({ status });
     }
 
-    if (search) {
-      const searchRegex = new RegExp(search.trim(), 'i');
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(escapeRegex(search.trim()), 'i');
       andClauses.push({
         $or: [
           { name: searchRegex },

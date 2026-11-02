@@ -18,6 +18,11 @@ const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
  */
 async function register(req, res) {
   try {
+    // Only authenticated Administrators can register accounts
+    if (!req.user || req.user.role !== 'Admin') {
+      return res.status(403).json({ error: 'Access denied. Only Administrators can register new accounts.' });
+    }
+
     const { name, username, email, password, role, contact } = req.body;
     if (!name || !username || !email || !password) {
       return res.status(400).json({ error: 'Name, username, email, and password are required.' });
@@ -185,7 +190,7 @@ async function login(req, res) {
     // Update login status and timestamp
     await User.updateOne(
       { _id: user._id },
-      { $set: { isFirstLogin: false, lastLogin: new Date() } }
+      { $set: { isFirstLogin: false, lastLogin: new Date(), isOnline: true, lastActive: new Date() } }
     );
 
     // Sign JWT
@@ -348,7 +353,7 @@ async function googleLogin(req, res) {
 
     // Normal Google Login (already completed first login)
     await user.save();
-    await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
+    await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date(), isOnline: true, lastActive: new Date() } });
 
     const jwtToken = jwt.sign(
       { id: user._id, username: user.username, role: user.role },
@@ -451,6 +456,9 @@ async function verifyFirstLoginOtp(req, res) {
 
     let matchedRecord = null;
     for (const record of records) {
+      if ((record.attempts || 0) >= 5) {
+        continue;
+      }
       const isMatch = await bcrypt.compare(otp.trim(), record.otpHash);
       if (isMatch) {
         matchedRecord = record;
@@ -459,6 +467,22 @@ async function verifyFirstLoginOtp(req, res) {
     }
 
     if (!matchedRecord) {
+      const latestRecord = records[0];
+      if (latestRecord) {
+        latestRecord.attempts = (latestRecord.attempts || 0) + 1;
+        if (latestRecord.attempts >= 5) {
+          latestRecord.used = true;
+          await latestRecord.save();
+          return res.status(429).json({
+            error: 'Too many incorrect attempts (5/5). This verification code has been invalidated. Please request a new one.',
+          });
+        }
+        await latestRecord.save();
+        const remaining = 5 - latestRecord.attempts;
+        return res.status(400).json({
+          error: `Invalid verification code. ${remaining} attempt(s) remaining.`,
+        });
+      }
       return res.status(400).json({ error: 'Invalid verification code.' });
     }
 
@@ -721,13 +745,34 @@ async function verifyForgotPasswordOtp(req, res) {
 
     let matchedRecord = null;
     for (const record of records) {
+      if ((record.attempts || 0) >= 5) {
+        continue;
+      }
       const isMatch = await bcrypt.compare(otp.trim(), record.otpHash);
       if (isMatch) { matchedRecord = record; break; }
     }
 
     if (!matchedRecord) {
+      // Increment attempt counter on the latest active OTP token
+      const latestRecord = records[0];
+      if (latestRecord) {
+        latestRecord.attempts = (latestRecord.attempts || 0) + 1;
+        if (latestRecord.attempts >= 5) {
+          latestRecord.used = true;
+          await latestRecord.save();
+          return res.status(429).json({
+            error: 'Too many incorrect attempts (5/5). This OTP code has been invalidated for security. Please request a new code.',
+          });
+        }
+        await latestRecord.save();
+        const remaining = 5 - latestRecord.attempts;
+        return res.status(400).json({
+          error: `Invalid or incorrect OTP code. ${remaining} attempt(s) remaining.`,
+        });
+      }
       return res.status(400).json({ error: 'Invalid or incorrect OTP code.' });
     }
+
     if (new Date() > matchedRecord.expiresAt) {
       return res.status(410).json({ error: 'OTP code has expired. Please request a new code.' });
     }
@@ -776,7 +821,7 @@ async function doResetPassword(req, res) {
 
     let payload;
     try {
-      payload = jwt.verify(resetToken, process.env.JWT_SECRET);
+      payload = jwt.verify(resetToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     } catch (e) {
       return res.status(401).json({ error: 'Reset session expired or invalid. Please start over.' });
     }
@@ -901,6 +946,12 @@ async function getGoogleConfig(req, res) {
  * POST /api/auth/logout
  */
 async function logout(req, res) {
+  if (req.user && req.user._id) {
+    await User.updateOne(
+      { _id: req.user._id },
+      { $set: { isOnline: false, lastActive: new Date(Date.now() - 3600000) } }
+    ).catch(() => {});
+  }
   await createAuditLog({
     userId: req.user._id,
     username: req.user.username,

@@ -29,6 +29,11 @@ const settingsSchema = new mongoose.Schema({
   smsEnabled:         { type: Boolean, default: false },
   smsApiKey:          { type: String, default: '' },
   smsSenderName:      { type: String, default: '' },
+
+  // Google reCAPTCHA v2 Security Integration
+  reCaptchaEnabled:   { type: Boolean, default: false },
+  reCaptchaSiteKey:   { type: String, default: '' },
+  reCaptchaSecretKey: { type: String, default: '' },
 }, { timestamps: true });
 
 // Only ever one settings document in the collection (singleton pattern)

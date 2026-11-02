@@ -79,7 +79,13 @@ The backend uses Node.js and Express. It provides a RESTful API serving several 
    - Ensure a uniform error response structure across all endpoints. E.g., `{ error: { code, message, details } }`.
    - The current structure is mostly `res.status(500).json({ error: err.message })` which could leak sensitive stack traces or internal DB errors directly to the client in some cases. Consider a centralized error handling middleware that masks DB errors in production.
 
-4. **Rate Limiting:**
+4. **Rate Limiting & Security Controls (Implemented - see [SECURITY.md](SECURITY.md)):**
+   - Added ackend/middleware/rateLimiter.js enforcing sliding-window rate limits on logins and OTP endpoints.
+   - Added max 5 failed attempts limit on OTP verification to prevent brute-force enumeration.
+   - Added ackend/middleware/securityHeaders.js for Anti-Clickjacking (X-Frame-Options: SAMEORIGIN) and MIME protection.
+   - Added ReDoS input sanitization via ackend/utils/regexHelper.js across search endpoints.
+
+5. **Rate Limiting (Future Enhancements):**
    - Add rate limiting, especially to `/api/auth/login`, `/api/auth/forgot-password`, and `/api/auth/reset-via-token` to prevent brute-force and DDoS attacks.
 
 5. **Validation:**
@@ -94,3 +100,4 @@ The backend uses Node.js and Express. It provides a RESTful API serving several 
 
 8. **API Versioning:**
    - Current API is mounted at `/api/`. It's highly recommended to use `/api/v1/` to allow backward compatibility when breaking changes are introduced.
+  - api/version1 or just v1

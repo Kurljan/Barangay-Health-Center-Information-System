@@ -76,7 +76,8 @@ Authenticate using a local username or email and password.
 ```json
 {
   "username": "midwife01",
-  "password": "secret123"
+  "password": "secret123",
+  "recaptchaToken": "optional_token_when_recaptcha_enabled"
 }
 ```
 
@@ -101,7 +102,7 @@ Authenticate using a local username or email and password.
 **Error Responses**
 | Status | Meaning |
 |--------|---------|
-| `400` | Missing username or password |
+| `400` | Missing username, password, or reCAPTCHA verification failure |
 | `401` | Invalid credentials |
 | `403` | Account is inactive/archived |
 
@@ -1031,6 +1032,31 @@ Update the barangay system configuration.
   "province": "Laguna",
   "healthCenterName": "San Jose Barangay Health Center",
   "inCharge": "Dr. Maria Reyes"
+}
+```
+
+---
+
+### `POST /api/settings/restore-env`
+Restore system default (.env) credentials for an individual service or all services. Clears custom database overrides so the application falls back cleanly to the developer base `.env` configuration.
+
+| | |
+|---|---|
+| **Auth Required** | Yes — Admin Only |
+
+**Request Body**:
+```json
+{
+  "service": "all" // options: "google", "email", "sms", "recaptcha", "all"
+}
+```
+
+**Success Response 200**
+```json
+{
+  "message": "System default (.env) credentials restored for all services.",
+  "settings": { ... },
+  "activeConfig": { ... }
 }
 ```
 

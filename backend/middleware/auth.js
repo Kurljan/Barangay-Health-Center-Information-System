@@ -14,7 +14,7 @@ const protectRoute = async (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
     const user = await User.findById(decoded.id).select('-passwordHash');
     if (!user) {
@@ -25,6 +25,19 @@ const protectRoute = async (req, res, next) => {
     }
 
     req.user = user;
+
+    // Track user active presence (throttled to at most once per 60 seconds)
+    const now = Date.now();
+    const lastActiveTime = user.lastActive ? new Date(user.lastActive).getTime() : 0;
+    if (!user.isOnline || (now - lastActiveTime > 60000)) {
+      User.updateOne(
+        { _id: user._id },
+        { $set: { isOnline: true, lastActive: new Date() } }
+      ).catch(() => {});
+      user.isOnline = true;
+      user.lastActive = new Date();
+    }
+
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
@@ -60,7 +73,7 @@ const optionalAuth = (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
       if (decoded && decoded.id) {
         req.user = decoded;
       }

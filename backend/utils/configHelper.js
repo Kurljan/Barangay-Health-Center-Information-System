@@ -99,6 +99,17 @@ async function getActiveConfig() {
   const smsSenderName = (s.smsSenderName || '').trim() || (process.env.SEMAPHORE_SENDER_NAME || 'BHIS').trim();
   const isSmsOverridden = !!(s.smsApiKey || '').trim();
 
+  // --- reCAPTCHA Config ---
+  const reCaptchaEnabled = s.reCaptchaEnabled !== undefined ? Boolean(s.reCaptchaEnabled) : (process.env.RECAPTCHA_ENABLED === 'true');
+  const dbReCaptchaSiteKey = (s.reCaptchaSiteKey || '').trim();
+  const dbReCaptchaSecretKey = (s.reCaptchaSecretKey || '').trim();
+  const envReCaptchaSiteKey = (process.env.RECAPTCHA_SITE_KEY || '').trim();
+  const envReCaptchaSecretKey = (process.env.RECAPTCHA_SECRET_KEY || '').trim();
+
+  const reCaptchaSiteKey = dbReCaptchaSiteKey || envReCaptchaSiteKey;
+  const reCaptchaSecretKey = dbReCaptchaSecretKey || envReCaptchaSecretKey;
+  const isReCaptchaOverridden = !!(dbReCaptchaSiteKey || dbReCaptchaSecretKey);
+
   // Return cached/merged configuration
 
   return {
@@ -127,6 +138,14 @@ async function getActiveConfig() {
       apiKey: smsApiKey,
       senderName: smsSenderName,
       isOverridden: isSmsOverridden,
+    },
+    reCaptcha: {
+      enabled: reCaptchaEnabled && !!reCaptchaSiteKey && !!reCaptchaSecretKey,
+      rawEnabled: reCaptchaEnabled,
+      siteKey: reCaptchaSiteKey,
+      secretKey: reCaptchaSecretKey,
+      isOverridden: isReCaptchaOverridden,
+      hasEnvFallback: !!envReCaptchaSiteKey,
     }
   };
 }

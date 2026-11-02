@@ -523,12 +523,91 @@ textarea { resize: vertical; }
   box-shadow: none;
 }
 
+/* Login layout and widget styling */
+.login-pw-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+}
+
+.login-pw-header label {
+  margin: 0 !important;
+}
+
+#login-password {
+  padding-right: 44px;
+}
+
+.btn-toggle-pw i {
+  font-size: 1.15rem;
+}
+
+#recaptcha-wrapper {
+  display: none;
+  justify-content: center;
+  margin: 14px 0;
+}
+
+#recaptcha-container {
+  display: inline-block;
+}
+
+#google-login-separator {
+  display: none;
+  align-items: center;
+  margin: 22px 0;
+  text-align: center;
+}
+
 #google-login-separator hr {
+  flex: 1;
+  margin: 0;
   border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 #google-login-separator span {
+  padding: 0 10px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
   color: #8ea89d !important;
+}
+
+#google-button-container {
+  display: flex;
+  justify-content: center;
+}
+
+.login-footer-hint strong {
+  color: #ffffff;
+}
+
+.sidebar-logo-badge {
+  background: #0e382c;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-logo-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-subbrand-title {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--donezo-text-muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+#sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 16px;
 }
 
 .login-footer-hint {

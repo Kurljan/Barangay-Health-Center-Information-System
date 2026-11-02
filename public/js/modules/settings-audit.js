@@ -506,6 +506,7 @@ Object.assign(window.Pages, {
     const isGoogleActive = s.googleAuthEnabled !== false;
     const isEmailActive = s.emailEnabled !== false;
     const isSmsActive = !!s.smsEnabled;
+    const isReCaptchaActive = !!s.reCaptchaEnabled;
 
     el.innerHTML = `
       <div class="page-header">
@@ -573,13 +574,20 @@ Object.assign(window.Pages, {
                     placeholder="e.g. 900334273513-xxx.apps.googleusercontent.com"
                     oninput="Pages.updateEnvPill('pill-google-env', this.value, '${esc(cfg.google?.envClientIdMasked || '')}')"
                   >
-                  <div id="pill-google-env">
-                    ${(s.googleClientId && s.googleClientId.trim())
-                      ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Credential Active (Replaces .env)</span>`
-                      : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using fallback from .env: <code>${esc(cfg.google?.envClientIdMasked || 'Not set in .env')}</code></span>`}
+                  <div id="pill-google-env" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
+                    <div>
+                      ${(s.googleClientId && s.googleClientId.trim())
+                        ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Credential Active (Overriding .env)</span>`
+                        : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using default from .env: <code>${esc(cfg.google?.envClientIdMasked || 'Configured in .env')}</code></span>`}
+                    </div>
+                    ${(s.googleClientId && s.googleClientId.trim()) ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreServiceEnv('google')" style="padding:3px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#475569;" title="Revert to developer .env default credentials">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Revert to Default .env
+                      </button>
+                    ` : ''}
                   </div>
                   <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
-                    Enter your custom Google Cloud Client ID to replace the system .env value. Clear to restore .env fallback.
+                    Enter your custom Google Cloud Client ID to replace the system .env value. Clear or click revert to restore .env default.
                   </span>
                 </div>
 
@@ -673,10 +681,17 @@ Object.assign(window.Pages, {
                     placeholder="e.g. clinic.kibalabag@gmail.com"
                     oninput="Pages.updateEnvPill('pill-email-env', this.value, '${esc(cfg.email?.envUser || '')}')"
                   >
-                  <div id="pill-email-env">
-                    ${(s.emailUser && s.emailUser.trim())
-                      ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom SMTP User Active (Replaces .env)</span>`
-                      : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using fallback from .env: <code>${esc(cfg.email?.envUser || 'Not set in .env')}</code></span>`}
+                  <div id="pill-email-env" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
+                    <div>
+                      ${(s.emailUser && s.emailUser.trim())
+                        ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom SMTP Active (Overriding .env)</span>`
+                        : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using default from .env: <code>${esc(cfg.email?.envUser || 'Configured in .env')}</code></span>`}
+                    </div>
+                    ${(s.emailUser && s.emailUser.trim()) ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreServiceEnv('email')" style="padding:3px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#475569;" title="Revert to developer .env default credentials">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Revert to Default .env
+                      </button>
+                    ` : ''}
                   </div>
                 </div>
 
@@ -776,8 +791,20 @@ Object.assign(window.Pages, {
                     value="${esc(s.smsApiKey || '')}"
                     placeholder="${s.smsApiKey ? '••••••••••••••••' : 'Enter Semaphore or SMS API Key (Optional)'}"
                   >
+                  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
+                    <div>
+                      ${(s.smsApiKey && s.smsApiKey.trim())
+                        ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom SMS API Key Active (Overriding .env)</span>`
+                        : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using default from .env: <code>${cfg.sms?.hasEnvFallback ? 'Configured in .env' : 'Not set in .env'}</code></span>`}
+                    </div>
+                    ${(s.smsApiKey && s.smsApiKey.trim()) ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreServiceEnv('sms')" style="padding:3px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#475569;" title="Revert to developer .env default credentials">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Revert to Default .env
+                      </button>
+                    ` : ''}
+                  </div>
                   <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
-                    Enter your Semaphore API key here to replace the system .env variable.
+                    Enter your Semaphore API key here to replace the system .env variable. Clear or click revert to restore .env default.
                   </span>
                 </div>
 
@@ -793,8 +820,97 @@ Object.assign(window.Pages, {
               </div>
             </div>
 
-            <!-- SUBMIT BUTTON -->
-            <div style="margin-top:24px; display:flex; justify-content:flex-end; gap:10px;">
+            <!-- 4. GOOGLE reCAPTCHA v2 SECURITY API -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(59, 130, 246, 0.1); color:#3b82f6;">
+                    <i class="ph-bold ph-shield-check"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+                      Google reCAPTCHA v2 Security API
+                      <span id="badge-recaptcha-status" class="${isReCaptchaActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isReCaptchaActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Protects login and password recovery against automated bots and credential stuffing using checkbox challenges.
+                    </p>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable reCAPTCHA</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-recaptcha-enabled" ${isReCaptchaActive ? 'checked' : ''} onchange="Pages.toggleApiBadge('badge-recaptcha-status', this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    reCAPTCHA v2 Site Key (Client Key)
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-recaptcha-sitekey"
+                    value="${esc(s.reCaptchaSiteKey || '')}"
+                    placeholder="e.g. 6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
+                    oninput="Pages.updateEnvPill('pill-recaptcha-env', this.value, '${esc(cfg.reCaptcha?.envSiteKey || '')}')"
+                  >
+                  <div id="pill-recaptcha-env" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
+                    <div>
+                      ${(s.reCaptchaSiteKey && s.reCaptchaSiteKey.trim())
+                        ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Site Key Active (Overriding .env)</span>`
+                        : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using default from .env: <code>${cfg.reCaptcha?.hasEnvFallback ? esc(cfg.reCaptcha?.envSiteKey || 'Configured in .env') : 'Not set in .env'}</code></span>`}
+                    </div>
+                    ${(s.reCaptchaSiteKey && s.reCaptchaSiteKey.trim()) ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreServiceEnv('recaptcha')" style="padding:3px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#475569;" title="Revert to developer .env default credentials">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Revert to Default .env
+                      </button>
+                    ` : ''}
+                  </div>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Public site key from Google reCAPTCHA v2 Admin Console (or official test key).
+                  </span>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    reCAPTCHA v2 Secret Key (Server Key)
+                  </label>
+                  <div style="position:relative;">
+                    <input
+                      type="password"
+                      class="form-control"
+                      id="s-recaptcha-secretkey"
+                      placeholder="${cfg.reCaptcha?.hasSecretKey ? '•••••••••••••••• (Configured — leave blank to keep unchanged)' : 'Enter reCAPTCHA secret key'}"
+                      style="padding-right:40px;"
+                    >
+                    <button
+                      type="button"
+                      onclick="const p = document.getElementById('s-recaptcha-secretkey'); const i = this.querySelector('i'); if (p.type==='password'){ p.type='text'; i.classList.replace('ph-eye-slash','ph-eye'); }else{ p.type='password'; i.classList.replace('ph-eye','ph-eye-slash'); }"
+                      style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer;"
+                    >
+                      <i class="ph-bold ph-eye-slash"></i>
+                    </button>
+                  </div>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Secret key kept confidential on the backend to verify challenge tokens with Google.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBMIT & RESTORE BUTTONS -->
+            <div style="margin-top:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <button type="button" class="btn btn-outline" onclick="Pages.restoreServiceEnv('all')" style="padding:10px 18px; font-size:0.85rem; display:inline-flex; align-items:center; gap:6px; color:#475569;" title="Clear all custom overrides and restore developer .env credentials">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset All APIs to System Default (.env)
+              </button>
               <button type="submit" class="btn btn-dark" style="padding:11px 24px;">
                 <i data-lucide="save"></i> Save API Configurations
               </button>
@@ -970,6 +1086,15 @@ Object.assign(window.Pages, {
       if (sKey && sKey.value.trim()) settings.smsApiKey = sKey.value.trim();
       if (sSender) settings.smsSenderName = sSender.value.trim();
 
+      // reCAPTCHA fields
+      const rcEnabled = document.getElementById('s-recaptcha-enabled');
+      const rcSiteKey = document.getElementById('s-recaptcha-sitekey');
+      const rcSecretKey = document.getElementById('s-recaptcha-secretkey');
+
+      if (rcEnabled) settings.reCaptchaEnabled = rcEnabled.checked;
+      if (rcSiteKey) settings.reCaptchaSiteKey = rcSiteKey.value.trim();
+      if (rcSecretKey && rcSecretKey.value.trim()) settings.reCaptchaSecretKey = rcSecretKey.value.trim();
+
       try {
         const res = await API.put('/settings', settings);
         const saved = res.settings || settings;
@@ -983,12 +1108,45 @@ Object.assign(window.Pages, {
         if (sideEl && saved.barangayName) sideEl.textContent = saved.barangayName;
 
         // Refresh settings view
-        const mainEl = document.getElementById('page-container');
+        const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
         if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), tabSource);
       } catch (err) {
         UI.toast('Failed to save settings: ' + err.message, 'error');
       }
     });
+  },
+
+  /**
+   * Restore system default (.env) credentials for a specific service or all services
+   */
+  restoreServiceEnv(service) {
+    const labels = {
+      google: 'Google OAuth API',
+      email: 'Email & SMTP Service',
+      sms: 'SMS Gateway API',
+      recaptcha: 'Google reCAPTCHA v2 API',
+      all: 'all API configurations'
+    };
+    const sName = labels[service] || service;
+
+    UI.confirm(
+      'Restore System Default (.env)',
+      `Are you sure you want to revert ${sName} back to your system .env default credentials? Any custom credentials entered will be cleared.`,
+      async () => {
+        try {
+          const res = await API.post('/settings/restore-env', { service });
+          UI.toast(res.message || 'System .env default credentials restored!', 'success');
+          if (window.Auth && window.Auth.applyApiFlags) {
+            await window.Auth.applyApiFlags(true);
+          }
+          const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
+          if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), 'api');
+        } catch (err) {
+          UI.toast('Failed to restore defaults: ' + err.message, 'error');
+        }
+      },
+      'warning'
+    );
   },
 
   saveDashPrefs(e) {

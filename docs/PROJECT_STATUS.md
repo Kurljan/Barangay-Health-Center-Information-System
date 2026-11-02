@@ -69,7 +69,7 @@ Legend: ✅ Complete | 🔄 In Progress / Partial | ❌ Not Started | ⚠️ Nee
 |-------------|--------|----------|
 | FR-4.1 Edit Barangay Info | ✅ Complete | `PUT /api/settings` |
 | FR-4.2 Edit Contact Details | ✅ Complete | `PUT /api/settings` (same endpoint, all fields) |
-| FR-4.3 Dashboard Summary Cards | 🔄 Frontend | Logic in `app.js` — aggregates data via API calls |
+| FR-4.3 Dashboard Summary Cards & System Monitoring | ✅ Complete | `public/js/modules/dashboard.js` (`adminDashboard`): System telemetry, staff presence (prioritizing online users), gateway status, security logs & clinical tab switcher |
 
 ---
 

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -29,6 +29,8 @@
   <script src="chart.min.js"></script>
   <!-- Google Identity Services -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Google reCAPTCHA v2 -->
+  <script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>
 </head>
 <body>
 
@@ -79,8 +81,8 @@
           </div>
 
           <div class="form-group">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-              <label for="login-password" style="margin:0;">Password</label>
+            <div class="login-pw-header">
+              <label for="login-password">Password</label>
               <a href="#" id="forgot-pw-link" onclick="Auth.showForgotPasswordModal(event)" class="forgot-pw-link">
                 Forgot Password?
               </a>
@@ -94,7 +96,6 @@
                 placeholder="Enter your password"
                 autocomplete="current-password"
                 required
-                style="padding-right: 44px;"
               >
               <button
                 type="button"
@@ -102,27 +103,32 @@
                 onclick="const p = document.getElementById('login-password'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }"
                 aria-label="Toggle password visibility"
               >
-                <i class="ph-bold ph-eye-slash" style="font-size: 1.15rem;"></i>
+                <i class="ph-bold ph-eye-slash"></i>
               </button>
             </div>
           </div>
 
-          <div id="login-error" class="alert alert-danger" style="display:none;"></div>
+          <!-- Google reCAPTCHA v2 Widget Container -->
+          <div id="recaptcha-wrapper">
+            <div id="recaptcha-container"></div>
+          </div>
+
+          <div id="login-error" class="alert alert-danger"></div>
 
           <button type="submit" class="btn" id="login-btn">
             <span>Sign In to System</span>
             <i class="ph-bold ph-arrow-right"></i>
           </button>
 
-          <div id="google-login-separator" style="display:none; align-items:center; margin: 22px 0; text-align:center;">
-            <hr style="flex:1; margin:0;"><span style="padding:0 10px; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.8px;">or continue with</span><hr style="flex:1; margin:0;">
+          <div id="google-login-separator">
+            <hr><span>or continue with</span><hr>
           </div>
           
-          <div id="google-button-container" style="display:flex; justify-content:center;"></div>
+          <div id="google-button-container"></div>
 
           <div class="login-footer-hint">
             Protected Healthcare Portal &middot; Republic of the Philippines<br>
-            Need an account? Contact your <strong style="color:#ffffff;">System Administrator</strong>.
+            Need an account? Contact your <strong>System Administrator</strong>.
           </div>
         </form>
       </div>
@@ -130,7 +136,7 @@
   </div>
 
   <!-- ===== APP SHELL ===== -->
-  <div id="app-shell" style="display:none;">
+  <div id="app-shell">
 
     <!-- Mobile sidebar toggle -->
     <button id="sidebar-toggle" onclick="UI.toggleSidebar()" aria-label="Toggle menu">
@@ -141,18 +147,18 @@
     <!-- SIDEBAR -->
     <aside id="sidebar" role="navigation" aria-label="Main navigation">
       <div class="donezo-sidebar-header">
-        <div class="donezo-logo-badge" style="background:#0e382c; border:none; display:flex; align-items:center; justify-content:center;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;">
+        <div class="donezo-logo-badge sidebar-logo-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="sidebar-logo-svg">
             <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
           </svg>
         </div>
         <div>
           <div class="donezo-brand-title">BHIS</div>
-          <div style="font-size:0.68rem; font-weight:600; color:var(--donezo-text-muted); letter-spacing:0.02em; text-transform:uppercase;">Barangay Health</div>
+          <div class="sidebar-subbrand-title">Barangay Health</div>
         </div>
       </div>
 
-      <nav id="sidebar-nav" style="flex:1; overflow-y:auto; padding-bottom:16px;"></nav>
+      <nav id="sidebar-nav"></nav>
 
       <!-- Keep legacy IDs available for compatibility -->
       <div id="sidebar-barangay" style="display:none;"></div>

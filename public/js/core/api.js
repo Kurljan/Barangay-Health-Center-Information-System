@@ -14,8 +14,9 @@ const API = {
     const opts = { method, headers };
     if (body) opts.body = JSON.stringify(body);
 
+    const apiBase = window.BHIS_API_BASE || '/api';
     try {
-      const res = await fetch('/api' + endpoint, opts);
+      const res = await fetch(apiBase + endpoint, opts);
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 401 && !endpoint.startsWith('/auth/login')) {

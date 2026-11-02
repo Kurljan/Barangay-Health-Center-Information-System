@@ -1,6 +1,7 @@
 'use strict';
 const Child = require('../models/Child');
 const { createAuditLog } = require('../middleware/audit');
+const { escapeRegex } = require('../utils/regexHelper');
 
 /**
  * Get all child immunization records with filters and pagination
@@ -10,8 +11,9 @@ async function getChildren(req, res) {
   try {
     const { search = '', page = 1, limit = 20, archived = 'false' } = req.query;
     const filter = archived === 'true' ? { archived: true } : { archived: { $ne: true } };
-    if (search) {
-      const re = new RegExp(search, 'i');
+    if (search && search.trim()) {
+      const safePattern = escapeRegex(search.trim());
+      const re = new RegExp(safePattern, 'i');
       filter.$or = [
         { name: re },
         { firstName: re },

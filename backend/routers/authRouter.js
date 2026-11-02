@@ -1,30 +1,32 @@
 'use strict';
 const express = require('express');
 const authController = require('../controllers/authController');
-const { protectRoute } = require('../middleware/auth');
+const { protectRoute, requireRole } = require('../middleware/auth');
+const { authLimiter, otpSendLimiter, otpVerifyLimiter } = require('../middleware/rateLimiter');
+const { requireRecaptchaIfEnabled } = require('../middleware/verifyRecaptcha');
 
 const router = express.Router();
 
-// ── Public Auth Routes ──
-router.post('/register', authController.register);
-router.post('/login', authController.login);
-router.post('/google-login', authController.googleLogin);
+// ── Authentication Routes ──
+router.post('/register', protectRoute, requireRole('Admin'), authController.register); // Strictly Admin only
+router.post('/login', authLimiter, requireRecaptchaIfEnabled, authController.login);
+router.post('/google-login', authLimiter, authController.googleLogin);
 router.get('/google-config', authController.getGoogleConfig);
 
-// First-time Login Verification Routes
-router.post('/first-login/send-otp', authController.sendFirstLoginOtp);
-router.post('/first-login/verify-otp', authController.verifyFirstLoginOtp);
-router.post('/first-login/verify-google', authController.verifyFirstLoginGoogle);
+// First-time Login Verification Routes (Rate Limited)
+router.post('/first-login/send-otp', otpSendLimiter, authController.sendFirstLoginOtp);
+router.post('/first-login/verify-otp', otpVerifyLimiter, authController.verifyFirstLoginOtp);
+router.post('/first-login/verify-google', authLimiter, authController.verifyFirstLoginGoogle);
 
-// Forgot Password via Gmail OTP Routes (Self-Service Public)
-router.post('/forgot-password-otp/send', authController.sendForgotPasswordOtp);
-router.post('/forgot-password-otp/verify-otp', authController.verifyForgotPasswordOtp);  // Step 2a: verify OTP only
-router.post('/forgot-password-otp/do-reset', authController.doResetPassword);             // Step 2b: set new password
-router.post('/forgot-password-otp/verify-reset', authController.verifyResetPasswordOtp); // legacy: OTP+reset in one step
+// Forgot Password via Gmail OTP Routes (Self-Service Public, Rate Limited)
+router.post('/forgot-password-otp/send', otpSendLimiter, requireRecaptchaIfEnabled, authController.sendForgotPasswordOtp);
+router.post('/forgot-password-otp/verify-otp', otpVerifyLimiter, authController.verifyForgotPasswordOtp);  // Step 2a: verify OTP only
+router.post('/forgot-password-otp/do-reset', otpVerifyLimiter, authController.doResetPassword);             // Step 2b: set new password
+router.post('/forgot-password-otp/verify-reset', otpVerifyLimiter, authController.verifyResetPasswordOtp); // legacy: OTP+reset in one step
 
 // Legacy URL Token Reset Routes
 router.get('/validate-reset-token', authController.validateResetToken);
-router.post('/reset-via-token', authController.resetViaToken);
+router.post('/reset-via-token', otpVerifyLimiter, authController.resetViaToken);
 
 // ── Protected Auth Routes (Require Valid JWT Session) ──
 router.post('/logout', protectRoute, authController.logout);
