@@ -28,15 +28,22 @@ const Auth = {
     this._apiFlagsApplied = true;
 
     try {
-      // Use cached settings if already loaded in memory to avoid redundant network hits
-      let s = (window.State && window.State.cache && window.State.cache.settings) ? window.State.cache.settings : null;
-      if (!s) {
-        if (window.Pages && window.Pages.getSettings) {
-          s = await window.Pages.getSettings();
-        } else {
-          const res = await API.get('/settings');
-          s = res?.settings;
+      // Always fetch fresh public flags directly from API to prevent stale localStorage cache
+      let s = null;
+      try {
+        const res = await API.get('/settings');
+        if (res && res.settings) {
+          s = res.settings;
+          if (window.State && window.State.cache) window.State.cache.settings = s;
+          if (typeof Store !== 'undefined' && Store.set) Store.set(STORAGE.SETTINGS, s);
         }
+      } catch (err) {
+        console.warn('[applyApiFlags] API fetch failed, falling back to cache:', err);
+      }
+
+      if (!s) {
+        s = (window.State && window.State.cache && window.State.cache.settings)
+          || ((typeof Store !== 'undefined' && Store.get) ? Store.get(STORAGE.SETTINGS) : null);
       }
 
       const emailEnabled     = s ? (s.emailEnabled !== false) : true;
@@ -70,10 +77,11 @@ const Auth = {
       }
 
       // ── Google reCAPTCHA v2 Widget ───────────────────────────
+      const wrapper = document.getElementById('recaptcha-wrapper');
       if (reCaptchaEnabled) {
+        if (wrapper) wrapper.style.display = 'flex';
         Auth._renderRecaptchaWidget(s.reCaptchaSiteKey);
       } else {
-        const wrapper = document.getElementById('recaptcha-wrapper');
         if (wrapper) wrapper.style.display = 'none';
       }
 
@@ -129,32 +137,73 @@ const Auth = {
    * Render Google reCAPTCHA v2 checkbox widget with polling for script load
    */
   _renderRecaptchaWidget(siteKey) {
-    if (this._recaptchaWidgetId !== null) return;
     const container = document.getElementById('recaptcha-container');
     const wrapper = document.getElementById('recaptcha-wrapper');
     if (!container || !wrapper) return;
 
     wrapper.style.display = 'flex';
 
+    if (this._recaptchaWidgetId !== null && container.children.length > 0) {
+      return;
+    }
+
+    // Ensure the Google reCAPTCHA script is injected if not already present
+    if (typeof window.grecaptcha === 'undefined' && !document.querySelector('script[src*="recaptcha/api.js"]')) {
+      const s = document.createElement('script');
+      s.src = 'https://www.google.com/recaptcha/api.js';
+      s.async = true;
+      s.defer = true;
+      document.head.appendChild(s);
+    }
+
     let attempts = 0;
+    const maxAttempts = 60; // 60 * 150ms = 9 seconds
     const initWidget = () => {
       attempts++;
-      if (window.grecaptcha && typeof window.grecaptcha.render === 'function') {
-        try {
-          if (container.children.length > 0) return;
-          this._recaptchaWidgetId = window.grecaptcha.render(container, {
-            sitekey: siteKey,
-            theme: 'light',
-            callback: () => {
-              const errEl = document.getElementById('login-error');
-              if (errEl) errEl.style.display = 'none';
-            }
-          });
-        } catch (err) {
-          console.warn('[reCAPTCHA] render error:', err);
+      if (typeof window.grecaptcha !== 'undefined') {
+        const renderAction = () => {
+          if (this._recaptchaWidgetId !== null && container.children.length > 0) return;
+          try {
+            if (container.children.length > 0) container.innerHTML = '';
+            this._recaptchaWidgetId = window.grecaptcha.render(container, {
+              sitekey: siteKey,
+              theme: 'light',
+              callback: () => {
+                const errEl = document.getElementById('login-error');
+                if (errEl) errEl.style.display = 'none';
+                const wrapperEl = document.getElementById('recaptcha-wrapper');
+                if (wrapperEl) {
+                  wrapperEl.classList.remove('error');
+                  wrapperEl.classList.add('verified');
+                }
+                const statusText = document.getElementById('recaptcha-status-text');
+                if (statusText) statusText.textContent = 'Verified';
+              },
+              'expired-callback': () => {
+                const wrapperEl = document.getElementById('recaptcha-wrapper');
+                if (wrapperEl) wrapperEl.classList.remove('verified');
+                const statusText = document.getElementById('recaptcha-status-text');
+                if (statusText) statusText.textContent = 'Verification Required';
+              }
+            });
+          } catch (err) {
+            console.warn('[reCAPTCHA] render error:', err);
+          }
+        };
+
+        if (typeof window.grecaptcha.ready === 'function') {
+          window.grecaptcha.ready(renderAction);
+          return;
+        } else if (typeof window.grecaptcha.render === 'function') {
+          renderAction();
+          return;
         }
-      } else if (attempts < 30) {
-        setTimeout(initWidget, 200);
+      }
+
+      if (attempts < maxAttempts) {
+        setTimeout(initWidget, 150);
+      } else {
+        console.warn('[reCAPTCHA] Script load timed out.');
       }
     };
     initWidget();
@@ -292,10 +341,19 @@ const Auth = {
     let recaptchaToken = '';
     if (window.BHIS_API_FLAGS?.reCaptchaEnabled) {
       if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
-        recaptchaToken = grecaptcha.getResponse(Auth._recaptchaWidgetId);
+        try {
+          recaptchaToken = grecaptcha.getResponse(Auth._recaptchaWidgetId);
+        } catch (e) {
+          recaptchaToken = '';
+        }
       }
       if (!recaptchaToken) {
-        errEl.textContent = 'Please complete the "I\'m not a robot" challenge before signing in.';
+        const rcWrapper = document.getElementById('recaptcha-wrapper');
+        if (rcWrapper) {
+          rcWrapper.classList.add('error');
+          rcWrapper.classList.remove('verified');
+        }
+        errEl.textContent = 'Please complete the security challenge above before signing in.';
         errEl.style.display = 'flex';
         return;
       }
@@ -334,6 +392,10 @@ const Auth = {
       // Reset reCAPTCHA challenge on failed login attempt
       if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
         try { grecaptcha.reset(Auth._recaptchaWidgetId); } catch (e) {}
+        const rcWrapper = document.getElementById('recaptcha-wrapper');
+        if (rcWrapper) rcWrapper.classList.remove('verified', 'error');
+        const statusText = document.getElementById('recaptcha-status-text');
+        if (statusText) statusText.textContent = 'Verification Required';
       }
       errEl.textContent = err.message || 'Invalid username or password.';
       errEl.style.display = 'flex';
@@ -968,14 +1030,21 @@ const Auth = {
       const errEl = document.getElementById('login-error');
       if (errEl) errEl.style.display = 'none';
 
+      if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
+        try { grecaptcha.reset(Auth._recaptchaWidgetId); } catch (e) {}
+      }
+
       const btn = document.getElementById('login-btn');
       if (btn) {
         btn.disabled = false;
-        btn.innerHTML = 'Sign In';
+        btn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
       }
 
       window.location.hash = '';
-    }, 'warning');
+
+      // Refresh public API flags and ensure reCAPTCHA widget is ready on login card
+      Auth.applyApiFlags(true).catch(() => {});
+    }, 'logout');
   },
 
   async changePw(oldPw, newPw) {

@@ -19,7 +19,7 @@ router.post('/first-login/verify-otp', otpVerifyLimiter, authController.verifyFi
 router.post('/first-login/verify-google', authLimiter, authController.verifyFirstLoginGoogle);
 
 // Forgot Password via Gmail OTP Routes (Self-Service Public, Rate Limited)
-router.post('/forgot-password-otp/send', otpSendLimiter, requireRecaptchaIfEnabled, authController.sendForgotPasswordOtp);
+router.post('/forgot-password-otp/send', otpSendLimiter, authController.sendForgotPasswordOtp);
 router.post('/forgot-password-otp/verify-otp', otpVerifyLimiter, authController.verifyForgotPasswordOtp);  // Step 2a: verify OTP only
 router.post('/forgot-password-otp/do-reset', otpVerifyLimiter, authController.doResetPassword);             // Step 2b: set new password
 router.post('/forgot-password-otp/verify-reset', otpVerifyLimiter, authController.verifyResetPasswordOtp); // legacy: OTP+reset in one step

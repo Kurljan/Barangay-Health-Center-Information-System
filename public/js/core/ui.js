@@ -8,9 +8,9 @@ const State = {
   cache: {
     settings: (typeof Store !== 'undefined' && Store.get) ? Store.get(STORAGE.SETTINGS) : null,
   },
-  prenatal: { page: 1, search: '', filter: 'all', activeTab: 'patients', schedulerSearch: '', schedulerFilter: 'all', schedulerTrimester: 'all', schedulerPeriod: 'all', schedulerPage: 1, archiveSearch: '' },
-  children: { page: 1, search: '', filter: 'all', activeTab: 'children', schedulerFilter: 'all', schedulerVaccine: 'all', schedulerPeriod: 'all', schedulerSearch: '', schedulerPage: 1, verifierDob: '', archiveSearch: '' },
-  users: { page: 1, search: '', filter: 'all' },
+  prenatal: { page: 1, search: '', filter: 'all', activeTab: 'patients', schedulerSearch: '', schedulerFilter: 'all', schedulerTrimester: 'all', schedulerPeriod: 'all', schedulerPage: 1, archiveSearch: '', selected: new Set() },
+  children: { page: 1, search: '', filter: 'all', activeTab: 'children', schedulerFilter: 'all', schedulerVaccine: 'all', schedulerPeriod: 'all', schedulerSearch: '', schedulerPage: 1, verifierDob: '', archiveSearch: '', selected: new Set() },
+  users: { page: 1, search: '', filter: 'all', statusFilter: 'all' },
   audit: { page: 1, search: '', filterAction: 'all', dateFrom: '', dateTo: '' },
   reports: { tab: 'generate' },
 };
@@ -39,9 +39,59 @@ const UI = {
   showModal(html, opts = {}) {
     const ov = document.getElementById('modal-overlay');
     const c = document.getElementById('modal-container');
-    const sz = opts.size === 'xl' ? 'modal-xl' : opts.size === 'lg' ? 'modal-lg' : opts.size === 'sm' ? 'modal-sm' : '';
+    const sz = opts.size === 'xl' ? 'modal-xl' : opts.size === 'lg' ? 'modal-lg' : opts.size === 'sm' ? 'modal-sm' : opts.size === 'confirm' ? 'modal-confirm' : '';
     c.innerHTML = `<div class="modal ${sz}">${html}</div>`;
     ov.style.display = 'flex';
+
+    // Ensure all close buttons have visible Phosphor 'X' icon and proper accessibility
+    const closeBtns = c.querySelectorAll('.modal-close');
+    closeBtns.forEach(btn => {
+      btn.innerHTML = '<i class="ph-bold ph-x"></i>';
+      btn.setAttribute('title', 'Close (Esc)');
+      btn.setAttribute('aria-label', 'Close dialog');
+    });
+
+    // If a modal-header exists but has no close button, automatically add one
+    const headers = c.querySelectorAll('.modal-header');
+    headers.forEach(hdr => {
+      if (!hdr.querySelector('.modal-close')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'modal-close';
+        btn.setAttribute('onclick', 'UI.closeModal()');
+        btn.setAttribute('title', 'Close (Esc)');
+        btn.setAttribute('aria-label', 'Close dialog');
+        btn.innerHTML = '<i class="ph-bold ph-x"></i>';
+        hdr.appendChild(btn);
+      }
+    });
+
+    // If no modal-header exists, add a floating close button in top right
+    const modalBox = c.querySelector('.modal');
+    if (modalBox && !c.querySelector('.modal-close')) {
+      const flBtn = document.createElement('button');
+      flBtn.type = 'button';
+      flBtn.className = 'modal-close modal-floating-close';
+      flBtn.setAttribute('onclick', 'UI.closeModal()');
+      flBtn.setAttribute('title', 'Close (Esc)');
+      flBtn.setAttribute('aria-label', 'Close dialog');
+      flBtn.innerHTML = '<i class="ph-bold ph-x"></i>';
+      modalBox.style.position = 'relative';
+      modalBox.prepend(flBtn);
+    }
+
+    if (!UI._escListenerAttached) {
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const overlay = document.getElementById('modal-overlay');
+          if (overlay && overlay.style.display !== 'none') {
+            UI.closeModal();
+          }
+        }
+      });
+      UI._escListenerAttached = true;
+    }
+
     if (window.lucide) lucide.createIcons();
   },
 
@@ -55,23 +105,201 @@ const UI = {
     if (e.target === document.getElementById('modal-overlay')) UI.closeModal();
   },
 
-  // ---- Confirm ----
-  confirm(title, msg, cb, type = 'danger') {
+  // ---- Confirm Dialog ----
+  confirm(title, msg, cb, type = null, opts = {}) {
     UI._pendingConfirm = cb;
-    const icons = { danger: '🗑️', warning: '⚠️', info: 'ℹ️', download: '📥' };
-    const btnClass = type === 'warning' ? 'btn-outline' : (type === 'download' || type === 'info' || type === 'primary') ? 'btn-dark' : 'btn-danger';
-    const confirmText = type === 'download' ? 'Download' : 'Confirm';
+
+    // Support object as 4th argument: UI.confirm(title, msg, cb, { type: '...' })
+    if (typeof type === 'object' && type !== null) {
+      opts = type;
+      type = opts.type || null;
+    }
+
+    const tLower = (title || '').toLowerCase();
+    const mLower = (msg || '').toLowerCase();
+
+    // 1. Precise Action Determination (Sign Out ALWAYS takes highest priority)
+    let actionType = 'primary';
+    if (tLower.includes('sign out') || tLower.includes('logout') || mLower.includes('log out') || type === 'logout') {
+      actionType = 'logout';
+    } else if (tLower.includes('delete') || tLower.includes('purge') || tLower.includes('clear old') || (tLower.includes('remove') && !tLower.includes('tag')) || mLower.includes('cannot be undone')) {
+      actionType = 'danger';
+    } else if (tLower.includes('archive') || mLower.includes('archive')) {
+      actionType = 'archive';
+    } else if (tLower.includes('restore') || tLower.includes('unarchive') || mLower.includes('restore')) {
+      actionType = 'restore';
+    } else if (tLower.includes('download') || tLower.includes('export') || tLower.includes('generate report') || type === 'download') {
+      actionType = 'download';
+    } else if (tLower.includes('reset') || tLower.includes('revert')) {
+      actionType = 'reset';
+    } else if (tLower.includes('cancel') && (tLower.includes('schedule') || tLower.includes('vaccine'))) {
+      actionType = 'cancel_schedule';
+    } else if (
+      tLower.includes('settings') || tLower.includes('save') || tLower.includes('update') || 
+      tLower.includes('create') || tLower.includes('sync') || tLower.includes('preference') || 
+      tLower.includes('password') || tLower.includes('username') || tLower.includes('email') ||
+      mLower.includes('save') || mLower.includes('update') || type === 'success' || type === 'primary'
+    ) {
+      actionType = 'save';
+    } else if (type === 'danger') {
+      actionType = 'danger';
+    } else if (type === 'warning') {
+      actionType = 'warning';
+    } else {
+      actionType = type || 'primary';
+    }
+
+    // 2. Action Configuration Presets
+    const configs = {
+      logout: {
+        themeClass: 'confirm-theme-slate',
+        badgeClass: 'badge-slate',
+        badgeIcon: 'ph-bold ph-sign-out',
+        badgeText: 'Account Session',
+        icon: 'ph-duotone ph-sign-out',
+        btnClass: 'btn-confirm-dark',
+        btnIcon: 'ph-bold ph-sign-out',
+        defaultConfirmText: 'Sign Out'
+      },
+      save: {
+        themeClass: 'confirm-theme-success',
+        badgeClass: 'badge-emerald',
+        badgeIcon: 'ph-bold ph-sliders-horizontal',
+        badgeText: 'System Configuration',
+        icon: 'ph-duotone ph-floppy-disk',
+        btnClass: 'btn-confirm-primary',
+        btnIcon: 'ph-bold ph-check',
+        defaultConfirmText: 'Save Changes'
+      },
+      danger: {
+        themeClass: 'confirm-theme-danger',
+        badgeClass: 'badge-crimson',
+        badgeIcon: 'ph-bold ph-warning-octagon',
+        badgeText: 'Irreversible Action',
+        icon: 'ph-duotone ph-trash',
+        btnClass: 'btn-confirm-danger',
+        btnIcon: 'ph-bold ph-trash',
+        defaultConfirmText: 'Delete Record'
+      },
+      archive: {
+        themeClass: 'confirm-theme-amber',
+        badgeClass: 'badge-amber',
+        badgeIcon: 'ph-bold ph-archive',
+        badgeText: 'Record Archival',
+        icon: 'ph-duotone ph-archive',
+        btnClass: 'btn-confirm-archive',
+        btnIcon: 'ph-bold ph-archive',
+        defaultConfirmText: 'Archive Record'
+      },
+      restore: {
+        themeClass: 'confirm-theme-teal',
+        badgeClass: 'badge-teal',
+        badgeIcon: 'ph-bold ph-arrow-counter-clockwise',
+        badgeText: 'Record Restoration',
+        icon: 'ph-duotone ph-arrow-counter-clockwise',
+        btnClass: 'btn-confirm-teal',
+        btnIcon: 'ph-bold ph-arrow-counter-clockwise',
+        defaultConfirmText: 'Restore Record'
+      },
+      reset: {
+        themeClass: 'confirm-theme-amber',
+        badgeClass: 'badge-amber',
+        badgeIcon: 'ph-bold ph-arrow-counter-clockwise',
+        badgeText: 'Schedule Reset',
+        icon: 'ph-duotone ph-arrow-counter-clockwise',
+        btnClass: 'btn-confirm-warning',
+        btnIcon: 'ph-bold ph-arrow-counter-clockwise',
+        defaultConfirmText: 'Reset Schedule'
+      },
+      cancel_schedule: {
+        themeClass: 'confirm-theme-amber',
+        badgeClass: 'badge-amber',
+        badgeIcon: 'ph-bold ph-calendar-x',
+        badgeText: 'Schedule Cancellation',
+        icon: 'ph-duotone ph-calendar-x',
+        btnClass: 'btn-confirm-warning',
+        btnIcon: 'ph-bold ph-x',
+        defaultConfirmText: 'Cancel Schedule'
+      },
+      warning: {
+        themeClass: 'confirm-theme-amber',
+        badgeClass: 'badge-amber',
+        badgeIcon: 'ph-bold ph-warning-circle',
+        badgeText: 'Confirmation Required',
+        icon: 'ph-duotone ph-warning-circle',
+        btnClass: 'btn-confirm-warning',
+        btnIcon: 'ph-bold ph-arrow-right',
+        defaultConfirmText: 'Confirm'
+      },
+      download: {
+        themeClass: 'confirm-theme-emerald',
+        badgeClass: 'badge-emerald',
+        badgeIcon: 'ph-bold ph-file-arrow-down',
+        badgeText: 'Report Export',
+        icon: 'ph-duotone ph-file-arrow-down',
+        btnClass: 'btn-confirm-emerald',
+        btnIcon: 'ph-bold ph-download-simple',
+        defaultConfirmText: 'Generate & Download'
+      },
+      primary: {
+        themeClass: 'confirm-theme-success',
+        badgeClass: 'badge-emerald',
+        badgeIcon: 'ph-bold ph-check-circle',
+        badgeText: 'Confirmation Required',
+        icon: 'ph-duotone ph-check-circle',
+        btnClass: 'btn-confirm-primary',
+        btnIcon: 'ph-bold ph-check',
+        defaultConfirmText: 'Confirm'
+      }
+    };
+
+    const cfg = configs[actionType] || configs.primary;
+
+    const confirmText = opts.confirmText || (
+      actionType === 'logout' ? 'Sign Out' :
+      actionType === 'danger' && tLower.includes('delete') ? 'Delete Record' :
+      actionType === 'danger' && tLower.includes('clear') ? 'Clear Logs' :
+      actionType === 'archive' ? 'Archive Record' :
+      actionType === 'restore' ? 'Restore Record' :
+      actionType === 'download' ? 'Download Report' :
+      actionType === 'reset' ? 'Reset Schedule' :
+      actionType === 'cancel_schedule' ? 'Cancel Schedule' :
+      actionType === 'save' && tLower.includes('settings') ? 'Save Settings' :
+      actionType === 'save' && tLower.includes('password') ? 'Update Password' :
+      actionType === 'save' && tLower.includes('staff') ? (tLower.includes('create') ? 'Create Account' : 'Save Staff') :
+      actionType === 'save' && tLower.includes('sync') ? 'Sync Vaccines' :
+      cfg.defaultConfirmText
+    );
+
+    const cancelText = opts.cancelText || 'Cancel';
+    const badgeText = opts.badgeText || cfg.badgeText;
+
     UI.showModal(`
-      <div class="confirm-body">
-        <div class="confirm-icon ${type}">${icons[type] || '❓'}</div>
-        <h3>${esc(title)}</h3>
-        <p>${esc(msg)}</p>
+      <div class="bhis-confirm-modal">
+        <div class="confirm-badge-wrap">
+          <span class="confirm-category-badge ${cfg.badgeClass}">
+            <i class="${cfg.badgeIcon}"></i>
+            <span>${badgeText}</span>
+          </span>
+        </div>
+        <div class="confirm-icon-bubble ${cfg.themeClass}">
+          <div class="confirm-icon-ring">
+            <i class="${cfg.icon}"></i>
+          </div>
+        </div>
+        <div class="confirm-content-block">
+          <h3 class="confirm-title">${esc(title)}</h3>
+          <p class="confirm-desc">${esc(msg)}</p>
+        </div>
+        <div class="confirm-actions-row">
+          <button type="button" class="btn btn-confirm-cancel" onclick="UI.closeModal()">${esc(cancelText)}</button>
+          <button type="button" class="btn btn-confirm-action ${cfg.btnClass}" onclick="UI._doConfirm()">
+            <i class="${cfg.btnIcon}"></i>
+            <span>${esc(confirmText)}</span>
+          </button>
+        </div>
       </div>
-      <div class="modal-footer" style="justify-content:center;margin-top:20px;">
-        <button class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-        <button class="btn ${btnClass}" onclick="UI._doConfirm()">${confirmText}</button>
-      </div>
-    `, { size: 'sm' });
+    `, { size: 'confirm' });
   },
 
   _doConfirm() {
@@ -316,36 +544,271 @@ const UI = {
     `, { size: 'lg' });
   },
 
-  showHelpModal() {
+  async showHelpModal() {
+    const session = (typeof Auth !== 'undefined' && Auth.getSession()) || {};
+    const isMidwife = session.role === 'Midwife';
+    const isBhw = session.role === 'BHW';
+    const isAdmin = session.role === 'Admin';
+    const routePrefix = isAdmin ? 'admin' : (isBhw ? 'bhw' : 'midwife');
+
+    // Fetch staff if available to get Main Administrator info
+    let mainAdmin = {
+      name: 'Alan Reye',
+      username: 'admin',
+      email: 'xsjdkh@gmail.com',
+      contact: '029838713'
+    };
+    try {
+      if (typeof API !== 'undefined' && API.get) {
+        const staffRes = await API.get('/users/staff').catch(() => ({ staff: [] }));
+        const found = (staffRes.staff || []).find(u => u.role === 'Admin');
+        if (found) mainAdmin = found;
+      }
+    } catch (e) {}
+
+    const adminSuffix = (mainAdmin.id || mainAdmin._id || mainAdmin.username || 'ADMIN').toString().replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '7729';
+    const expectedMasterCode = `BHIS-MASTER-${adminSuffix}-SA01`;
+
     UI.showModal(`
-      <div class="donezo-modal-card">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-          <h2 style="font-family:'Outfit',sans-serif; font-size:1.3rem; font-weight:700; color:#111827; margin:0;">Admin Help & Center Guide</h2>
-          <button style="border:none; background:none; font-size:1.2rem; cursor:pointer; color:#9ca3af;" onclick="UI.closeModal()">&times;</button>
-        </div>
-        <p style="font-size:0.84rem; color:#6b7280; margin:0 0 16px;">System documentation and role privileges for Barangay Health Center Administrators:</p>
-
-        <div style="display:flex; flex-direction:column; gap:12px; max-height:360px; overflow-y:auto; padding-right:6px;">
-          <div style="border-left:3px solid #0e382c; padding:8px 12px; background:#f8fafc; border-radius:0 8px 8px 0;">
-            <strong style="font-size:0.82rem; color:#111827;">Role-Based Account Governance</strong>
-            <p style="font-size:0.75rem; color:#64748b; margin:3px 0 0;">Create, archive, and reset passwords for Midwives, BHWs, and Administrators. Archived accounts are preserved for audit accountability.</p>
+      <div style="padding: 4px 2px;">
+        <!-- Modal Header -->
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid #e2e8f0; gap:12px;">
+          <div>
+            <div style="display:inline-flex; align-items:center; gap:6px; font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#0e382c; background:#dcf2e6; border:1px solid #bbf7d0; border-radius:9999px; padding:4px 12px; margin-bottom:8px;">
+              <i class="ph-bold ph-book-open"></i> ${isMidwife ? 'Clinical Operations Guide' : (isBhw ? 'BHW Operations Guide' : 'System Administration Guide')}
+            </div>
+            <h2 style="font-family:'Outfit',sans-serif; font-size:1.4rem; font-weight:800; color:#0f172a; margin:0 0 4px 0;">
+              ${isMidwife ? 'Midwife Clinical Action & Support Guide' : (isBhw ? 'Barangay Health Worker Support Guide' : 'Barangay Health Center Administrator Guide')}
+            </h2>
+            <p style="font-size:0.84rem; color:#64748b; margin:0;">
+              Direct clinical operations directory and official Main Administrator support desk.
+            </p>
           </div>
-          <div style="border-left:3px solid #10b981; padding:8px 12px; background:#f8fafc; border-radius:0 8px 8px 0;">
-            <strong style="font-size:0.82rem; color:#111827;">Clinical Registries & Overdue Detection</strong>
-            <p style="font-size:0.75rem; color:#64748b; margin:3px 0 0;">Automated flagging detects prenatal check-up visits overdue past 28 days, and flags missed child vaccine doses according to official DOH schedules.</p>
-          </div>
-          <div style="border-left:3px solid #0284c7; padding:8px 12px; background:#f8fafc; border-radius:0 8px 8px 0;">
-            <strong style="font-size:0.82rem; color:#111827;">FHSIS & Statistical Reporting</strong>
-            <p style="font-size:0.75rem; color:#64748b; margin:3px 0 0;">Generate monthly demographic and maternal-child health reports with one-click export to PDF and Excel (xlsx).</p>
-          </div>
-          <div style="border-left:3px solid #f59e0b; padding:8px 12px; background:#f8fafc; border-radius:0 8px 8px 0;">
-            <strong style="font-size:0.82rem; color:#111827;">Security Audit Trail</strong>
-            <p style="font-size:0.75rem; color:#64748b; margin:3px 0 0;">Immutable logging captures all user logins, record mutations, status changes, and exports.</p>
-          </div>
+          <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
         </div>
 
-        <div style="margin-top:20px; display:flex; justify-content:flex-end;">
-          <button class="donezo-btn-primary" onclick="UI.closeModal()">Understood</button>
+        <div style="display:flex; flex-direction:column; gap:22px;">
+
+          <!-- 1. DIRECT CLINICAL ACTIONS -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+              <div style="font-size:0.90rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                <i class="ph-bold ph-lightning" style="color:#0284c7; font-size:1.05rem;"></i> Direct Clinical Actions
+              </div>
+              <span class="badge badge-info" style="font-size:0.72rem; font-weight:700;">6 Quick Actions</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+              <!-- 1. Expecting Mother -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:#fce7f3; color:#be185d; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0;">
+                    <i class="ph-bold ph-heartbeat"></i>
+                  </div>
+                  <div>
+                    <strong style="font-size:0.84rem; display:block; color:#0f172a;">Expecting Mother</strong>
+                    <span style="font-size:0.73rem; color:#64748b;">Maternal registration</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="UI.closeModal();setTimeout(()=>Pages.showAddPrenatalModal('${routePrefix}-prenatal'),150)" style="background:#0e382c; border-color:#0e382c; font-size:0.76rem; font-weight:700; padding:6px 14px; border-radius:8px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-user-plus"></i> Register
+                </button>
+              </div>
+
+              <!-- 2. Maternal Check-up -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0;">
+                    <i class="ph-bold ph-calendar-plus"></i>
+                  </div>
+                  <div>
+                    <strong style="font-size:0.84rem; display:block; color:#0f172a;">Maternal Check-up</strong>
+                    <span style="font-size:0.73rem; color:#64748b;">Schedule trimester visit</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="UI.closeModal();setTimeout(()=>Pages.showSchedulePrenatalVisitModal(null, '${routePrefix}-prenatal'),150)" style="background:#0e382c; border-color:#0e382c; font-size:0.76rem; font-weight:700; padding:6px 14px; border-radius:8px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-calendar-plus"></i> Schedule
+                </button>
+              </div>
+
+              <!-- 3. Infant EPI Registry -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:#dcfce7; color:#15803d; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0;">
+                    <i class="ph-bold ph-baby"></i>
+                  </div>
+                  <div>
+                    <strong style="font-size:0.84rem; display:block; color:#0f172a;">Infant EPI Registry</strong>
+                    <span style="font-size:0.73rem; color:#64748b;">Enroll newborn infant</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="UI.closeModal();setTimeout(()=>Pages.showRegisterChildModal('${routePrefix}-immunization'),150)" style="background:#0e382c; border-color:#0e382c; font-size:0.76rem; font-weight:700; padding:6px 14px; border-radius:8px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-baby"></i> Enroll
+                </button>
+              </div>
+
+              <!-- 4. Vaccine Session -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:#fef3c7; color:#b45309; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0;">
+                    <i class="ph-bold ph-calendar-check"></i>
+                  </div>
+                  <div>
+                    <strong style="font-size:0.84rem; display:block; color:#0f172a;">Vaccine Session</strong>
+                    <span style="font-size:0.73rem; color:#64748b;">Book clinic dose</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="UI.closeModal();setTimeout(()=>Pages.showScheduleVaccineModal(),150)" style="background:#0e382c; border-color:#0e382c; font-size:0.76rem; font-weight:700; padding:6px 14px; border-radius:8px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-calendar-check"></i> Schedule
+                </button>
+              </div>
+
+              <!-- 5. Administer Dose -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0;">
+                    <i class="ph-bold ph-syringe"></i>
+                  </div>
+                  <div>
+                    <strong style="font-size:0.84rem; display:block; color:#0f172a;">Administer Dose</strong>
+                    <span style="font-size:0.73rem; color:#64748b;">Record given vaccine</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="UI.closeModal();setTimeout(()=>Pages.quickLogVaccineModal('${routePrefix}-immunization'),150)" style="background:#0e382c; border-color:#0e382c; font-size:0.76rem; font-weight:700; padding:6px 14px; border-radius:8px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-syringe"></i> Log Dose
+                </button>
+              </div>
+
+              <!-- 6. Reports -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:#f3e8ff; color:#7e22ce; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0;">
+                    <i class="ph-bold ph-file-text"></i>
+                  </div>
+                  <div>
+                    <strong style="font-size:0.84rem; display:block; color:#0f172a;">DOH / FHSIS Reports</strong>
+                    <span style="font-size:0.73rem; color:#64748b;">PDF &amp; Excel census</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="UI.closeModal();Router.navigate('${routePrefix}-reports')" style="background:#0e382c; border-color:#0e382c; font-size:0.76rem; font-weight:700; padding:6px 14px; border-radius:8px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-chart-pie-slice"></i> Reports
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. MAIN ADMINISTRATOR HELP CONTACT -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <div style="width:44px; height:44px; border-radius:12px; background:#0e382c; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:1.35rem; flex-shrink:0; box-shadow:0 4px 12px rgba(14,56,44,0.18);">
+                  <i class="ph-bold ph-shield-star"></i>
+                </div>
+                <div>
+                  <div style="font-size:1.02rem; font-weight:800; color:#0f172a;">${esc(mainAdmin.name || 'Alan Reye')}</div>
+                  <div style="font-size:0.78rem; color:#0e382c; font-weight:700;">Main Health Center &amp; System Administrator (Super Admin)</div>
+                </div>
+              </div>
+              <span class="badge badge-high-risk" style="font-size:0.74rem; font-weight:800; padding:4px 12px;">
+                <i class="ph-bold ph-shield-check"></i> Root Authority
+              </span>
+            </div>
+
+            <!-- Contact Grid -->
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; background:#ffffff; padding:14px; border-radius:10px; border:1px solid #e2e8f0;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div style="width:32px; height:32px; border-radius:8px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <i class="ph-bold ph-hospital"></i>
+                </div>
+                <div>
+                  <span style="color:#64748b; font-size:0.70rem; font-weight:700; text-transform:uppercase; display:block;">Location</span>
+                  <strong style="color:#0f172a; font-size:0.80rem;">Barangay Health Center Room 101</strong>
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div style="width:32px; height:32px; border-radius:8px; background:#dcfce7; color:#15803d; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <i class="ph-bold ph-phone-call"></i>
+                </div>
+                <div>
+                  <span style="color:#64748b; font-size:0.70rem; font-weight:700; text-transform:uppercase; display:block;">Direct Hotline</span>
+                  <a href="tel:${esc(mainAdmin.contact || '029838713')}" style="color:#0f172a; font-weight:700; font-size:0.80rem; text-decoration:none;">${esc(mainAdmin.contact || '029838713')}</a>
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div style="width:32px; height:32px; border-radius:8px; background:#fef3c7; color:#b45309; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <i class="ph-bold ph-envelope-simple"></i>
+                </div>
+                <div>
+                  <span style="color:#64748b; font-size:0.70rem; font-weight:700; text-transform:uppercase; display:block;">Official Support Email</span>
+                  <a href="mailto:${esc(mainAdmin.email || 'xsjdkh@gmail.com')}" style="color:#0f172a; font-weight:700; font-size:0.80rem; text-decoration:none;">${esc(mainAdmin.email || 'xsjdkh@gmail.com')}</a>
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div style="width:32px; height:32px; border-radius:8px; background:#f3e8ff; color:#7e22ce; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <i class="ph-bold ph-clock"></i>
+                </div>
+                <div>
+                  <span style="color:#64748b; font-size:0.70rem; font-weight:700; text-transform:uppercase; display:block;">Escalation Duty</span>
+                  <strong style="color:#0f172a; font-size:0.80rem;">Mon – Fri: 8AM – 5PM (24/7 On-Call)</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- RESTRICTED NOTICE FOR MIDWIFE / BHW (NO INPUT ALLOWED) -->
+            ${!isAdmin ? `
+            <div style="margin-top:16px; padding:14px 18px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; display:flex; align-items:flex-start; gap:14px;">
+              <div style="width:36px; height:36px; border-radius:10px; background:#dbeafe; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:1.25rem; flex-shrink:0;">
+                <i class="ph-bold ph-lock-key"></i>
+              </div>
+              <div>
+                <div style="font-size:0.85rem; font-weight:800; color:#1e40af; margin-bottom:3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span>Super Admin Master Control Key Restricted</span>
+                  <span class="badge" style="background:#dbeafe; color:#1e40af; font-size:0.68rem; font-weight:800; padding:2px 8px;">Main Admin Only</span>
+                </div>
+                <p style="font-size:0.77rem; color:#1e3a8a; margin:0; line-height:1.5;">
+                  Master control code entry is <strong>strictly restricted to the Main Administrator</strong> (${esc(mainAdmin.name || 'Alan Reye')}). Clinical personnel (Midwives and BHWs) are not permitted to input or execute master control codes. If you require record overrides, patient record deletions, or security adjustments, the Administrator must authenticate in person.
+                </p>
+              </div>
+            </div>
+            ` : `
+            <!-- FOR ADMIN ONLY: Master control input! -->
+            <div style="margin-top:16px; padding:16px 18px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+                <div style="font-size:0.85rem; font-weight:800; color:#166534; display:flex; align-items:center; gap:8px;">
+                  <i class="ph-bold ph-shield-check" style="font-size:1.15rem; color:#15803d;"></i> Super Admin Master Control Authorization
+                </div>
+                <span class="badge badge-high-risk" style="font-size:0.68rem; font-weight:800;">Administrator Input Only</span>
+              </div>
+              <p style="font-size:0.77rem; color:#15803d; margin:0 0 12px; line-height:1.45;">
+                Enter your Super Admin Master Control Code (found in your Profile) to authorize emergency overrides and administrative modifications:
+              </p>
+              <div style="display:flex; gap:10px;">
+                <input
+                  type="password"
+                  id="modal-admin-code-input"
+                  class="form-control"
+                  placeholder="Enter Super Admin Master Control Code..."
+                  style="font-family:monospace; font-size:0.84rem; font-weight:700; background:#ffffff; border-color:#86efac;"
+                >
+                <button type="button" class="btn btn-sm btn-primary" onclick="Pages.verifyAdminControlCode('modal-admin-code-input', 'modal-admin-verify-feedback')" style="background:#0e382c; border-color:#0e382c; font-weight:700; white-space:nowrap; padding:8px 20px; border-radius:8px;">
+                  <i class="ph-bold ph-shield-check"></i> Authorize
+                </button>
+              </div>
+              <div id="modal-admin-verify-feedback" style="display:none; margin-top:10px;"></div>
+            </div>
+            `}
+          </div>
+
+        </div>
+
+        <!-- Modal Footer -->
+        <div style="margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="UI.closeModal()" style="font-weight:700; padding:8px 24px; border-radius:8px;">
+            <i class="ph-bold ph-x"></i> Close Guide
+          </button>
         </div>
       </div>
     `, { size: 'lg' });
@@ -395,6 +858,7 @@ const UI = {
     const isArchives = current.includes('archives');
     const isSettings = current.includes('settings');
     const isAudit = current.includes('audit');
+    const isProfile = current.includes('profile');
 
     const prenatalCount = State.cache.prenatal?.length || '';
     const overdueCount = (State.cache.children || []).filter(c => Imm.isOverdue(c)).length;
@@ -423,19 +887,16 @@ const UI = {
       <button class="med-sidebar-item ${isUsers ? 'active' : ''}" onclick="Router.navigate('admin-users');UI.closeSidebar()">
         <i class="ph-bold ph-users"></i> <span>Health Staff</span>
       </button>
-      ` : ''}
-      ${role === 'Admin' ? `
       <button class="med-sidebar-item ${isSettings ? 'active' : ''}" onclick="Router.navigate('admin-settings');UI.closeSidebar()">
         <i class="ph-bold ph-gear"></i> <span>Settings</span>
       </button>
       <button class="med-sidebar-item ${isAudit ? 'active' : ''}" onclick="Router.navigate('admin-audit');UI.closeSidebar()">
         <i class="ph-bold ph-shield-check"></i> <span>Audit Logs</span>
       </button>
-      ` : `
-      <button class="med-sidebar-item" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-profile' : 'bhw-profile'}');UI.closeSidebar()">
-        <i class="ph-bold ph-user"></i> <span>My Profile</span>
+      ` : ''}
+      <button class="med-sidebar-item ${isProfile ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-profile' : (role === 'BHW' ? 'bhw-profile' : 'admin-profile')}');UI.closeSidebar()">
+        <i class="ph-bold ph-user-circle"></i> <span>My Profile</span>
       </button>
-      `}
       <button class="med-sidebar-item" onclick="UI.showHelpModal();UI.closeSidebar()">
         <i class="ph-bold ph-question"></i> <span>Help &amp; Guide</span>
       </button>

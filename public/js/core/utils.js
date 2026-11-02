@@ -233,7 +233,7 @@ const GoogleCalendar = {
             <p class="text-muted" style="margin:2px 0 0;font-size:0.78rem;">Set phone push alerts &amp; email reminders for this scheduled visit</p>
           </div>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
 
       <div style="padding:16px 0;">

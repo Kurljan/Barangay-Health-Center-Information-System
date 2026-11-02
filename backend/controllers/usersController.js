@@ -18,7 +18,7 @@ async function getUsers(req, res) {
     if (status !== 'all') filter.status = status;
     if (search && search.trim()) {
       const re = new RegExp(escapeRegex(search.trim()), 'i');
-      filter.$or = [{ name: re }, { username: re }];
+      filter.$or = [{ name: re }, { username: re }, { email: re }];
     }
 
     const total = await User.countDocuments(filter);

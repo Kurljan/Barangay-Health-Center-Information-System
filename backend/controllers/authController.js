@@ -1041,6 +1041,55 @@ async function changeEmail(req, res) {
 }
 
 /**
+ * Update personal profile (Name, Contact Number)
+ * PUT /api/auth/update-profile
+ */
+async function updateProfile(req, res) {
+  try {
+    const { name, contact } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Full name is required.' });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const oldName = user.name;
+    const oldContact = user.contact || '';
+    user.name = name.trim();
+    if (contact !== undefined) {
+      user.contact = contact.trim();
+    }
+    await user.save();
+
+    await createAuditLog({
+      userId: user._id,
+      username: user.username,
+      role: user.role,
+      action: 'update',
+      target: `User: ${user.username}`,
+      details: `Updated personal profile (Name: "${oldName}" -> "${user.name}", Contact: "${oldContact}" -> "${user.contact}")`,
+    });
+
+    res.json({
+      message: 'Profile information updated successfully.',
+      user: {
+        id: user._id,
+        name: user.name,
+        username: user.username,
+        email: user.email || '',
+        role: user.role,
+        contact: user.contact || '',
+        profilePhoto: user.profilePhoto || null,
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error while updating profile.' });
+  }
+}
+
+/**
  * Change password
  * PUT /api/auth/change-password
  */
@@ -1316,6 +1365,7 @@ module.exports = {
   getGoogleConfig,
   logout,
   getMe,
+  updateProfile,
   changeUsername,
   changeEmail,
   changePassword,

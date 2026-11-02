@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <!-- BHIS Categorized Design System Styles -->
   <link rel="stylesheet" href="bootstrap-5.3.8-dist/bootstrap-5.3.8-dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="design-style/bhis-core.css?v=14">
+  <link rel="stylesheet" href="design-style/bhis-core.css?v=15">
   <link rel="stylesheet" href="design-style/bhis-dashboard.css?v=4">
   <link rel="stylesheet" href="design-style/bhis-clinical.css?v=4">
 
@@ -30,7 +30,7 @@
   <!-- Google Identity Services -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <!-- Google reCAPTCHA v2 -->
-  <script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 </head>
 <body>
 
@@ -109,11 +109,23 @@
           </div>
 
           <!-- Google reCAPTCHA v2 Widget Container -->
-          <div id="recaptcha-wrapper">
-            <div id="recaptcha-container"></div>
+          <div id="recaptcha-wrapper" class="recaptcha-security-card">
+            <div class="recaptcha-card-header">
+              <div class="recaptcha-header-title">
+                <i class="ph-duotone ph-shield-check"></i>
+                <span>Security Verification</span>
+              </div>
+              <span class="recaptcha-status-pill">
+                <span class="recaptcha-status-dot"></span>
+                <span id="recaptcha-status-text">Verification Required</span>
+              </span>
+            </div>
+            <div class="recaptcha-frame-viewport">
+              <div id="recaptcha-container"></div>
+            </div>
           </div>
 
-          <div id="login-error" class="alert alert-danger"></div>
+          <div id="login-error" class="alert alert-danger" style="display:none;"></div>
 
           <button type="submit" class="btn" id="login-btn">
             <span>Sign In to System</span>
@@ -184,8 +196,8 @@
   <script src="js/core/config.js?v=5"></script>
   <script src="js/core/utils.js?v=5"></script>
   <script src="js/core/api.js?v=5"></script>
-  <script src="js/core/auth.js?v=5"></script>
-  <script src="js/core/ui.js?v=5"></script>
+  <script src="js/core/auth.js?v=6"></script>
+  <script src="js/core/ui.js?v=7"></script>
   <script src="js/modules/immunization-helpers.js?v=5"></script>
 
   <!-- 2. Domain Feature Modules -->

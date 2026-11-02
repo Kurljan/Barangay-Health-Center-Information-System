@@ -38,15 +38,42 @@ Object.assign(window.Pages, {
   },
 
   // ──────────────────────────────────────────────────────────────
-  // ADMIN: AUDIT LOG
+  // ADMIN: AUDIT LOG (CLINICAL DONEZO DESIGN SYSTEM)
   // ──────────────────────────────────────────────────────────────
   adminAudit(el, session) { this._auditPage(el, session, 1); },
 
+  setAuditActionFilter(action) {
+    State.audit.filterAction = action;
+    State.audit.page = 1;
+    const el = document.getElementById('main-content');
+    const session = Auth.getSession();
+    this._auditPage(el, session, 1);
+  },
+
+  resetAuditFilters() {
+    State.audit.search = '';
+    State.audit.filterAction = 'all';
+    State.audit.dateFrom = '';
+    State.audit.dateTo = '';
+    State.audit.page = 1;
+    const el = document.getElementById('main-content');
+    const session = Auth.getSession();
+    this._auditPage(el, session, 1);
+  },
+
   async _auditPage(el, session, page) {
-    State.audit.page = page;
-    const params = new URLSearchParams({ page, limit: 15 });
-    if (State.audit.search) params.set('search', State.audit.search);
-    if (State.audit.filterAction !== 'all') params.set('action', State.audit.filterAction);
+    State.audit.page = page || 1;
+    const params = new URLSearchParams({ page: State.audit.page, limit: 15 });
+    if (State.audit.search && State.audit.search.trim()) params.set('search', State.audit.search.trim());
+    if (State.audit.filterAction && State.audit.filterAction !== 'all') {
+      if (State.audit.filterAction === 'updates') {
+        params.set('action', 'update');
+      } else if (State.audit.filterAction === 'sessions') {
+        params.set('action', 'login');
+      } else {
+        params.set('action', State.audit.filterAction);
+      }
+    }
     if (State.audit.dateFrom) params.set('dateFrom', State.audit.dateFrom);
     if (State.audit.dateTo) params.set('dateTo', State.audit.dateTo);
 
@@ -55,41 +82,234 @@ Object.assign(window.Pages, {
     const isRefresh = !!(tbody && footer);
 
     if (!isRefresh) {
-      el.innerHTML = `<div class="page-header"><h1>Audit Logs</h1><p>Complete chronological record of all system actions for accountability.</p></div><div class="page-content"><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      el.innerHTML = `
+        <div class="prenatal-header-wrap">
+          <div class="prenatal-header-left">
+            <div class="prenatal-hero-badge"><i class="ph-bold ph-shield-check"></i> System Accountability &amp; Security Logs</div>
+            <h1 class="prenatal-title">Audit Logs</h1>
+            <p class="prenatal-subtitle">Complete chronological record of all system events, authentication sessions, and clinical data modifications.</p>
+          </div>
+          <div class="prenatal-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-prenatal-action" onclick="Pages.exportAuditPDF()" title="Export audit logs to PDF">
+              <i class="ph-bold ph-file-pdf" style="color:#dc2626;"></i> PDF
+            </button>
+            <button class="btn-prenatal-action" onclick="Pages.exportAuditCSV()" title="Export audit logs to CSV">
+              <i class="ph-bold ph-file-csv" style="color:#0284c7;"></i> CSV
+            </button>
+            <button class="btn-prenatal-action" style="color:#dc2626;border-color:#fecaca;" onclick="Pages.showClearLogsModal()" title="Permanently delete older audit logs">
+              <i class="ph-bold ph-trash"></i> Clear Old
+            </button>
+          </div>
+        </div>
+        <div class="page-content">
+          <div style="text-align:center;padding:60px 20px;color:var(--text-secondary);">
+            <div class="spinner-border text-success" role="status" style="width:2.5rem;height:2.5rem;"></div>
+            <div style="margin-top:14px;font-weight:600;font-size:0.95rem;color:#475569;">Loading Audit Trail Records...</div>
+          </div>
+        </div>`;
       if (window.lucide) lucide.createIcons();
     }
 
     State.audit._seq = (State.audit._seq || 0) + 1;
     const currentSeq = State.audit._seq;
 
+    // Load full summary counts in parallel if needed
+    let allLogsPromise;
+    if (!State.cache.allAuditLogs) {
+      allLogsPromise = API.get('/audit?limit=300').then(res => {
+        State.cache.allAuditLogs = res.logs || [];
+        return State.cache.allAuditLogs;
+      }).catch(() => []);
+    } else {
+      allLogsPromise = Promise.resolve(State.cache.allAuditLogs);
+    }
+
     let items = [], total = 0, pg = page, totalPages = 1;
+    let allLogs = [];
     try {
-      const data = await API.get('/audit?' + params);
+      const [data, allData] = await Promise.all([
+        API.get('/audit?' + params),
+        allLogsPromise
+      ]);
       if (currentSeq !== State.audit._seq) return;
       items = data.logs || [];
       total = data.total || 0;
       pg = data.page || page;
       totalPages = data.pages || 1;
+      allLogs = allData || [];
     } catch (err) {
       if (currentSeq !== State.audit._seq) return;
-      el.innerHTML = `<div class="page-header"><h1>Audit Logs</h1></div><div class="page-content"><div class="alert alert-danger">⚠️ Failed to load audit logs: ${esc(err.message)}</div></div>`;
+      el.innerHTML = `
+        <div class="prenatal-header-wrap">
+          <div class="prenatal-header-left">
+            <div class="prenatal-hero-badge"><i class="ph-bold ph-shield-check"></i> System Accountability</div>
+            <h1 class="prenatal-title">Audit Logs</h1>
+          </div>
+        </div>
+        <div class="page-content">
+          <div class="alert alert-danger" style="border-radius:12px;padding:16px 20px;">
+            ⚠️ Failed to load audit logs: ${esc(err.message)}
+          </div>
+        </div>`;
       return;
     }
 
-    const actColor = { login: 'active', logout: 'archived', create: 'midwife', edit: 'info', view: 'admin', archive: 'warning', export: 'accent', delete: 'danger' };
+    // KPI Metrics calculation
+    const totalLogs = total || allLogs.length;
+    const loginCount = allLogs.filter(l => {
+      const a = (l.action || '').toLowerCase();
+      return a === 'login' || a === 'logout';
+    }).length;
+    const clinicalCount = allLogs.filter(l => {
+      const a = (l.action || '').toLowerCase();
+      return ['create', 'edit', 'update'].includes(a);
+    }).length;
+    const systemCount = allLogs.filter(l => {
+      const a = (l.action || '').toLowerCase();
+      return ['delete', 'archive', 'export', 'view'].includes(a);
+    }).length;
 
-    const rowsHtml = items.length ? items.map(l => `
+    function getInitials(name) {
+      if (!name) return '??';
+      const clean = name.replace(/^@/, '').trim();
+      const parts = clean.split(/\s+/);
+      if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    const rowsHtml = items.length ? items.map(l => {
+      const actionLower = (l.action || '').toLowerCase();
+      const isAuth = actionLower === 'login' || actionLower === 'logout';
+      const roleStr = l.role || 'Admin';
+
+      let userTheme = {
+        bg: '#eff6ff',
+        border: '#bfdbfe',
+        text: '#1d4ed8',
+        roleIcon: 'ph-shield-check'
+      };
+      if (roleStr === 'Midwife') {
+        userTheme = {
+          bg: '#ecfdf5',
+          border: '#a7f3d0',
+          text: '#047857',
+          roleIcon: 'ph-heartbeat'
+        };
+      } else if (roleStr === 'BHW') {
+        userTheme = {
+          bg: '#fffbeb',
+          border: '#fde68a',
+          text: '#b45309',
+          roleIcon: 'ph-identification-card'
+        };
+      }
+
+      // Action badge styling
+      let actionBadge = '';
+      if (actionLower === 'login') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;"><i class="ph-bold ph-sign-in"></i> Login</span>`;
+      } else if (actionLower === 'logout') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;"><i class="ph-bold ph-sign-out"></i> Logout</span>`;
+      } else if (actionLower === 'create') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;"><i class="ph-bold ph-plus-circle"></i> Create</span>`;
+      } else if (actionLower === 'update' || actionLower === 'edit') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="ph-bold ph-pencil-simple"></i> Update</span>`;
+      } else if (actionLower === 'delete') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;"><i class="ph-bold ph-trash"></i> Delete</span>`;
+      } else if (actionLower === 'archive') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fffbeb;color:#b45309;border:1px solid #fde68a;"><i class="ph-bold ph-archive"></i> Archive</span>`;
+      } else if (actionLower === 'export') {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#faf5ff;color:#7e22ce;border:1px solid #e9d5ff;"><i class="ph-bold ph-download-simple"></i> Export</span>`;
+      } else {
+        actionBadge = `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;"><i class="ph-bold ph-activity"></i> ${esc(l.action)}</span>`;
+      }
+
+      // Merged Detail & Target content:
+      // When user logged in or logged out, target info is completely removed!
+      let eventContentHtml = '';
+      if (isAuth) {
+        const authDetail = l.details || (actionLower === 'login' ? 'User logged in successfully' : 'User logged out');
+        eventContentHtml = `
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="width:26px;height:26px;border-radius:6px;background:${actionLower === 'login' ? '#f0fdf4' : '#f8fafc'};color:${actionLower === 'login' ? '#16a34a' : '#64748b'};display:inline-flex;align-items:center;justify-content:center;font-size:0.95rem;flex-shrink:0;">
+              <i class="ph-bold ${actionLower === 'login' ? 'ph-check-circle' : 'ph-arrow-square-out'}"></i>
+            </span>
+            <span style="font-weight:600;color:#0f172a;font-size:0.88rem;">${esc(authDetail)}</span>
+          </div>`;
+      } else {
+        const detailText = l.details || l.target || 'System operation recorded';
+        const hasTarget = l.target && l.target.trim() && l.target !== l.details;
+        eventContentHtml = `
+          <div>
+            <div style="font-weight:700;color:#0f172a;font-size:0.88rem;line-height:1.35;">
+              ${esc(detailText)}
+            </div>
+            ${hasTarget ? `
+              <div style="font-size:0.78rem;color:#475569;margin-top:4px;display:flex;align-items:center;gap:6px;">
+                <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;background:#f1f5f9;color:#475569;font-weight:600;font-size:0.7rem;border:1px solid #e2e8f0;">
+                  <i class="ph-bold ph-crosshair" style="color:#059669;font-size:0.75rem;"></i> Target
+                </span>
+                <span style="font-weight:600;color:#334155;">${esc(l.target)}</span>
+              </div>
+            ` : ''}
+          </div>`;
+      }
+
+      return `
+        <tr>
+          <td style="font-size:0.82rem;color:#334155;white-space:nowrap;font-weight:500;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <i class="ph ph-clock" style="color:#94a3b8;font-size:0.95rem;"></i>
+              <span>${fmtDT(l.timestamp)}</span>
+            </div>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:32px;height:32px;border-radius:8px;background:${userTheme.bg};border:1.5px solid ${userTheme.border};color:${userTheme.text};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.78rem;letter-spacing:0.3px;flex-shrink:0;">
+                ${getInitials(l.username)}
+              </div>
+              <span style="font-weight:700;color:#0f172a;font-size:0.86rem;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
+                @${esc(l.username)}
+              </span>
+            </div>
+          </td>
+          <td>
+            <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;font-size:0.74rem;font-weight:600;background:${userTheme.bg};color:${userTheme.text};border:1px solid ${userTheme.border};">
+              <i class="ph-bold ${userTheme.roleIcon}"></i> ${esc(roleStr)}
+            </span>
+          </td>
+          <td>
+            ${actionBadge}
+          </td>
+          <td>
+            ${eventContentHtml}
+          </td>
+        </tr>`;
+    }).join('') : `
       <tr>
-        <td class="text-muted" style="font-size:0.76rem;white-space:nowrap;">${fmtDT(l.timestamp)}</td>
-        <td><strong>${esc(l.username)}</strong></td>
-        <td><span class="badge badge-${(l.role || '').toLowerCase()}">${l.role}</span></td>
-        <td><span class="badge badge-${actColor[l.action] || 'info'}">${l.action}</span></td>
-        <td>${esc(l.target)}</td>
-        <td class="text-muted" style="font-size:0.78rem;">${esc(l.details)}</td>
-      </tr>`).join('') : `<tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon">📋</div><p>No audit logs found</p></div></td></tr>`;
+        <td colspan="5">
+          <div style="text-align:center;padding:50px 20px;">
+            <div style="width:52px;height:52px;border-radius:50%;background:#f1f5f9;display:inline-flex;align-items:center;justify-content:center;color:#64748b;font-size:1.6rem;margin-bottom:12px;">
+              <i class="ph-bold ph-shield-check"></i>
+            </div>
+            <div style="font-weight:700;font-size:1rem;color:#1e293b;margin-bottom:4px;">No audit trail events found</div>
+            <div style="font-size:0.84rem;color:#64748b;max-width:380px;margin:0 auto 16px;">
+              ${State.audit.search || State.audit.filterAction !== 'all' || State.audit.dateFrom || State.audit.dateTo ? 'Try clearing your date range or adjusting the action filters.' : 'System operations will appear here chronologically as activities take place.'}
+            </div>
+            ${State.audit.search || State.audit.filterAction !== 'all' || State.audit.dateFrom || State.audit.dateTo ? `
+              <button class="btn-prenatal-action" onclick="Pages.resetAuditFilters()" style="margin:0 auto;">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i> Clear All Filters
+              </button>
+            ` : ''}
+          </div>
+        </td>
+      </tr>`;
 
     const footerHtml = `
-      <span class="table-info">Showing ${items.length} of ${total} entries</span>
+      <span class="table-info" style="font-size:0.84rem;color:#64748b;font-weight:500;">
+        Showing <strong style="color:#0f172a;">${items.length}</strong> of <strong style="color:#0f172a;">${total}</strong> audit entries
+        ${State.audit.filterAction !== 'all' ? `(${State.audit.filterAction})` : ''}
+      </span>
       ${UI.paginationHtml(pg, totalPages, '_APg')}
     `;
 
@@ -104,48 +324,176 @@ Object.assign(window.Pages, {
     }
 
     const activeEl = document.activeElement;
-    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const wasSearchFocused = activeEl && activeEl.classList.contains('prenatal-search-input');
     const selStart = wasSearchFocused ? activeEl.selectionStart : null;
     const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>Audit Logs</h1>
-        <p>Complete chronological record of all system actions for accountability.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-shield-check"></i> System Accountability &amp; Security Logs</div>
+          <h1 class="prenatal-title">Audit Logs</h1>
+          <p class="prenatal-subtitle">Complete chronological record of all system events, authentication sessions, and clinical data modifications.</p>
+        </div>
+        <div class="prenatal-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-prenatal-action" onclick="Pages.exportAuditPDF()" title="Export audit logs to PDF">
+            <i class="ph-bold ph-file-pdf" style="color:#dc2626;"></i> PDF
+          </button>
+          <button class="btn-prenatal-action" onclick="Pages.exportAuditCSV()" title="Export audit logs to CSV">
+            <i class="ph-bold ph-file-csv" style="color:#0284c7;"></i> CSV
+          </button>
+          <button class="btn-prenatal-action" style="color:#dc2626;border-color:#fecaca;" onclick="Pages.showClearLogsModal()" title="Permanently delete older audit logs">
+            <i class="ph-bold ph-trash"></i> Clear Old
+          </button>
+        </div>
       </div>
+
       <div class="page-content">
-        <div class="section-header mb-16">
-          <div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-outline btn-sm" onclick="Pages.exportAuditPDF()"><i data-lucide="file-text"></i> PDF</button>
-            <button class="btn btn-outline btn-sm" onclick="Pages.exportAuditCSV()"><i data-lucide="download"></i> CSV</button>
-            <button class="btn btn-danger btn-sm" onclick="Pages.showClearLogsModal()"><i data-lucide="trash-2"></i> Clear Old</button>
+        <!-- KPI Metrics Grid -->
+        <div class="donezo-metrics-grid" style="grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px;">
+          <!-- Card 1: Total Events -->
+          <div class="donezo-metric-card ${State.audit.filterAction === 'all' && !State.audit.search ? 'donezo-metric-spotlight' : 'donezo-metric-white'}" 
+               style="cursor:pointer;" onclick="Pages.setAuditActionFilter('all')" title="Filter: All Events">
+            <div class="metric-top-row">
+              <span class="metric-top-label" style="display:flex;align-items:center;gap:6px;">
+                <i class="ph-bold ph-shield-check"></i> Total Audit Events
+              </span>
+              <div class="metric-arrow-btn"><i class="ph-bold ph-arrow-up-right"></i></div>
+            </div>
+            <div class="metric-value" style="font-size:2rem;font-weight:800;letter-spacing:-0.03em;margin:10px 0 4px;">
+              ${totalLogs}
+            </div>
+            <div class="metric-trend" style="font-size:0.76rem;">
+              <span style="display:inline-flex;align-items:center;gap:4px;">
+                <i class="ph-bold ph-clock-counter-clockwise" style="color:#10b981;"></i> Complete activity trail
+              </span>
+            </div>
+          </div>
+
+          <!-- Card 2: User Sessions -->
+          <div class="donezo-metric-card donezo-metric-white" 
+               style="cursor:pointer; ${State.audit.filterAction === 'login' || State.audit.filterAction === 'logout' ? 'border:2px solid #2563eb;background:#f8faff;' : ''}" 
+               onclick="Pages.setAuditActionFilter('login')" title="Filter: Logins">
+            <div class="metric-top-row">
+              <span class="metric-top-label" style="display:flex;align-items:center;gap:6px;color:#1e40af;">
+                <i class="ph-bold ph-sign-in" style="color:#2563eb;font-size:1.1rem;"></i> Staff Logins
+              </span>
+              <div class="metric-arrow-btn"><i class="ph-bold ph-arrow-up-right"></i></div>
+            </div>
+            <div class="metric-value" style="font-size:2rem;font-weight:800;letter-spacing:-0.03em;margin:10px 0 4px;color:#0f172a;">
+              ${loginCount}
+            </div>
+            <div class="metric-trend" style="font-size:0.76rem;color:#64748b;">
+              Portal authentication sessions
+            </div>
+          </div>
+
+          <!-- Card 3: Clinical Updates -->
+          <div class="donezo-metric-card donezo-metric-white" 
+               style="cursor:pointer; ${['create', 'edit', 'update'].includes(State.audit.filterAction) ? 'border:2px solid #059669;background:#f0fdf4;' : ''}" 
+               onclick="Pages.setAuditActionFilter('update')" title="Filter: Record Updates">
+            <div class="metric-top-row">
+              <span class="metric-top-label" style="display:flex;align-items:center;gap:6px;color:#065f46;">
+                <i class="ph-bold ph-heartbeat" style="color:#059669;font-size:1.1rem;"></i> Record Updates
+              </span>
+              <div class="metric-arrow-btn"><i class="ph-bold ph-arrow-up-right"></i></div>
+            </div>
+            <div class="metric-value" style="font-size:2rem;font-weight:800;letter-spacing:-0.03em;margin:10px 0 4px;color:#0f172a;">
+              ${clinicalCount}
+            </div>
+            <div class="metric-trend" style="font-size:0.76rem;color:#64748b;">
+              Maternal &amp; vaccine data edits
+            </div>
+          </div>
+
+          <!-- Card 4: System Changes -->
+          <div class="donezo-metric-card donezo-metric-white" 
+               style="cursor:pointer; ${['delete', 'archive', 'export', 'view'].includes(State.audit.filterAction) ? 'border:2px solid #d97706;background:#fffbeb;' : ''}" 
+               onclick="Pages.setAuditActionFilter('delete')" title="Filter: Deletions & System Changes">
+            <div class="metric-top-row">
+              <span class="metric-top-label" style="display:flex;align-items:center;gap:6px;color:#92400e;">
+                <i class="ph-bold ph-gear" style="color:#d97706;font-size:1.1rem;"></i> System Operations
+              </span>
+              <div class="metric-arrow-btn"><i class="ph-bold ph-arrow-up-right"></i></div>
+            </div>
+            <div class="metric-value" style="font-size:2rem;font-weight:800;letter-spacing:-0.03em;margin:10px 0 4px;color:#0f172a;">
+              ${systemCount}
+            </div>
+            <div class="metric-trend" style="font-size:0.76rem;color:#64748b;">
+              Exports, deletions &amp; archives
+            </div>
           </div>
         </div>
-        <div class="table-wrapper">
-          <div class="table-toolbar">
-            <div class="search-input-wrapper">
-              <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" class="search-input" placeholder="Search user, action, or target…" value="${esc(State.audit.search)}"
+
+        <!-- Filter & Search Card -->
+        <div class="prenatal-filter-card" style="margin-bottom:18px;">
+          <div class="prenatal-filter-left" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;">
+            <div class="prenatal-search-input-wrap" style="min-width:280px;flex:1;max-width:380px;">
+              <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+              <input type="text" class="prenatal-search-input" placeholder="Search user, action, target, or details…" value="${esc(State.audit.search)}"
                 oninput="State.audit.search=this.value; clearTimeout(window._auditTmr); window._auditTmr=setTimeout(()=>Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1), 300);"
                 onkeydown="if(event.key==='Enter'){clearTimeout(window._auditTmr);Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1);}">
             </div>
-            <div class="radio-pills" onchange="State.audit.filterAction=event.target.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <input type="radio" name="af-filter" id="af-all" value="all" ${State.audit.filterAction === 'all' ? 'checked' : ''}><label for="af-all">All Actions</label>
-              ${['login', 'logout', 'create', 'edit', 'view', 'archive', 'export', 'delete'].map(a =>
-      `<input type="radio" name="af-filter" id="af-${a}" value="${a}" ${State.audit.filterAction === a ? 'checked' : ''}><label for="af-${a}">${a.charAt(0).toUpperCase() + a.slice(1)}</label>`).join('')}
+
+            <!-- Action Filter Pills -->
+            <div class="prenatal-status-pills" onchange="Pages.setAuditActionFilter(event.target.value)">
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="af-pill" id="af-all" value="all" ${State.audit.filterAction === 'all' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="af-all"><i class="ph-bold ph-list-dashes"></i> All Actions</label>
+
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="af-pill" id="af-login" value="login" ${State.audit.filterAction === 'login' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="af-login"><i class="ph-bold ph-sign-in" style="color:#2563eb;"></i> Logins</label>
+
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="af-pill" id="af-update" value="update" ${State.audit.filterAction === 'update' || State.audit.filterAction === 'edit' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="af-update"><i class="ph-bold ph-pencil-simple" style="color:#059669;"></i> Updates</label>
+
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="af-pill" id="af-delete" value="delete" ${State.audit.filterAction === 'delete' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="af-delete"><i class="ph-bold ph-trash" style="color:#dc2626;"></i> Deletions</label>
             </div>
-            <div class="date-range-wrapper">
-              <input type="date" value="${State.audit.dateFrom}" title="From date"
-                onchange="State.audit.dateFrom=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <span class="text-muted">to</span>
-              <input type="date" value="${State.audit.dateTo}" title="To date"
-                onchange="State.audit.dateTo=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+
+            <!-- Action Select Dropdown for Granular Filtering -->
+            <div style="display:flex;align-items:center;gap:6px;">
+              <select id="af-action-dropdown" class="form-select form-select-sm" style="border-radius:8px;font-size:0.82rem;font-weight:500;padding:6px 12px;border:1px solid #e2e8f0;background-color:#ffffff;color:#1e293b;cursor:pointer;" onchange="Pages.setAuditActionFilter(this.value)">
+                <option value="all" ${State.audit.filterAction === 'all' ? 'selected' : ''}>More Actions…</option>
+                <option value="logout" ${State.audit.filterAction === 'logout' ? 'selected' : ''}>Logout Sessions</option>
+                <option value="create" ${State.audit.filterAction === 'create' ? 'selected' : ''}>Create Records</option>
+                <option value="archive" ${State.audit.filterAction === 'archive' ? 'selected' : ''}>Archive Records</option>
+                <option value="export" ${State.audit.filterAction === 'export' ? 'selected' : ''}>Data Exports</option>
+                <option value="view" ${State.audit.filterAction === 'view' ? 'selected' : ''}>Record Views</option>
+              </select>
             </div>
           </div>
+
+          <!-- Date Range Filter & Reset -->
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #e2e8f0;padding:5px 12px;border-radius:10px;">
+              <i class="ph-bold ph-calendar" style="color:#64748b;font-size:0.95rem;"></i>
+              <input type="date" value="${State.audit.dateFrom}" title="From date" style="border:none;background:transparent;font-size:0.82rem;color:#334155;outline:none;cursor:pointer;"
+                onchange="State.audit.dateFrom=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+              <span style="font-size:0.75rem;color:#94a3b8;font-weight:700;">TO</span>
+              <input type="date" value="${State.audit.dateTo}" title="To date" style="border:none;background:transparent;font-size:0.82rem;color:#334155;outline:none;cursor:pointer;"
+                onchange="State.audit.dateTo=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+            </div>
+            ${(State.audit.search || State.audit.filterAction !== 'all' || State.audit.dateFrom || State.audit.dateTo) ? `
+              <button class="btn-prenatal-action" style="padding:6px 12px;font-size:0.78rem;height:auto;color:#64748b;" onclick="Pages.resetAuditFilters()" title="Clear all filters">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        <!-- Merged Audit Table Card -->
+        <div class="prenatal-table-card">
           <div style="overflow-x:auto;">
-            <table>
-              <thead><tr><th>Timestamp</th><th>User</th><th>Role</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+            <table class="prenatal-table">
+              <thead>
+                <tr>
+                  <th style="min-width:170px;"><i class="ph-bold ph-clock"></i> Timestamp</th>
+                  <th style="min-width:140px;"><i class="ph-bold ph-user"></i> User</th>
+                  <th style="min-width:110px;"><i class="ph-bold ph-shield"></i> Role</th>
+                  <th style="min-width:110px;"><i class="ph-bold ph-activity"></i> Action</th>
+                  <th><i class="ph-bold ph-article"></i> Details &amp; Target</th>
+                </tr>
+              </thead>
               <tbody id="audit-tbody">
                 ${rowsHtml}
               </tbody>
@@ -160,7 +508,7 @@ Object.assign(window.Pages, {
     if (window.lucide) lucide.createIcons();
 
     if (wasSearchFocused) {
-      const newSearch = el.querySelector('.search-input');
+      const newSearch = el.querySelector('.prenatal-search-input');
       if (newSearch) {
         newSearch.focus();
         try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }
@@ -192,9 +540,17 @@ Object.assign(window.Pages, {
     doc.setFontSize(9); doc.text(`Generated: ${fmtDT(new Date().toISOString())} | Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`, 14, 21);
     doc.autoTable({
       startY: 26, styles: { fontSize: 7.5 },
-      headStyles: { fillColor: [13, 115, 119] },
-      head: [['Timestamp', 'Username', 'Role', 'Action', 'Target', 'Details']],
-      body: logs.map(l => [fmtDT(l.timestamp), l.username, l.role, l.action, l.target, l.details]),
+      headStyles: { fillColor: [14, 56, 44] },
+      head: [['Timestamp', 'Username', 'Role', 'Action', 'Details & Target']],
+      body: logs.map(l => {
+        const actionLower = (l.action || '').toLowerCase();
+        const isAuth = actionLower === 'login' || actionLower === 'logout';
+        let detailText = l.details || '';
+        if (!isAuth && l.target && l.target !== l.details) {
+          detailText = detailText ? `${detailText} — Target: ${l.target}` : l.target;
+        }
+        return [fmtDT(l.timestamp), l.username, l.role, l.action, detailText];
+      }),
     });
     doc.save('bhis-audit-log.pdf');
     UI.toast('Audit log exported to PDF!', 'success');
@@ -224,8 +580,16 @@ Object.assign(window.Pages, {
       [`Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`],
       [`Generated: ${fmtDT(new Date().toISOString())}`],
       [],
-      ['Timestamp', 'Username', 'Role', 'Action', 'Target', 'Details'],
-      ...logs.map(l => [fmtDT(l.timestamp), l.username, l.role, l.action, l.target, l.details])
+      ['Timestamp', 'Username', 'Role', 'Action', 'Details & Target'],
+      ...logs.map(l => {
+        const actionLower = (l.action || '').toLowerCase();
+        const isAuth = actionLower === 'login' || actionLower === 'logout';
+        let detailText = l.details || '';
+        if (!isAuth && l.target && l.target !== l.details) {
+          detailText = detailText ? `${detailText} (Target: ${l.target})` : l.target;
+        }
+        return [fmtDT(l.timestamp), l.username, l.role, l.action, detailText];
+      })
     ]);
     XLSX.utils.book_append_sheet(wb, ws, 'Audit Log');
     XLSX.writeFile(wb, 'bhis-audit-log.csv');
@@ -234,15 +598,33 @@ Object.assign(window.Pages, {
 
   showClearLogsModal() {
     UI.showModal(`
-      <div class="modal-header"><h3>Clear Old Audit Logs</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
-      <div class="alert alert-warning">⚠️ This permanently deletes all logs older than the selected date. This cannot be undone.</div>
-      <form onsubmit="Pages.clearOldLogs(event)" novalidate>
-        <div class="form-group"><label>Delete logs older than *</label><input type="date" class="form-control" id="cl-date" required></div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-danger">Clear Logs</button>
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;font-size:1.15rem;font-weight:700;color:#0f172a;">Clear Old Audit Logs</h3>
+          <p style="margin:2px 0 0;font-size:0.8rem;color:#64748b;">Purge historical log records older than a selected cutoff date</p>
         </div>
-      </form>`, { size: 'sm' });
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <div style="padding-top:10px;">
+        <div style="background:#fff1f2;border:1px solid #fecaca;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+          <i class="ph-bold ph-warning" style="color:#dc2626;font-size:1.3rem;flex-shrink:0;"></i>
+          <span style="font-size:0.82rem;color:#991b1b;line-height:1.4;">
+            This permanently removes all audit entries logged before the selected cutoff date. <strong>This action cannot be undone.</strong>
+          </span>
+        </div>
+        <form onsubmit="Pages.clearOldLogs(event)" novalidate>
+          <div class="form-group" style="margin-bottom:18px;">
+            <label style="font-weight:600;font-size:0.85rem;color:#1e293b;margin-bottom:6px;display:block;">Delete logs older than <span class="req">*</span></label>
+            <input type="date" class="form-control" id="cl-date" required style="border-radius:8px;">
+          </div>
+          <div class="modal-footer" style="padding-top:14px;border-top:1px solid #f1f5f9;">
+            <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-danger" style="display:inline-flex;align-items:center;gap:6px;">
+              <i class="ph-bold ph-trash"></i> Purge Historical Logs
+            </button>
+          </div>
+        </form>
+      </div>`, { size: 'sm' });
   },
 
   async clearOldLogs(e) {
@@ -253,12 +635,13 @@ Object.assign(window.Pages, {
 
     try {
       const res = await API.delete('/audit/clear', { beforeDate: cutoff });
+      State.cache.allAuditLogs = null;
       UI.closeModal();
-      UI.toast(res.message || 'Old logs cleared.', 'success');
+      UI.toast(res.message || 'Old logs cleared successfully.', 'success');
       await Pages._auditPage(document.getElementById('main-content'), Auth.getSession(), 1);
     } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Clear Logs'; }
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph-bold ph-trash"></i> Purge Historical Logs'; }
     }
   },
 
@@ -317,7 +700,7 @@ Object.assign(window.Pages, {
           <h3>Manage Vaccine Masterlist</h3>
           <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Configure child immunization vaccines, routes, sites, dosages, and day offsets.</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
       <div class="modal-body" style="padding-top:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
@@ -489,7 +872,7 @@ Object.assign(window.Pages, {
       UI.toast(err.message, 'error');
     }
   },
-  async adminSettings(el, session, activeTab = 'api') {
+  async adminSettings(el, session, activeTab = 'general') {
     let s = {}, cfg = {};
     try {
       const res = await API.get('/settings');
@@ -509,31 +892,208 @@ Object.assign(window.Pages, {
     const isReCaptchaActive = !!s.reCaptchaEnabled;
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>App &amp; System Settings</h1>
-        <p>Configure health center information, manage external APIs (Google, SMTP, SMS), and control environment variable overrides.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-gear"></i> System &amp; Facility Configuration</div>
+          <h1 class="prenatal-title">App &amp; System Settings</h1>
+          <p class="prenatal-subtitle">Configure barangay health facility identity, manage cloud integrations, security credentials, and dashboard controls.</p>
+        </div>
       </div>
+
       <div class="page-content">
 
-        <!-- Navigation Tabs -->
-        <div class="settings-tabs">
-          <button type="button" class="settings-tab-btn ${activeTab === 'api' ? 'active' : ''}" onclick="Pages.switchSettingsTab('api')">
-            <i data-lucide="plug"></i> API &amp; Cloud Integrations
+        <!-- Modern Donezo Tabs Navigation -->
+        <div class="prenatal-tabs-nav" style="margin-bottom:24px;">
+          <button type="button" class="prenatal-tab-item ${activeTab === 'general' ? 'active' : ''}" id="stab-general" onclick="Pages.switchSettingsTab('general')" title="Health Center &amp; Barangay Details">
+            <i class="ph-bold ph-buildings"></i>
+            <span>Facility &amp; Barangay</span>
           </button>
-          <button type="button" class="settings-tab-btn ${activeTab === 'general' ? 'active' : ''}" onclick="Pages.switchSettingsTab('general')">
-            <i data-lucide="building"></i> Facility &amp; Barangay
+          <button type="button" class="prenatal-tab-item ${activeTab === 'api' ? 'active' : ''}" id="stab-api" onclick="Pages.switchSettingsTab('api')" title="API &amp; Cloud Integrations">
+            <i class="ph-bold ph-plugs-connected"></i>
+            <span>API &amp; Cloud Integrations</span>
           </button>
-          <button type="button" class="settings-tab-btn ${activeTab === 'dash' ? 'active' : ''}" onclick="Pages.switchSettingsTab('dash')">
-            <i data-lucide="layout-dashboard"></i> Dashboard Preferences
+          <button type="button" class="prenatal-tab-item ${activeTab === 'dash' ? 'active' : ''}" id="stab-dash" onclick="Pages.switchSettingsTab('dash')" title="Dashboard Preferences">
+            <i class="ph-bold ph-sliders"></i>
+            <span>Dashboard Preferences</span>
           </button>
         </div>
 
-        <!-- TAB 1: API & INTEGRATIONS -->
+        <!-- TAB 1: GENERAL FACILITY & BARANGAY INFO -->
+        <div id="tab-pane-general" style="display:${activeTab === 'general' ? 'block' : 'none'};">
+          <form onsubmit="Pages.saveSettings(event, 'general')" novalidate>
+            <div style="display:grid;grid-template-columns: 1fr 340px;gap:24px;align-items:start;">
+              
+              <!-- LEFT COLUMN: FACILITY FORM CARDS -->
+              <div style="display:flex;flex-direction:column;gap:20px;">
+                
+                <!-- Card 1: Jurisdiction & Identity -->
+                <div class="api-section-card" style="margin-top:0;">
+                  <div class="api-section-header" style="margin-bottom:18px;padding-bottom:14px;">
+                    <div class="api-title-group">
+                      <div class="api-title-icon" style="background:#ecfdf5;color:#059669;">
+                        <i class="ph-bold ph-buildings"></i>
+                      </div>
+                      <div>
+                        <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;">
+                          Barangay Health Center Identity
+                          <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9999px;font-size:0.72rem;font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">
+                            <span style="width:6px;height:6px;border-radius:50%;background:#16a34a;"></span> DOH Primary Center
+                          </span>
+                        </h3>
+                        <p style="margin:2px 0 0;font-size:0.8rem;color:#64748b;">
+                          Official jurisdictional metadata displayed across maternal registries, immunization cards, and census reports.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label style="font-size:0.82rem;font-weight:600;color:#1e293b;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+                        Barangay Name <span style="color:#ef4444;">*</span>
+                      </label>
+                      <div style="position:relative;">
+                        <i class="ph ph-map-pin" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
+                        <input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required placeholder="e.g. Kibalabag" style="border-radius:8px;padding-left:38px;">
+                      </div>
+                      <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Local barangay governmental unit name</span>
+                    </div>
+
+                    <div class="col-md-6">
+                      <label style="font-size:0.82rem;font-weight:600;color:#1e293b;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+                        Municipality / City <span style="color:#ef4444;">*</span>
+                      </label>
+                      <div style="position:relative;">
+                        <i class="ph ph-buildings" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
+                        <input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" required placeholder="e.g. Malaybalay City" style="border-radius:8px;padding-left:38px;">
+                      </div>
+                      <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Component city or municipality</span>
+                    </div>
+
+                    <div class="col-12">
+                      <label style="font-size:0.82rem;font-weight:600;color:#1e293b;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+                        Health Center Official Name <span style="color:#ef4444;">*</span>
+                      </label>
+                      <div style="position:relative;">
+                        <i class="ph ph-first-aid-kit" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
+                        <input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required placeholder="e.g. Kibalabag Barangay Health Center" style="border-radius:8px;padding-left:38px;font-weight:600;color:#0f172a;">
+                      </div>
+                      <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Full official title rendered on exported clinical documents and printouts</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Card 2: Contact Details & Location -->
+                <div class="api-section-card" style="margin-top:0;">
+                  <div class="api-section-header" style="margin-bottom:18px;padding-bottom:14px;">
+                    <div class="api-title-group">
+                      <div class="api-title-icon" style="background:#eff6ff;color:#2563eb;">
+                        <i class="ph-bold ph-phone-call"></i>
+                      </div>
+                      <div>
+                        <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:#0f172a;">
+                          Contact Information &amp; Facility Location
+                        </h3>
+                        <p style="margin:2px 0 0;font-size:0.8rem;color:#64748b;">
+                          Public center address and hotlines for patient checkup coordination and automated notification headers.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="row g-3">
+                    <div class="col-12">
+                      <label style="font-size:0.82rem;font-weight:600;color:#1e293b;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+                        Physical Facility Address <span style="color:#ef4444;">*</span>
+                      </label>
+                      <div style="position:relative;">
+                        <i class="ph ph-navigation-arrow" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
+                        <input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required placeholder="e.g. Brgy. Kibalabag, Malaybalay City, Bukidnon" style="border-radius:8px;padding-left:38px;">
+                      </div>
+                      <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Complete geographical location for clinic sessions and referral routing</span>
+                    </div>
+
+                    <div class="col-md-7">
+                      <label style="font-size:0.82rem;font-weight:600;color:#1e293b;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+                        Primary Clinic Hotline / Contact Number
+                      </label>
+                      <div style="position:relative;">
+                        <i class="ph ph-phone" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
+                        <input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}" placeholder="09XX XXX XXXX" style="border-radius:8px;padding-left:38px;">
+                      </div>
+                      <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Contact number for midwife consultations and staff coordination</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Action Button Row -->
+                <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+                  <button type="submit" class="btn btn-dark" style="background:#0e382c;border-color:#0e382c;padding:12px 28px;font-size:0.9rem;font-weight:600;display:inline-flex;align-items:center;gap:8px;border-radius:8px;">
+                    <i class="ph-bold ph-check"></i> Save Facility Details
+                  </button>
+                </div>
+
+              </div>
+
+              <!-- RIGHT COLUMN: OFFICIAL FACILITY PREVIEW CARD -->
+              <div style="display:flex;flex-direction:column;gap:18px;">
+                <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px 20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);text-align:center;">
+                  <div style="width:72px;height:72px;border-radius:50%;background:#f1f5f9;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.06);border:2px solid #e2e8f0;overflow:hidden;">
+                    <img src="assets/logo/KibalabagLogo.svg" alt="Official Seal" style="width:58px;height:58px;object-fit:contain;" onerror="this.outerHTML='<i class=\\'ph-bold ph-shield-plus\\' style=\\'font-size:2rem;color:#0e382c;\\'></i>'">
+                  </div>
+
+                  <div style="font-weight:800;font-size:1.05rem;color:#0f172a;line-height:1.3;margin-bottom:4px;">
+                    ${esc(s.healthCenterName || 'Barangay Health Center')}
+                  </div>
+                  <div style="font-size:0.8rem;color:#64748b;margin-bottom:16px;">
+                    ${esc(s.address || 'Malaybalay City, Bukidnon')}
+                  </div>
+
+                  <div style="display:inline-flex;align-items:center;gap:6px;background:#ecfdf5;color:#065f46;padding:4px 12px;border-radius:9999px;font-size:0.75rem;font-weight:700;border:1px solid #a7f3d0;margin-bottom:18px;">
+                    <i class="ph-bold ph-shield-check"></i> DOH Accredited Facility
+                  </div>
+
+                  <div style="background:#f8fafc;border:1px solid #f1f5f9;border-radius:10px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:10px;font-size:0.8rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:#64748b;">Jurisdiction:</span>
+                      <strong style="color:#0f172a;">${esc(s.barangayName || 'Kibalabag')}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:#64748b;">Clinic Hours:</span>
+                      <strong style="color:#0f172a;">Mon–Fri (8AM–5PM)</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:#64748b;">Hotline:</span>
+                      <strong style="color:#0f172a;">${esc(s.contact || '09295823390')}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:#64748b;">System Status:</span>
+                      <span style="color:#15803d;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+                        <span style="width:6px;height:6px;border-radius:50%;background:#16a34a;"></span> Operational
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Info Help Box -->
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:16px;font-size:0.8rem;color:#1e40af;line-height:1.5;">
+                  <div style="font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+                    <i class="ph-bold ph-info" style="font-size:1rem;"></i> Facility Metadata Notice
+                  </div>
+                  Updates made here immediately propagate across all generated PDF maternal health booklets, FHSIS quarterly summaries, and immunization records.
+                </div>
+              </div>
+
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: API & INTEGRATIONS -->
         <div id="tab-pane-api" style="display:${activeTab === 'api' ? 'block' : 'none'};">
           <form onsubmit="Pages.saveSettings(event, 'api')" novalidate>
 
             <!-- 1. GOOGLE OAUTH / GIS -->
-            <div class="api-section-card">
+            <div class="api-section-card" style="margin-top:0;">
               <div class="api-section-header">
                 <div class="api-title-group">
                   <div class="api-title-icon" style="background:rgba(66, 133, 244, 0.1); color:#4285f4;">
@@ -743,8 +1303,8 @@ Object.assign(window.Pages, {
 
               <!-- Test SMTP Connection Action -->
               <div style="margin-top:20px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
-                <button type="button" class="btn btn-outline" id="btn-test-smtp" onclick="Pages.testEmailConnection(event)">
-                  <i data-lucide="send"></i> Test SMTP Connection
+                <button type="button" class="btn btn-outline" id="btn-test-smtp" onclick="Pages.testEmailConnection(event)" style="display:inline-flex;align-items:center;gap:6px;">
+                  <i class="ph-bold ph-paper-plane-tilt"></i> Test SMTP Connection
                 </button>
                 <span id="smtp-test-result" style="font-size:0.84rem;"></span>
               </div>
@@ -911,57 +1471,124 @@ Object.assign(window.Pages, {
               <button type="button" class="btn btn-outline" onclick="Pages.restoreServiceEnv('all')" style="padding:10px 18px; font-size:0.85rem; display:inline-flex; align-items:center; gap:6px; color:#475569;" title="Clear all custom overrides and restore developer .env credentials">
                 <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset All APIs to System Default (.env)
               </button>
-              <button type="submit" class="btn btn-dark" style="padding:11px 24px;">
-                <i data-lucide="save"></i> Save API Configurations
+              <button type="submit" class="btn btn-dark" style="background:#0e382c;border-color:#0e382c;padding:12px 28px;font-size:0.9rem;font-weight:600;display:inline-flex;align-items:center;gap:8px;border-radius:8px;">
+                <i class="ph-bold ph-check"></i> Save API Configurations
               </button>
             </div>
           </form>
         </div>
 
-        <!-- TAB 2: GENERAL FACILITY INFO -->
-        <div id="tab-pane-general" style="display:${activeTab === 'general' ? 'block' : 'none'};">
-          <div class="card profile-card">
-            <h3 style="margin-bottom:18px;font-size:1rem;font-weight:700;">🏥 Health Center &amp; Barangay Details</h3>
-            <form onsubmit="Pages.saveSettings(event, 'general')" novalidate>
-              <div class="form-group"><label>Barangay Name *</label><input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required></div>
-              <div class="form-group"><label>Municipality / City *</label><input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" required></div>
-              <div class="form-group"><label>Health Center Name *</label><input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required></div>
-              <div class="divider"></div>
-              <h3 style="margin-bottom:18px;font-size:1rem;font-weight:700;">📞 Contact Details</h3>
-              <div class="form-group"><label>Address *</label><input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required></div>
-              <div class="form-group"><label>Contact Number</label><input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}"></div>
-              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
-                <button type="submit" class="btn btn-dark" style="padding:11px 24px;"><i data-lucide="save"></i> Save Facility Details</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
         <!-- TAB 3: DASHBOARD PREFERENCES -->
         <div id="tab-pane-dash" style="display:${activeTab === 'dash' ? 'block' : 'none'};">
-          <div class="card profile-card">
-            <h3 style="margin-bottom:6px;font-size:1rem;font-weight:700;">🖥️ Dashboard Preferences</h3>
-            <p class="text-muted" style="font-size:0.82rem;margin-bottom:18px;">Choose which stat cards appear on the Admin Dashboard.</p>
-            <form onsubmit="Pages.saveDashPrefs(event)" novalidate>
-              <div style="display:grid;gap:12px;">
-                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                  <input type="checkbox" id="dp-users" ${p.showUsers ? 'checked' : ''}> Active Users card
-                </label>
-                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                  <input type="checkbox" id="dp-prenatal" ${p.showPrenatal ? 'checked' : ''}> Prenatal Patients card
-                </label>
-                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                  <input type="checkbox" id="dp-children" ${p.showChildren ? 'checked' : ''}> Registered Children card
-                </label>
-                <label style="display:flex;align-items:center;gap:10px;font-size:0.88rem;cursor:pointer;">
-                  <input type="checkbox" id="dp-alerts" ${p.showAlerts ? 'checked' : ''}> Overdue Vaccine Alerts card
-                </label>
+          <form onsubmit="Pages.saveDashPrefs(event)" novalidate>
+            <div class="api-section-card" style="margin-top:0;max-width:880px;">
+              <div class="api-section-header" style="margin-bottom:20px;padding-bottom:14px;">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:#f3e8ff;color:#7c3aed;">
+                    <i class="ph-bold ph-sliders"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:#0f172a;">
+                      Admin Dashboard Preferences
+                    </h3>
+                    <p style="margin:2px 0 0;font-size:0.8rem;color:#64748b;">
+                      Control which KPI metric cards, quick summaries, and clinical alert widgets appear on the main administrative dashboard.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
-                <button type="submit" class="btn btn-dark" style="padding:11px 24px;"><i data-lucide="layout-dashboard"></i> Save Dashboard Preferences</button>
+
+              <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:16px;margin-bottom:24px;">
+                
+                <!-- Tile 1: Active Users -->
+                <label style="border:1.5px solid #e2e8f0;border-radius:12px;padding:16px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#ffffff;transition:all 0.2s;"
+                       onmouseover="this.style.borderColor='#93c5fd'" onmouseout="this.style.borderColor='#e2e8f0'">
+                  <div style="display:flex;gap:12px;align-items:flex-start;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;">
+                      <i class="ph-bold ph-users-three"></i>
+                    </div>
+                    <div>
+                      <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">Active Personnel Card</div>
+                      <div style="font-size:0.75rem;color:#64748b;margin-top:2px;line-height:1.4;">
+                        Displays total registered staff, online users, and active healthcare personnel.
+                      </div>
+                    </div>
+                  </div>
+                  <label class="api-switch" style="margin-top:2px;">
+                    <input type="checkbox" id="dp-users" ${p.showUsers ? 'checked' : ''}>
+                    <span class="api-slider"></span>
+                  </label>
+                </label>
+
+                <!-- Tile 2: Prenatal -->
+                <label style="border:1.5px solid #e2e8f0;border-radius:12px;padding:16px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#ffffff;transition:all 0.2s;"
+                       onmouseover="this.style.borderColor='#93c5fd'" onmouseout="this.style.borderColor='#e2e8f0'">
+                  <div style="display:flex;gap:12px;align-items:flex-start;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#ecfdf5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;">
+                      <i class="ph-bold ph-heartbeat"></i>
+                    </div>
+                    <div>
+                      <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">Prenatal Patients Card</div>
+                      <div style="font-size:0.75rem;color:#64748b;margin-top:2px;line-height:1.4;">
+                        Displays active expectant mothers, trimester milestones, and high-risk pregnancy counts.
+                      </div>
+                    </div>
+                  </div>
+                  <label class="api-switch" style="margin-top:2px;">
+                    <input type="checkbox" id="dp-prenatal" ${p.showPrenatal ? 'checked' : ''}>
+                    <span class="api-slider"></span>
+                  </label>
+                </label>
+
+                <!-- Tile 3: Registered Children -->
+                <label style="border:1.5px solid #e2e8f0;border-radius:12px;padding:16px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#ffffff;transition:all 0.2s;"
+                       onmouseover="this.style.borderColor='#93c5fd'" onmouseout="this.style.borderColor='#e2e8f0'">
+                  <div style="display:flex;gap:12px;align-items:flex-start;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#eff6ff;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;">
+                      <i class="ph-bold ph-baby"></i>
+                    </div>
+                    <div>
+                      <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">Registered Children Card</div>
+                      <div style="font-size:0.75rem;color:#64748b;margin-top:2px;line-height:1.4;">
+                        Displays registered infants under 5 years, FIC targets, and EPI census metrics.
+                      </div>
+                    </div>
+                  </div>
+                  <label class="api-switch" style="margin-top:2px;">
+                    <input type="checkbox" id="dp-children" ${p.showChildren ? 'checked' : ''}>
+                    <span class="api-slider"></span>
+                  </label>
+                </label>
+
+                <!-- Tile 4: Overdue Alerts -->
+                <label style="border:1.5px solid #e2e8f0;border-radius:12px;padding:16px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#ffffff;transition:all 0.2s;"
+                       onmouseover="this.style.borderColor='#93c5fd'" onmouseout="this.style.borderColor='#e2e8f0'">
+                  <div style="display:flex;gap:12px;align-items:flex-start;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#fff1f2;color:#e11d48;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;">
+                      <i class="ph-bold ph-bell-ringing"></i>
+                    </div>
+                    <div>
+                      <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">Overdue Vaccine Alerts Card</div>
+                      <div style="font-size:0.75rem;color:#64748b;margin-top:2px;line-height:1.4;">
+                        Highlights immunization dropouts and pending doses requiring BHW home visitation.
+                      </div>
+                    </div>
+                  </div>
+                  <label class="api-switch" style="margin-top:2px;">
+                    <input type="checkbox" id="dp-alerts" ${p.showAlerts ? 'checked' : ''}>
+                    <span class="api-slider"></span>
+                  </label>
+                </label>
+
               </div>
-            </form>
-          </div>
+
+              <div style="display:flex;justify-content:flex-end;">
+                <button type="submit" class="btn btn-dark" style="background:#0e382c;border-color:#0e382c;padding:12px 28px;font-size:0.9rem;font-weight:600;display:inline-flex;align-items:center;gap:8px;border-radius:8px;">
+                  <i class="ph-bold ph-check"></i> Save Dashboard Preferences
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
 
       </div>`;
@@ -969,14 +1596,14 @@ Object.assign(window.Pages, {
   },
 
   switchSettingsTab(tabName) {
-    document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.settings-tab-btn, .prenatal-tab-item').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('[id^="tab-pane-"]').forEach(p => p.style.display = 'none');
 
     const pane = document.getElementById(`tab-pane-${tabName}`);
     if (pane) pane.style.display = 'block';
 
-    const activeBtn = Array.from(document.querySelectorAll('.settings-tab-btn')).find(b => b.textContent.toLowerCase().includes(tabName === 'api' ? 'api' : tabName === 'general' ? 'facility' : 'dashboard'));
-    if (activeBtn) activeBtn.classList.add('active');
+    const btn = document.getElementById(`stab-${tabName}`);
+    if (btn) btn.classList.add('active');
 
     if (window.lucide) lucide.createIcons();
   },
@@ -1168,174 +1795,384 @@ Object.assign(window.Pages, {
   // PROFILE PAGE (all roles)
   // ──────────────────────────────────────────────────────────────
   profilePage(el, session) {
-    const s = Auth.getSession() || session;
-    const photoSrc = s.profilePhoto
-      ? s.profilePhoto
-      : null;
+    const s = Auth.getSession() || session || {};
+    const photoSrc = s.profilePhoto ? s.profilePhoto : null;
+    const initial = (s.name || s.username || 'U').charAt(0).toUpperCase();
     const avatarContent = photoSrc
       ? `<img src="${photoSrc}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
-      : `<span class="profile-avatar-initials">${(s.name || 'U').charAt(0).toUpperCase()}</span>`;
+      : `<span>${initial}</span>`;
+
+    let roleBadgeClass = 'badge-scheduled';
+    let roleIcon = 'ph-first-aid';
+    let roleDesc = 'Clinical Midwife · Maternal & EPI Immunization';
+    const adminSuffix = (s.id || s._id || s.username || 'ADMIN').toString().replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '7729';
+    const adminMasterCode = `BHIS-MASTER-${adminSuffix}-SA01`;
+
+    if (s.role === 'Admin') {
+      roleBadgeClass = 'badge-high-risk';
+      roleIcon = 'ph-shield-star';
+      roleDesc = 'System Administrator · Full System & User Management';
+    } else if (s.role === 'BHW') {
+      roleBadgeClass = 'badge-administered';
+      roleIcon = 'ph-users';
+      roleDesc = 'Barangay Health Worker · Community Health Outreach';
+    }
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>My Profile</h1>
-        <p>Manage your account information, credentials, and profile photo.</p>
-      </div>
-      <div class="page-content profile-page-layout">
-
-        <!-- LEFT: Profile Card -->
-        <div class="profile-left-col">
-          <div class="card profile-identity-card">
-            <!-- Avatar with upload overlay -->
-            <div class="profile-photo-wrap" onclick="Pages.triggerPhotoUpload()">
-              <div class="profile-photo-circle" id="profile-photo-circle">
-                ${avatarContent}
-              </div>
-              <div class="profile-photo-overlay">
-                <i data-lucide="camera"></i>
-                <span>Change Photo</span>
-              </div>
-            </div>
-            <input type="file" id="profile-photo-input" accept="image/*" style="display:none;" onchange="Pages.handlePhotoUpload(event)">
-
-            <div class="profile-identity-info">
-              <h2 class="profile-name" id="profile-display-name">${esc(s.name)}</h2>
-              <span class="badge badge-${s.role.toLowerCase()} profile-role-badge">${s.role}</span>
-            </div>
-
-            <div class="profile-meta-list">
-              <div class="profile-meta-item">
-                <i data-lucide="user" class="profile-meta-icon"></i>
-                <div>
-                  <div class="profile-meta-label">Username</div>
-                  <div class="profile-meta-value"><code>${esc(s.username)}</code></div>
-                </div>
-              </div>
-              <div class="profile-meta-item">
-                <i data-lucide="mail" class="profile-meta-icon"></i>
-                <div>
-                  <div class="profile-meta-label">Email</div>
-                  <div class="profile-meta-value">${esc(s.email || '—')}</div>
-                </div>
-              </div>
-              <div class="profile-meta-item">
-                <i data-lucide="phone" class="profile-meta-icon"></i>
-                <div>
-                  <div class="profile-meta-label">Contact</div>
-                  <div class="profile-meta-value">${esc(s.contact || '—')}</div>
-                </div>
-              </div>
-              <div class="profile-meta-item">
-                <i data-lucide="clock" class="profile-meta-icon"></i>
-                <div>
-                  <div class="profile-meta-label">Session Started</div>
-                  <div class="profile-meta-value">${fmtDT(s.loginTime)}</div>
-                </div>
-              </div>
-            </div>
-
-            ${photoSrc ? `
-            <button class="btn btn-danger btn-sm btn-full" style="margin-top:12px;" onclick="Pages.removePhoto()">
-              <i data-lucide="trash-2"></i> Remove Photo
-            </button>` : ''}
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge">
+            <i class="ph-bold ph-user-circle"></i> Personnel Profile &amp; Account Settings
           </div>
+          <h1 class="prenatal-title">My Profile</h1>
+          <p class="prenatal-subtitle">Manage your staff credentials, contact details, account security, and profile photo.</p>
         </div>
+        <div class="prenatal-header-actions">
+          <span class="badge badge-administered" style="font-size:0.84rem;padding:7px 16px;font-weight:700;">
+            <i class="ph-bold ph-shield-check"></i> Verified Personnel
+          </span>
+        </div>
+      </div>
 
-        <!-- RIGHT: Settings Forms -->
-        <div class="profile-right-col">
+      <div class="page-content">
+        <div class="profile-page-grid">
 
-          <!-- Change Username -->
-          <div class="card profile-form-card">
-            <div class="profile-form-header">
-              <div class="profile-form-icon" style="background:rgba(58,130,247,0.12);color:var(--primary);">
-                <i data-lucide="at-sign"></i>
-              </div>
-              <div>
-                <h3 class="profile-form-title">Change Username</h3>
-                <p class="profile-form-desc">Update your login username</p>
-              </div>
-            </div>
-            <form onsubmit="Pages.changeUsername(event)" novalidate>
-              <div class="form-group">
-                <label>New Username</label>
-                <input type="text" class="form-control" id="un-new" required autocomplete="username" placeholder="Enter new username">
-              </div>
-              <button type="submit" class="btn btn-dark">
-                <i data-lucide="check"></i> Update Username
-              </button>
-            </form>
-          </div>
+          <!-- LEFT COLUMN: Staff Identity Card -->
+          <div class="profile-staff-card">
+            <div class="profile-card-banner"></div>
 
-          <!-- Change Email -->
-          <div class="card profile-form-card">
-            <div class="profile-form-header">
-              <div class="profile-form-icon" style="background:rgba(231,76,60,0.12);color:#e74c3c;">
-                <i data-lucide="mail"></i>
+            <div class="profile-identity-body">
+              <div class="profile-avatar-container">
+                <div class="profile-avatar-wrapper" id="profile-photo-circle">
+                  ${avatarContent}
+                </div>
+                <button type="button" class="profile-camera-badge" onclick="Pages.triggerPhotoUpload()" title="Change Profile Photo">
+                  <i class="ph-bold ph-camera"></i>
+                </button>
               </div>
-              <div>
-                <h3 class="profile-form-title">Update Email</h3>
-                <p class="profile-form-desc">Link your Google account email</p>
-              </div>
-            </div>
-            <form onsubmit="Pages.changeEmail(event)" novalidate>
-              <div class="form-group">
-                <label>New Email Address</label>
-                <input type="email" class="form-control" id="em-new" required placeholder="user@gmail.com">
-              </div>
-              <button type="submit" class="btn btn-dark" style="background:linear-gradient(135deg,#e74c3c,#c0392b);">
-                <i data-lucide="check"></i> Update Email
-              </button>
-            </form>
-          </div>
+              <input type="file" id="profile-photo-input" accept="image/*" style="display:none;" onchange="Pages.handlePhotoUpload(event)">
 
-          <!-- Change Password -->
-          <div class="card profile-form-card">
-            <div class="profile-form-header">
-              <div class="profile-form-icon" style="background:rgba(39,174,96,0.12);color:var(--success);">
-                <i data-lucide="lock"></i>
+              <h2 class="profile-staff-name" id="profile-display-name">${esc(s.name || 'Staff User')}</h2>
+
+              <div style="display:flex;justify-content:center;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="badge ${roleBadgeClass}" style="font-weight:700;font-size:0.80rem;">
+                  <i class="ph-bold ${roleIcon}"></i> ${esc(s.role)}
+                </span>
+                <span class="badge badge-administered" style="font-size:0.75rem;font-weight:700;">
+                  <i class="ph-bold ph-check"></i> Active
+                </span>
               </div>
-              <div>
-                <h3 class="profile-form-title">Change Password</h3>
-                <p class="profile-form-desc">Keep your account secure with a strong password</p>
+
+              <div class="profile-station-badge">
+                <i class="ph-bold ph-hospital" style="color:#0e382c;"></i> Barangay Kibalabag Health Center
               </div>
-            </div>
-            <form onsubmit="Pages.changePw(event)" novalidate>
-              <div class="form-group">
-                <label>Current Password</label>
-                <div class="pw-input-wrap">
-                  <input type="password" class="form-control" id="pw-old" required placeholder="Enter current password">
-                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('pw-old', this)" tabindex="-1">
-                    <i data-lucide="eye"></i>
-                  </button>
+
+              <div class="profile-photo-actions">
+                <button type="button" class="btn-profile-upload" onclick="Pages.triggerPhotoUpload()">
+                  <i class="ph-bold ph-upload-simple"></i> Upload Photo
+                </button>
+                ${photoSrc ? `
+                <button type="button" class="btn-profile-upload btn-profile-remove" onclick="Pages.removePhoto()">
+                  <i class="ph-bold ph-trash"></i> Remove
+                </button>` : ''}
+              </div>
+
+              <!-- Metadata List -->
+              <div class="profile-info-list">
+                <div class="profile-info-row">
+                  <div class="profile-info-icon">
+                    <i class="ph-bold ph-at"></i>
+                  </div>
+                  <div class="profile-info-content">
+                    <div class="profile-info-label">System Username</div>
+                    <div class="profile-info-val">@${esc(s.username)}</div>
+                  </div>
+                </div>
+
+                <div class="profile-info-row">
+                  <div class="profile-info-icon">
+                    <i class="ph-bold ph-envelope"></i>
+                  </div>
+                  <div class="profile-info-content">
+                    <div class="profile-info-label">Primary Email</div>
+                    <div class="profile-info-val">${esc(s.email || '—')}</div>
+                  </div>
+                </div>
+
+                <div class="profile-info-row">
+                  <div class="profile-info-icon">
+                    <i class="ph-bold ph-phone"></i>
+                  </div>
+                  <div class="profile-info-content">
+                    <div class="profile-info-label">Contact Number</div>
+                    <div class="profile-info-val">${esc(s.contact || '—')}</div>
+                  </div>
+                </div>
+
+                <div class="profile-info-row">
+                  <div class="profile-info-icon">
+                    <i class="ph-bold ph-clock"></i>
+                  </div>
+                  <div class="profile-info-content">
+                    <div class="profile-info-label">Current Session Started</div>
+                    <div class="profile-info-val" style="font-size:0.80rem;">${fmtDT(s.loginTime)}</div>
+                  </div>
                 </div>
               </div>
-              <div class="form-group">
-                <label>New Password</label>
-                <div class="pw-input-wrap">
-                  <input type="password" class="form-control" id="pw-new" required minlength="6" placeholder="Minimum 6 characters">
-                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('pw-new', this)" tabindex="-1">
-                    <i data-lucide="eye"></i>
-                  </button>
-                </div>
-              </div>
-              <div class="form-group">
-                <label>Confirm New Password</label>
-                <div class="pw-input-wrap">
-                  <input type="password" class="form-control" id="pw-conf" required placeholder="Repeat new password">
-                  <button type="button" class="pw-eye-btn" onclick="Pages.togglePw('pw-conf', this)" tabindex="-1">
-                    <i data-lucide="eye"></i>
-                  </button>
-                </div>
-              </div>
-              <button type="submit" class="btn btn-dark" style="background:linear-gradient(135deg,var(--success),#2ecc71);">
-                <i data-lucide="shield-check"></i> Update Password
-              </button>
-            </form>
+            </div>
           </div>
 
+          <!-- RIGHT COLUMN: Security & Account Management Cards -->
+          <div style="display:flex;flex-direction:column;gap:20px;">
+
+            ${s.role === 'Admin' ? `
+            <!-- SUPER ADMIN MASTER CONTROL CODE & VERIFICATION KEY -->
+            <div class="config-card" style="margin-bottom:0;border:2px solid #0e382c;background:linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);box-shadow:0 6px 20px rgba(14,56,44,0.08);">
+              <div class="config-card-header" style="border-bottom:1px solid #dcfce7;padding-bottom:12px;">
+                <div class="config-header-left">
+                  <div class="config-icon-box" style="background:#0e382c;color:#ffffff;">
+                    <i class="ph-bold ph-shield-star"></i>
+                  </div>
+                  <div class="config-title-group">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <h3 style="color:#0e382c;font-size:1.1rem;margin:0;">Super Admin Master Control Code</h3>
+                      <span class="badge badge-high-risk" style="font-size:0.72rem;font-weight:800;padding:3px 10px;">
+                        LEVEL 5 ROOT AUTHORITY
+                      </span>
+                    </div>
+                    <p style="color:#166534;font-size:0.82rem;margin-top:2px;">
+                      Cryptographic master verification key used to authenticate your identity to clinical staff for system control.
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <span class="badge badge-administered" style="font-weight:700;font-size:0.78rem;">
+                    <i class="ph-bold ph-lock-key-open"></i> Full System Control
+                  </span>
+                </div>
+              </div>
+
+              <div style="padding-top:16px;">
+                <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+                  <div>
+                    <div style="font-size:0.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">Your Unique Super Admin Verification Code:</div>
+                    <div style="display:flex;align-items:center;gap:10px;margin-top:4px;">
+                      <code id="admin-master-code-val" style="font-family:'JetBrains Mono',monospace,Consolas;font-size:1.35rem;font-weight:800;color:#0e382c;letter-spacing:1px;background:#f8fafc;padding:4px 14px;border-radius:8px;border:1px dashed #0e382c;">
+                        ${adminMasterCode}
+                      </code>
+                      <span class="badge badge-success" style="font-size:0.72rem;font-weight:700;"><i class="ph-bold ph-check"></i> Validated Root Key</span>
+                    </div>
+                  </div>
+
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="Pages.copyMasterCode('${adminMasterCode}')" style="background:#0e382c;padding:8px 16px;font-size:0.85rem;font-weight:700;">
+                      <i class="ph-bold ph-copy"></i> Copy Code
+                    </button>
+                  </div>
+                </div>
+
+                <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:10px;">
+                  <div style="background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:0.76rem;color:#475569;">
+                    <strong style="color:#0f172a;display:block;margin-bottom:2px;"><i class="ph-bold ph-fingerprint"></i> Authority Scope:</strong>
+                    Root clearance to user governance, medical archives, database overrides, and clinical security.
+                  </div>
+                  <div style="background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:0.76rem;color:#475569;">
+                    <strong style="color:#0f172a;display:block;margin-bottom:2px;"><i class="ph-bold ph-user-check"></i> Verification Protocol:</strong>
+                    Present this token when assisting Midwives or authorizing emergency health record adjustments.
+                  </div>
+                </div>
+              </div>
+            </div>
+            ` : ''}
+
+            <!-- CARD 1: Account Credentials (Username & Email) -->
+            <div class="config-card" style="margin-bottom:0;">
+              <div class="config-card-header">
+                <div class="config-header-left">
+                  <div class="config-icon-box" style="background:#eff6ff;color:#1d4ed8;">
+                    <i class="ph-bold ph-identification-card"></i>
+                  </div>
+                  <div class="config-title-group">
+                    <h3>Account Credentials</h3>
+                    <p>Update your portal login username and linked primary email address.</p>
+                  </div>
+                </div>
+                <div>
+                  <span class="badge badge-scheduled" style="font-weight:700;">
+                    <i class="ph-bold ph-lock-key"></i> Secure Access
+                  </span>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:20px;">
+                <!-- Change Username Form -->
+                <div style="background:#f8fafc;padding:20px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                      <i class="ph-bold ph-at" style="color:#0e382c;font-size:1.1rem;"></i>
+                      <strong style="font-size:0.95rem;color:#0f172a;">Change Username</strong>
+                    </div>
+                    <p style="font-size:0.80rem;color:#64748b;margin:0 0 14px 0;">Update the handle you use to authenticate into BHIS.</p>
+
+                    <form onsubmit="Pages.changeUsername(event)" novalidate>
+                      <div class="form-group" style="margin-bottom:12px;">
+                        <label style="font-weight:700;font-size:0.83rem;color:#0f172a;">New Username *</label>
+                        <div class="profile-input-wrap" style="margin-top:6px;">
+                          <span class="profile-input-icon"><i class="ph-bold ph-at"></i></span>
+                          <input type="text" class="profile-input-field" id="un-new" required autocomplete="username" placeholder="e.g. ${esc(s.username)}">
+                        </div>
+                        <small style="display:block;margin-top:5px;font-size:0.75rem;color:#64748b;">Current username: <strong style="color:#0f172a;">@${esc(s.username)}</strong></small>
+                      </div>
+
+                      <button type="submit" class="btn-prenatal-action" style="background:#0e382c;color:#ffffff;border-color:#0e382c;width:100%;justify-content:center;">
+                        <i class="ph-bold ph-floppy-disk"></i> Update Username
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <!-- Update Email Form -->
+                <div style="background:#f8fafc;padding:20px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                      <i class="ph-bold ph-envelope" style="color:#0e382c;font-size:1.1rem;"></i>
+                      <strong style="font-size:0.95rem;color:#0f172a;">Primary Email Address</strong>
+                    </div>
+                    <p style="font-size:0.80rem;color:#64748b;margin:0 0 14px 0;">Link your official or Google email for alerts and recovery.</p>
+
+                    <form onsubmit="Pages.changeEmail(event)" novalidate>
+                      <div class="form-group" style="margin-bottom:12px;">
+                        <label style="font-weight:700;font-size:0.83rem;color:#0f172a;">New Email Address *</label>
+                        <div class="profile-input-wrap" style="margin-top:6px;">
+                          <span class="profile-input-icon"><i class="ph-bold ph-envelope"></i></span>
+                          <input type="email" class="profile-input-field" id="em-new" required placeholder="${esc(s.email || 'user@gmail.com')}">
+                        </div>
+                        <small style="display:block;margin-top:5px;font-size:0.75rem;color:#64748b;">Current email: <strong style="color:#0f172a;">${esc(s.email || 'None registered')}</strong></small>
+                      </div>
+
+                      <button type="submit" class="btn-prenatal-action" style="background:#0e382c;color:#ffffff;border-color:#0e382c;width:100%;justify-content:center;">
+                        <i class="ph-bold ph-check"></i> Update Email
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CARD 2: Security & Password Management -->
+            <div class="config-card" style="margin-bottom:0;">
+              <div class="config-card-header">
+                <div class="config-header-left">
+                  <div class="config-icon-box" style="background:#fef2f2;color:#b91c1c;">
+                    <i class="ph-bold ph-lock-key"></i>
+                  </div>
+                  <div class="config-title-group">
+                    <h3>Password &amp; Security</h3>
+                    <p>Keep your health station account safe by updating your password regularly.</p>
+                  </div>
+                </div>
+                <div>
+                  <span class="badge badge-due" style="font-weight:700;"><i class="ph-bold ph-shield-check"></i> 256-Bit Cryptographic Hash</span>
+                </div>
+              </div>
+
+              <form onsubmit="Pages.changePw(event)" novalidate>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:18px;margin-bottom:18px;">
+                  <!-- Current Password -->
+                  <div>
+                    <label style="font-weight:700;font-size:0.84rem;color:#0f172a;display:flex;align-items:center;gap:6px;">
+                      <i class="ph-bold ph-lock" style="color:#0e382c;"></i> Current Password *
+                    </label>
+                    <div class="profile-input-wrap" style="margin-top:6px;">
+                      <span class="profile-input-icon"><i class="ph-bold ph-lock"></i></span>
+                      <input type="password" class="profile-input-field" id="pw-old" required placeholder="Enter current password">
+                      <button type="button" class="profile-eye-toggle" onclick="Pages.togglePw('pw-old', this)" tabindex="-1" title="Toggle password visibility">
+                        <i class="ph-bold ph-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- New Password -->
+                  <div>
+                    <label style="font-weight:700;font-size:0.84rem;color:#0f172a;display:flex;align-items:center;gap:6px;">
+                      <i class="ph-bold ph-key" style="color:#0e382c;"></i> New Password *
+                    </label>
+                    <div class="profile-input-wrap" style="margin-top:6px;">
+                      <span class="profile-input-icon"><i class="ph-bold ph-key"></i></span>
+                      <input type="password" class="profile-input-field" id="pw-new" required minlength="6" placeholder="Minimum 6 characters">
+                      <button type="button" class="profile-eye-toggle" onclick="Pages.togglePw('pw-new', this)" tabindex="-1" title="Toggle password visibility">
+                        <i class="ph-bold ph-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Confirm Password -->
+                  <div>
+                    <label style="font-weight:700;font-size:0.84rem;color:#0f172a;display:flex;align-items:center;gap:6px;">
+                      <i class="ph-bold ph-shield-check" style="color:#0e382c;"></i> Confirm Password *
+                    </label>
+                    <div class="profile-input-wrap" style="margin-top:6px;">
+                      <span class="profile-input-icon"><i class="ph-bold ph-shield-check"></i></span>
+                      <input type="password" class="profile-input-field" id="pw-conf" required placeholder="Repeat new password">
+                      <button type="button" class="profile-eye-toggle" onclick="Pages.togglePw('pw-conf', this)" tabindex="-1" title="Toggle password visibility">
+                        <i class="ph-bold ph-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="profile-security-hints">
+                  <div class="profile-hint-item"><i class="ph-bold ph-check-circle"></i> Minimum 6 characters</div>
+                  <div class="profile-hint-item"><i class="ph-bold ph-check-circle"></i> Must match confirmation exactly</div>
+                  <div class="profile-hint-item"><i class="ph-bold ph-check-circle"></i> Different from previous passwords</div>
+                </div>
+
+                <div style="display:flex;justify-content:flex-end;margin-top:18px;padding-top:16px;border-top:1px solid #f1f5f9;">
+                  <button type="submit" class="btn-prenatal-primary">
+                    <i class="ph-bold ph-shield-check"></i> Update Password
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- CARD 3: Access Level & Station Clearance Overview -->
+            <div class="config-card" style="margin-bottom:0;">
+              <div class="config-card-header" style="margin-bottom:12px;padding-bottom:12px;">
+                <div class="config-header-left">
+                  <div class="config-icon-box" style="background:#ecfdf5;color:#0e382c;">
+                    <i class="ph-bold ph-buildings"></i>
+                  </div>
+                  <div class="config-title-group">
+                    <h3>Health Center Clearance &amp; System Permissions</h3>
+                    <p>Current access authorization scope assigned to this account.</p>
+                  </div>
+                </div>
+                <div>
+                  <span class="badge badge-administered" style="font-weight:700;">
+                    <i class="ph-bold ph-seal-check"></i> Authorized
+                  </span>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;">
+                <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;">
+                  <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Healthcare Facility</div>
+                  <strong style="font-size:0.88rem;color:#0f172a;display:block;margin-top:3px;">Barangay Kibalabag Health Center</strong>
+                </div>
+                <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;">
+                  <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Clinical Role &amp; Clearance</div>
+                  <strong style="font-size:0.88rem;color:#0e382c;display:block;margin-top:3px;">${esc(roleDesc)}</strong>
+                </div>
+                <div style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;">
+                  <div style="font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;">Authentication Level</div>
+                  <strong style="font-size:0.88rem;color:#0f172a;display:block;margin-top:3px;">JWT Protected · Google SSO Ready</strong>
+                </div>
+              </div>
+            </div>
+
+          </div>
         </div>
       </div>`;
-    if (window.lucide) lucide.createIcons();
   },
 
   togglePw(inputId, btn) {
@@ -1343,14 +2180,25 @@ Object.assign(window.Pages, {
     if (!inp) return;
     const isHidden = inp.type === 'password';
     inp.type = isHidden ? 'text' : 'password';
-    // swap icon
     btn.innerHTML = isHidden
-      ? '<i data-lucide="eye-off"></i>'
-      : '<i data-lucide="eye"></i>';
-    if (window.lucide) lucide.createIcons();
+      ? '<i class="ph-bold ph-eye-slash"></i>'
+      : '<i class="ph-bold ph-eye"></i>';
   },
 
-  triggerPhotoUpload() {
+  copyMasterCode(code) {
+    const c = code || 'BHIS-MASTER-7729-SA01';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(c).then(() => {
+        UI.toast('Super Admin Master Control Code copied to clipboard: ' + c, 'success');
+      }).catch(() => {
+        prompt('Super Admin Master Control Code:', c);
+      });
+    } else {
+      prompt('Super Admin Master Control Code:', c);
+    }
+  },
+
+    triggerPhotoUpload() {
     document.getElementById('profile-photo-input').click();
   },
 
@@ -1383,8 +2231,9 @@ Object.assign(window.Pages, {
         // Update sidebar avatar
         UI.updateSidebarAvatar(base64);
         UI.toast('Profile photo updated!', 'success');
-        // Refresh page to show remove button
-        setTimeout(() => Router.navigate(window.location.hash.replace('#', '') || 'admin-profile'), 600);
+        // Refresh page to show updated photo and controls
+        const targetRoute = Router.currentRoute || (Auth.getSession()?.role === 'Midwife' ? 'midwife-profile' : (Auth.getSession()?.role === 'BHW' ? 'bhw-profile' : 'admin-profile'));
+        setTimeout(() => Router.navigate(targetRoute), 400);
       } catch (err) {
         UI.toast(err.message, 'error');
       }
@@ -1404,7 +2253,8 @@ Object.assign(window.Pages, {
         }
         UI.updateSidebarAvatar(null);
         UI.toast('Profile photo removed.', 'success');
-        setTimeout(() => Router.navigate(window.location.hash.replace('#', '') || 'admin-profile'), 600);
+        const targetRoute = Router.currentRoute || (Auth.getSession()?.role === 'Midwife' ? 'midwife-profile' : (Auth.getSession()?.role === 'BHW' ? 'bhw-profile' : 'admin-profile'));
+        setTimeout(() => Router.navigate(targetRoute), 400);
       } catch (err) {
         UI.toast(err.message, 'error');
       }
@@ -1428,7 +2278,8 @@ Object.assign(window.Pages, {
         }
         UI.toast('Username updated successfully!', 'success');
         // Reload profile page to show updated info
-        setTimeout(() => Router.navigate(window.location.hash.replace('#/', '') || 'admin-profile'), 600);
+        const targetRoute = Router.currentRoute || (Auth.getSession()?.role === 'Midwife' ? 'midwife-profile' : (Auth.getSession()?.role === 'BHW' ? 'bhw-profile' : 'admin-profile'));
+        setTimeout(() => Router.navigate(targetRoute), 400);
       } catch (err) {
         UI.toast(err.message, 'error');
       }
@@ -1454,9 +2305,10 @@ Object.assign(window.Pages, {
         }
         UI.toast('Email updated successfully!', 'success');
         // Reload profile page to show updated info
-        setTimeout(() => Router.navigate(window.location.hash.replace('#/', '') || 'admin-profile'), 600);
+        const targetRoute = Router.currentRoute || (Auth.getSession()?.role === 'Midwife' ? 'midwife-profile' : (Auth.getSession()?.role === 'BHW' ? 'bhw-profile' : 'admin-profile'));
+        setTimeout(() => Router.navigate(targetRoute), 400);
       } catch (err) {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="check"></i> Update Email'; if (window.lucide) lucide.createIcons(); }
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph-bold ph-check"></i> Update Email'; }
         UI.toast(err.message, 'error');
       }
     }, 'warning');

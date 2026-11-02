@@ -33,25 +33,30 @@ Object.assign(window.Pages, {
   },
 
   _immTabHeaderHtml(activeTab, routeKey) {
+    const isConfigActive = activeTab === 'config' || activeTab === 'verifier';
     return `
-      <div class="imm-tabs-nav" style="display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--border,#e2e8f0);padding-bottom:10px;flex-wrap:wrap;">
-        <button type="button" class="btn ${activeTab === 'children' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('children','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
-          <i data-lucide="baby" style="width:16px;height:16px;"></i> Children Records
+      <div class="prenatal-tabs-nav">
+        <button type="button" class="prenatal-tab-item ${activeTab === 'children' ? 'active' : ''}" onclick="Pages.switchImmTab('children','${routeKey}')" title="Child Immunization Registry">
+          <i class="ph-bold ph-baby"></i>
+          <span>Children Records Registry</span>
         </button>
-        <button type="button" class="btn ${activeTab === 'scheduler' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('scheduler','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
-          <i data-lucide="calendar" style="width:16px;height:16px;"></i> Vaccine Scheduler &amp; Monitoring
+        <button type="button" class="prenatal-tab-item ${activeTab === 'scheduler' ? 'active' : ''}" onclick="Pages.switchImmTab('scheduler','${routeKey}')" title="Vaccination Calendar &amp; Due Date Monitoring">
+          <i class="ph-bold ph-calendar-check"></i>
+          <span>Vaccine Scheduler &amp; Monitoring</span>
         </button>
-        <button type="button" class="btn ${activeTab === 'config' || activeTab === 'verifier' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('config','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
-          <i data-lucide="sliders" style="width:16px;height:16px;"></i> Immunization Schedule Configuration
+        <button type="button" class="prenatal-tab-item ${activeTab === 'archives' ? 'active' : ''}" onclick="Pages.switchImmTab('archives','${routeKey}')" title="Archived Children Records">
+          <i class="ph-bold ph-archive"></i>
+          <span>Archived Children Records</span>
         </button>
-        <button type="button" class="btn ${activeTab === 'archives' ? 'btn-dark' : 'btn-outline'}" onclick="Pages.switchImmTab('archives','${routeKey}')" style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
-          <i data-lucide="archive" style="width:16px;height:16px;"></i> Archived Children Records
+        <button type="button" class="prenatal-tab-item ${isConfigActive ? 'active' : ''}" onclick="Pages.switchImmTab('config','${routeKey}')" title="National Immunization Protocol &amp; Clinic Sessions">
+          <i class="ph-bold ph-sliders-horizontal"></i>
+          <span>Schedule Configuration</span>
         </button>
       </div>
     `;
   },
 
-  getImmScheduleConfig() {
+    getImmScheduleConfig() {
     try {
       const stored = localStorage.getItem('bhis_imm_schedule_config');
       if (stored) return JSON.parse(stored);
@@ -110,7 +115,36 @@ Object.assign(window.Pages, {
     const isRefresh = !!(tbody && footer);
 
     if (!isRefresh) {
-      el.innerHTML = `<div class="page-header"><h1>Child Immunization</h1><p>Track vaccine schedules, administered doses, and immunization completion for registered children.</p></div><div class="page-content">${this._immTabHeaderHtml('children', routeKey)}<div class="section-header mb-16"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.manageVaccinesModal()"><i data-lucide="settings"></i> Manage Vaccines</button><button class="btn btn-outline" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.showScheduleVaccineModal()"><i data-lucide="calendar-plus"></i> Schedule Vaccination</button></div><button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button></div><div style="text-align:center;padding:40px;color:var(--text-secondary);"><i data-lucide="loader"></i> Loading…</div></div>`;
+      el.innerHTML = `
+        <div class="prenatal-header-wrap">
+          <div class="prenatal-header-left">
+            <div class="prenatal-hero-badge"><i class="ph-bold ph-syringe"></i> EPI Healthcare Services</div>
+            <h1 class="prenatal-title">Child Immunization</h1>
+            <p class="prenatal-subtitle">Track national immunization schedules, monitor FIC/CIC completion, record administered doses, and prevent overdue infant dropouts.</p>
+          </div>
+          <div class="prenatal-header-actions">
+            <button class="btn-prenatal-action" onclick="Pages.showImmunizationReportModal('${routeKey}')" title="Generate Child Immunization Health Report">
+              <i class="ph-bold ph-file-pdf"></i> Generate Report
+            </button>
+            <button class="btn-prenatal-action" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.manageVaccinesModal()" title="Manage Center Vaccine Formulations">
+              <i class="ph-bold ph-gear-six"></i> Manage Vaccines
+            </button>
+            <button class="btn-prenatal-action" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.showScheduleVaccineModal()" title="Schedule Child Vaccine Session">
+              <i class="ph-bold ph-calendar-plus"></i> Schedule Vaccination
+            </button>
+            <button class="btn-prenatal-primary" onclick="Pages.showRegisterChildModal('${routeKey}')" title="Enroll Infant to EPI Registry">
+              <i class="ph-bold ph-baby"></i> Register Child
+            </button>
+          </div>
+        </div>
+        <div class="page-content">
+          ${this._immTabHeaderHtml('children', routeKey)}
+          <div style="text-align:center;padding:50px 20px;color:var(--text-secondary);">
+            <i class="ph-bold ph-spinner spin" style="font-size:2rem;display:block;margin-bottom:10px;color:var(--med-forest);"></i>
+            Loading child immunization registry…
+          </div>
+        </div>
+      `;
       if (window.lucide) lucide.createIcons();
     }
 
@@ -136,6 +170,28 @@ Object.assign(window.Pages, {
         });
       }
 
+      // Sort: Fully vaccinated children (FIC Complete, CIC Complete, or 100% completion) go below the list (at the bottom)
+      items.sort((a, b) => {
+        const fullA = (typeof Imm !== 'undefined' && Imm.isFIC) ? (Imm.isFIC(a) || Imm.completion(a) >= 100) : false;
+        const fullB = (typeof Imm !== 'undefined' && Imm.isFIC) ? (Imm.isFIC(b) || Imm.completion(b) >= 100) : false;
+        if (fullA !== fullB) {
+          return fullA ? 1 : -1; // non-fully vaccinated at the top, fully vaccinated below the list
+        }
+        // Priority for non-fully vaccinated: overdue children prioritized near the top
+        const ovA = (typeof Imm !== 'undefined' && Imm.isOverdue) ? Imm.isOverdue(a) : false;
+        const ovB = (typeof Imm !== 'undefined' && Imm.isOverdue) ? Imm.isOverdue(b) : false;
+        if (ovA !== ovB) {
+          return ovA ? -1 : 1;
+        }
+        // Within same urgency tier: lowest completion percentage first
+        const pctA = (typeof Imm !== 'undefined' && Imm.completion) ? Imm.completion(a) : 0;
+        const pctB = (typeof Imm !== 'undefined' && Imm.completion) ? Imm.completion(b) : 0;
+        if (pctA !== pctB) {
+          return pctA - pctB;
+        }
+        return new Date(b.createdAt || b.dob || 0) - new Date(a.createdAt || a.dob || 0);
+      });
+
       total = data.total || 0;
       pg = data.page || page;
       totalPages = data.pages || 1;
@@ -146,46 +202,99 @@ Object.assign(window.Pages, {
       return;
     }
 
+    State.children.selected = State.children.selected || new Set();
     const rowsHtml = items.length ? items.map(c => {
       const pct = Imm.completion(c);
       const ov = Imm.isOverdue(c);
       const fic = Imm.ficStatus(c);
       const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+      const isSelected = State.children.selected.has(c.id);
 
+      // Official DOH Benchmark Target / Status
       let ficBadgeHtml = '';
-      if (fic.badge === 'FIC') {
-        ficBadgeHtml = `<span class="doh-badge doh-badge-fic" title="Fully Immunized Child before 1 year old">FIC ✓</span>`;
-      } else if (fic.badge === 'CIC') {
-        ficBadgeHtml = `<span class="doh-badge doh-badge-cic" title="Completely Immunized Child">CIC ✓</span>`;
-      } else if (ov) {
-        ficBadgeHtml = `<span class="doh-badge doh-badge-overdue" title="Has Overdue DOH Doses">Overdue</span>`;
+      if (fic.isCoreFIC) {
+        if (mos < 12) {
+          ficBadgeHtml = `<span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-weight:800;font-size:0.72rem;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;" title="Fully Immunized Child (FIC) achieved before 1st birthday"><i class="ph-bold ph-shield-check"></i> FIC Complete</span>`;
+        } else {
+          ficBadgeHtml = `<span class="badge" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;font-weight:800;font-size:0.72rem;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;" title="Completely Immunized Child (CIC) achieved"><i class="ph-bold ph-check-circle"></i> CIC Complete</span>`;
+        }
       } else {
-        ficBadgeHtml = `<span class="doh-badge doh-badge-progress">${fic.givenCount}/${fic.totalCount} doses</span>`;
+        if (mos < 12) {
+          ficBadgeHtml = `<span class="badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;font-size:0.72rem;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;" title="DOH Benchmark: Fully Immunized Child target before 1 year old"><i class="ph-bold ph-target"></i> FIC Target</span>`;
+        } else if (mos < 24) {
+          ficBadgeHtml = `<span class="badge" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;font-weight:700;font-size:0.72rem;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;" title="DOH Benchmark: Completely Immunized Child catch-up milestone"><i class="ph-bold ph-clock-countdown"></i> CIC Catch-up</span>`;
+        } else {
+          ficBadgeHtml = `<span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;font-weight:700;font-size:0.72rem;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;" title="Routine Childhood Immunization"><i class="ph-bold ph-syringe"></i> Routine EPI</span>`;
+        }
+      }
+
+      // Progress bar and percentile color dynamics
+      let barBg = 'linear-gradient(90deg, #0e382c, #10b981)';
+      let pctColor = '#0e382c';
+      if (fic.isCoreFIC || pct === 100) {
+        barBg = 'linear-gradient(90deg, #10b981, #059669)';
+        pctColor = '#059669';
+      } else if (ov) {
+        barBg = 'linear-gradient(90deg, #fbbf24, #f59e0b)';
+        pctColor = '#d97706';
       }
 
       return `<tr class="${ov ? 'row-overdue' : ''}">
-                    <td><strong>${esc(c.name)}</strong></td>
-                    <td>${fmtDate(c.dob)}<br><span class="text-muted">${mos < 24 ? mos + ' mos' : Math.floor(mos / 12) + ' yrs'}</span></td>
-                    <td>${c.sex}</td>
-                    <td class="text-muted">${esc(c.motherName)}</td>
-                    <td class="text-muted">${esc(c.purok || '—')}</td>
-                    <td>
-                      <div class="progress-bar-wrapper" style="margin-bottom:3px;">
-                        <div class="progress-fill" style="width:${pct}%"></div>
-                        <span class="progress-label">${pct}%</span>
-                      </div>
-                      ${ficBadgeHtml}
+                    <td style="width:36px;text-align:center;">
+                      <input type="checkbox" class="imm-row-cb" value="${c.id}" ${isSelected ? 'checked' : ''} onchange="Pages.toggleImmSelect('${c.id}', this.checked)">
                     </td>
-                    <td>${ov ? '<span class="badge badge-overdue">Overdue</span>' : '<span class="badge badge-active">On Track</span>'}</td>
                     <td>
-                      <div style="display:flex;gap:4px;">
-                        <button class="btn btn-outline btn-sm" onclick="Pages.showChildDetail('${c.id}','${routeKey}')">View</button>
-                        <button class="btn btn-dark btn-sm" onclick="Pages.showLogVaccineModal('${c.id}','${routeKey}')">+ Vaccine</button>
-                        <button class="btn btn-danger btn-sm" onclick="Pages.archiveChild('${c.id}','${routeKey}')">Archive</button>
+                      <div style="font-weight:700;font-size:0.92rem;color:#0f172a;white-space:nowrap;">${esc(c.name)}</div>
+                    </td>
+                    <td style="white-space:nowrap;">
+                      <div style="font-weight:700;color:#1e293b;">${fmtDate(c.dob)}</div>
+                      <div class="text-muted" style="font-size:0.75rem;">${mos < 24 ? mos + ' mos old' : Math.floor(mos / 12) + ' yrs old'}</div>
+                    </td>
+                    <td>
+                      <span class="badge" style="background:#f1f5f9;color:#334155;font-weight:700;font-size:0.75rem;white-space:nowrap;">${c.sex}</span>
+                    </td>
+                    <td style="white-space:nowrap;">
+                      <span style="font-weight:600;color:#334155;">${esc(c.motherName || '—')}</span>
+                    </td>
+                    <td style="white-space:nowrap;">
+                      <span style="font-family:monospace;font-size:0.84rem;font-weight:600;color:#475569;background:#f1f5f9;padding:4px 8px;border-radius:6px;border:1px solid #e2e8f0;white-space:nowrap;display:inline-block;">${esc(c.purok || '—')}</span>
+                    </td>
+                    <td>
+                      <div style="min-width:150px;max-width:195px;">
+                        <!-- Progress Track with Aligned Percentile -->
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                          <div style="flex:1;height:8px;background:#e2e8f0;border-radius:9999px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,0.06);">
+                            <div style="height:100%;width:${pct}%;background:${barBg};border-radius:9999px;transition:width 0.5s ease;"></div>
+                          </div>
+                          <span style="font-weight:800;font-size:0.80rem;color:${pctColor};min-width:34px;text-align:right;">${pct}%</span>
+                        </div>
+                        <!-- DOH Benchmark Badge & Doses Milestone -->
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                          ${ficBadgeHtml}
+                          <span style="font-size:0.73rem;font-weight:700;color:#64748b;white-space:nowrap;">
+                            <i class="ph-bold ph-check-square-offset" style="color:#0e382c;font-size:0.80rem;"></i> ${fic.givenCount}/${fic.totalCount} doses
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="white-space:nowrap;">
+                      ${ov ? '<span class="badge badge-overdue"><i class="ph-bold ph-clock"></i> Overdue</span>' : (fic.isCoreFIC || pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;"><i class="ph-bold ph-shield-check"></i> Fully Protected</span>' : '<span class="badge badge-active"><i class="ph-bold ph-check"></i> On Track</span>')}
+                    </td>
+                    <td style="white-space:nowrap;text-align:right;">
+                      <div style="display:inline-flex;gap:5px;align-items:center;">
+                        <button class="btn-prenatal-view" onclick="Pages.showChildDetail('${c.id}','${routeKey}')" title="View Full Immunization Card">
+                          <i class="ph-bold ph-eye"></i> View
+                        </button>
+                        <button class="btn-prenatal-action" onclick="Pages.showLogVaccineModal('${c.id}','${routeKey}')" title="Log Administered Vaccine Dose" style="padding:6px 12px;font-size:0.78rem;font-weight:700;color:#15803d;border-color:#86efac;background:#f0fdf4;">
+                          <i class="ph-bold ph-syringe"></i> + Dose
+                        </button>
+                        <button class="btn btn-outline btn-sm" onclick="Pages.archiveChild('${c.id}','${routeKey}')" title="Archive Child Record" style="padding:5px 8px;font-size:0.75rem;color:#94a3b8;border-radius:8px;">
+                          <i class="ph-bold ph-archive"></i>
+                        </button>
                       </div>
                     </td>
                   </tr>`;
-    }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">👶</div><p>No children found</p></div></td></tr>`;
+    }).join('') : `<tr><td colspan="9"><div class="empty-state" style="padding:40px;text-align:center;"><div class="empty-state-icon" style="font-size:2.2rem;margin-bottom:8px;"><i class="ph-bold ph-baby" style="color:var(--med-forest);"></i></div><p style="font-weight:600;color:#64748b;margin:0;">No children records found</p><span style="font-size:0.8rem;color:#94a3b8;">Try clearing search filters or register a new infant.</span></div></td></tr>`;
 
     const footerHtml = `
       <span class="table-info">Showing ${items.length} of ${total} children</span>
@@ -198,51 +307,106 @@ Object.assign(window.Pages, {
       curTbody.innerHTML = rowsHtml;
       curFooter.innerHTML = footerHtml;
       window._CPg = p => Pages._immList(el, session, routeKey, p);
+      this._updateImmBatchBanner();
       if (window.lucide) lucide.createIcons();
       return;
     }
 
     const activeEl = document.activeElement;
-    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const wasSearchFocused = activeEl && activeEl.classList.contains('prenatal-search-input');
     const selStart = wasSearchFocused ? activeEl.selectionStart : null;
     const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>Child Immunization</h1>
-        <p>Track vaccine schedules, administered doses, and immunization completion for registered children.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-syringe"></i> EPI Healthcare Services</div>
+          <h1 class="prenatal-title">Child Immunization</h1>
+          <p class="prenatal-subtitle">Track national immunization schedules, monitor FIC/CIC completion, record administered doses, and prevent overdue infant dropouts.</p>
+        </div>
+        <div class="prenatal-header-actions">
+          <button class="btn-prenatal-action" onclick="Pages.showImmunizationReportModal('${routeKey}')" title="Generate Child Immunization Health Report">
+            <i class="ph-bold ph-file-pdf"></i> Generate Report
+          </button>
+          <button class="btn-prenatal-action" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.manageVaccinesModal()" title="Manage Center Vaccine Formulations">
+            <i class="ph-bold ph-gear-six"></i> Manage Vaccines
+          </button>
+          <button class="btn-prenatal-action" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.showScheduleVaccineModal()" title="Schedule Child Vaccine Session">
+            <i class="ph-bold ph-calendar-plus"></i> Schedule Vaccination
+          </button>
+          <button class="btn-prenatal-primary" onclick="Pages.showRegisterChildModal('${routeKey}')" title="Enroll Infant to EPI Registry">
+            <i class="ph-bold ph-baby"></i> Register Child
+          </button>
+        </div>
       </div>
+
       <div class="page-content">
         ${this._immTabHeaderHtml('children', routeKey)}
-        <div class="section-header mb-16">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-outline" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.manageVaccinesModal()"><i data-lucide="settings"></i> Manage Vaccines</button>
-            <button class="btn btn-outline" style="${session.role === 'Admin' || session.role === 'Midwife' ? '' : 'display:none;'}" onclick="Pages.showScheduleVaccineModal()"><i data-lucide="calendar-plus"></i> Schedule Vaccination</button>
-          </div>
-          <button class="btn btn-dark" onclick="Pages.showRegisterChildModal('${routeKey}')"><i data-lucide="plus"></i> Register Child</button>
-        </div>
-        <div class="table-wrapper">
-          <div class="table-toolbar">
-            <div class="search-input-wrapper">
-              <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" class="search-input" placeholder="Search name, mother, or purok…" value="${esc(State.children.search)}"
+
+        <div class="prenatal-filter-card">
+          <div class="prenatal-filter-left">
+            <div class="prenatal-search-input-wrap">
+              <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+              <input type="text" class="prenatal-search-input" placeholder="Search child name, mother, or purok…" value="${esc(State.children.search)}"
                 oninput="State.children.search=this.value; clearTimeout(window._immTmr); window._immTmr=setTimeout(()=>Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1), 300);"
                 onkeydown="if(event.key==='Enter'){clearTimeout(window._immTmr);Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1);}">
             </div>
-            <div class="radio-pills" onchange="State.children.filter=event.target.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
-              <input type="radio" name="cf-filter" id="cf-all" value="all" ${State.children.filter === 'all' ? 'checked' : ''}><label for="cf-all">All Children</label>
-              <input type="radio" name="cf-filter" id="cf-overdue" value="overdue" ${State.children.filter === 'overdue' ? 'checked' : ''}><label for="cf-overdue">Overdue Only</label>
-              <select onchange="State.children.filter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" class="form-control" style="display:inline-block;width:auto;margin-left:10px;padding:3px 8px;font-size:0.8rem;">
-                <option value="all">Filter by Vaccine...</option>
+
+            <div class="prenatal-status-pills" onchange="State.children.filter=event.target.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)">
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="cf-filter" id="cf-all" value="all" ${State.children.filter === 'all' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="cf-all"><i class="ph-bold ph-list-bullets"></i> All Children</label>
+
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="cf-filter" id="cf-overdue" value="overdue" ${State.children.filter === 'overdue' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="cf-overdue"><i class="ph-bold ph-clock" style="color:#dc2626;"></i> Overdue Only</label>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select onchange="State.children.filter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" class="form-control" style="width:auto;height:38px;padding:4px 12px;font-size:0.82rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:600;color:#334155;">
+                <option value="all">💉 All Vaccines</option>
                 ${VACCINE_SCHEDULE.map(v => `<option value="${v.id || v._id}" ${State.children.filter === (v.id || v._id) ? 'selected' : ''}>${v.name}</option>`).join('')}
               </select>
-              <input type="date" title="Filter by Schedule Date" onchange="State.children.dateFilter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" class="form-control" style="display:inline-block;width:auto;margin-left:10px;padding:3px 8px;font-size:0.8rem;" value="${State.children.dateFilter || ''}">
-              ${State.children.dateFilter ? `<button class="btn btn-outline btn-sm" onclick="State.children.dateFilter='';Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" style="margin-left:4px;padding:2px 6px;" title="Clear Date Filter"><i data-lucide="x"></i></button>` : ''}
+
+              <div style="display:flex;align-items:center;gap:4px;">
+                <input type="date" title="Filter by Schedule Date" onchange="State.children.dateFilter=this.value;Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" class="form-control" style="width:auto;height:38px;padding:4px 10px;font-size:0.82rem;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;" value="${State.children.dateFilter || ''}">
+                ${State.children.dateFilter ? `<button class="btn btn-outline btn-sm" onclick="State.children.dateFilter='';Pages._immList(document.getElementById('main-content'),Auth.getSession(),'${routeKey}',1)" style="height:38px;padding:4px 10px;border-radius:10px;" title="Clear Date Filter"><i class="ph-bold ph-x"></i></button>` : ''}
+              </div>
             </div>
           </div>
+
+          <div class="prenatal-export-group">
+            <span class="prenatal-export-label">Export:</span>
+            <button class="btn-prenatal-export" onclick="Pages.exportCurrentImmunization('excel')" title="Export filtered or selected children to Excel (.xlsx)">
+              <i class="ph-bold ph-file-xls" style="color:#16a34a;"></i> Excel
+            </button>
+            <button class="btn-prenatal-export" onclick="Pages.exportCurrentImmunization('csv')" title="Export filtered or selected children to CSV (.csv)">
+              <i class="ph-bold ph-file-csv" style="color:#0284c7;"></i> CSV
+            </button>
+            <button class="btn-prenatal-export" onclick="Pages.exportCurrentImmunization('pdf')" title="Export filtered or selected children to PDF (.pdf)">
+              <i class="ph-bold ph-file-pdf" style="color:#dc2626;"></i> PDF
+            </button>
+          </div>
+        </div>
+
+        <div id="imm-batch-banner-wrap">${this._renderImmBatchBannerHtml()}</div>
+
+        <div class="prenatal-table-card">
           <div style="overflow-x:auto;">
-            <table>
-              <thead><tr><th>Child Name</th><th>DOB / Age</th><th>Sex</th><th>Mother</th><th>Purok</th><th>Completion</th><th>Status</th><th>Actions</th></tr></thead>
+            <table class="prenatal-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;text-align:center;">
+                    <input type="checkbox" id="imm-select-all" ${items.length > 0 && items.every(c => State.children.selected.has(c.id)) ? 'checked' : ''} onchange="Pages.toggleSelectAllImm(this.checked)" title="Select all on this page">
+                  </th>
+                  <th><i class="ph-bold ph-baby"></i> Child Name</th>
+                  <th><i class="ph-bold ph-cake"></i> DOB / Age</th>
+                  <th><i class="ph-bold ph-gender-intersex"></i> Sex</th>
+                  <th><i class="ph-bold ph-heart"></i> Mother's Name</th>
+                  <th><i class="ph-bold ph-map-pin"></i> Purok</th>
+                  <th><i class="ph-bold ph-chart-pie-slice"></i> Completion &amp; DOH Benchmark</th>
+                  <th><i class="ph-bold ph-tag"></i> Status</th>
+                  <th style="text-align:right;white-space:nowrap;"><i class="ph-bold ph-dots-three-outline"></i> Actions</th>
+                </tr>
+              </thead>
               <tbody id="imm-tbody">
                 ${rowsHtml}
               </tbody>
@@ -254,10 +418,11 @@ Object.assign(window.Pages, {
         </div>
       </div>`;
     window._CPg = p => Pages._immList(el, session, routeKey, p);
+    this._updateImmBatchBanner();
     if (window.lucide) lucide.createIcons();
 
     if (wasSearchFocused) {
-      const newSearch = el.querySelector('.search-input');
+      const newSearch = el.querySelector('.prenatal-search-input');
       if (newSearch) {
         newSearch.focus();
         try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }
@@ -265,17 +430,18 @@ Object.assign(window.Pages, {
     }
   },
 
-  async _immScheduler(el, session, routeKey) {
+    async _immScheduler(el, session, routeKey) {
     const tabHeader = this._immTabHeaderHtml('scheduler', routeKey);
     el.innerHTML = `
-      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
-        <div>
-          <h1>Vaccine Scheduler &amp; Monitoring</h1>
-          <p>Schedule upcoming immunization appointments, monitor due dates, and track administered vaccines across all registered children.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-calendar-check"></i> Vaccine Schedule &amp; Timetable</div>
+          <h1 class="prenatal-title">Vaccine Scheduler &amp; Monitoring</h1>
+          <p class="prenatal-subtitle">Schedule upcoming immunization appointments, monitor due dates, and track administered vaccines across all registered children.</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-dark" onclick="Pages.showScheduleVaccineModal(null, null, null, false)" style="background:#0f766e;color:#fff;display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;padding:8px 14px;border-radius:6px;font-weight:600;">
-            <i data-lucide="calendar-plus"></i> + Schedule Vaccination
+        <div class="prenatal-header-actions">
+          <button class="btn-prenatal-primary" onclick="Pages.showScheduleVaccineModal(null, null, null, false)" title="Schedule Child Vaccine Session">
+            <i class="ph-bold ph-calendar-plus"></i> Schedule Vaccination
           </button>
         </div>
       </div>
@@ -441,82 +607,82 @@ Object.assign(window.Pages, {
     const rowsHtml = paginated.length ? paginated.map(d => {
       let statusBadge = '';
       if (d.status === 'given') {
-        statusBadge = `<span class="badge badge-success" style="font-size:0.75rem;">✓ Administered</span><div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px;">${fmtDate(d.dateGiven)}</div>`;
+        statusBadge = `<span class="badge badge-administered"><i class="ph-bold ph-check-circle"></i> Administered</span><div style="font-size:0.78rem;color:#166534;font-weight:600;margin-top:3px;">${fmtDate(d.dateGiven)}</div>`;
       } else if (d.status === 'overdue') {
         const daysLate = Math.abs(d.daysUntilDue);
-        statusBadge = `<span class="badge badge-danger" style="font-size:0.75rem;">⚠️ Overdue (${daysLate}d ago)</span>`;
+        statusBadge = `<span class="badge badge-overdue"><i class="ph-bold ph-warning-circle"></i> Overdue (${daysLate}d ago)</span>`;
       } else if (d.status === 'due') {
-        statusBadge = `<span class="badge badge-warning" style="font-size:0.75rem;">⚡ Due in ${d.daysUntilDue}d</span>`;
+        statusBadge = `<span class="badge badge-due"><i class="ph-bold ph-lightning"></i> Due in ${d.daysUntilDue}d</span>`;
       } else if (d.status === 'scheduled') {
-        statusBadge = `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.75rem;font-weight:700;">📅 Scheduled</span><div style="font-size:0.7rem;color:#0369a1;font-weight:600;margin-top:2px;">${fmtDate(d.dateScheduled)}</div>`;
+        statusBadge = `<span class="badge badge-scheduled"><i class="ph-bold ph-calendar-check"></i> Scheduled</span><div style="font-size:0.78rem;color:#0369a1;font-weight:600;margin-top:3px;">${fmtDate(d.dateScheduled)}</div>`;
       } else {
-        statusBadge = `<span class="badge badge-secondary" style="font-size:0.75rem;">— Upcoming (${d.daysUntilDue}d)</span>`;
+        statusBadge = `<span class="badge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-weight:700;font-size:0.76rem;"><i class="ph-bold ph-clock"></i> Upcoming (${d.daysUntilDue}d)</span>`;
       }
 
       return `
         <tr class="${d.status === 'overdue' ? 'row-overdue' : d.status === 'given' ? 'row-given' : d.status === 'scheduled' ? 'row-scheduled' : ''}">
           <td>
-            <strong><a href="javascript:void(0)" onclick="Pages.showChildDetail('${d.childId}','${routeKey}')" style="color:var(--text-primary);text-decoration:none;">${esc(d.childName)}</a></strong>
-            <div class="text-muted" style="font-size:0.72rem;">${d.sex} · ${d.ageStr} (DOB: ${fmtDate(d.dob)})</div>
+            <div style="font-weight:700;font-size:0.92rem;"><a href="javascript:void(0)" onclick="Pages.showChildDetail('${d.childId}','${routeKey}')" style="color:#0f172a;text-decoration:none;">${esc(d.childName)}</a></div>
+            <div style="font-size:0.80rem;color:#475569;margin-top:2px;font-weight:600;">${d.sex} &middot; ${d.ageStr} (DOB: ${fmtDate(d.dob)})</div>
           </td>
           <td>
-            <div>${esc(d.motherName)}</div>
-            <div class="text-muted" style="font-size:0.72rem;">${esc(d.purok)} · ${esc(d.contact)}</div>
+            <div style="font-weight:600;color:#1e293b;font-size:0.88rem;">${esc(d.motherName)}</div>
+            <div style="font-size:0.80rem;color:#475569;margin-top:2px;font-weight:500;">${esc(d.purok)}${d.contact ? ' &middot; ' + esc(d.contact) : ''}</div>
           </td>
           <td>
-            <strong>${esc(d.vaccineName)}</strong>
-            <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;">Dose ${d.dose} · <span style="font-weight:normal;">${esc(d.recommendedAge)}</span></div>
+            <div style="font-weight:700;color:#0f172a;font-size:0.88rem;">${esc(d.vaccineName)}</div>
+            <div style="font-size:0.80rem;color:#475569;margin-top:2px;font-weight:600;">Dose ${d.dose} &middot; <span style="font-weight:500;">${esc(d.recommendedAge)}</span></div>
           </td>
           <td>
             ${d.status === 'scheduled' ? `
-              <div style="color:#0284c7;font-weight:700;">📅 ${fmtDate(d.dateScheduled)}</div>
-              <div style="font-size:0.7rem;color:var(--text-muted);">Due: ${fmtDate(d.dueDate)}</div>
+              <div style="color:#0369a1;font-weight:700;font-size:0.88rem;"><i class="ph-bold ph-calendar-check"></i> ${fmtDate(d.dateScheduled)}</div>
+              <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">Due: ${fmtDate(d.dueDate)}</div>
             ` : `
-              <strong>${fmtDate(d.dueDate)}</strong>
+              <div style="font-weight:700;color:#1e293b;font-size:0.88rem;">${fmtDate(d.dueDate)}</div>
             `}
           </td>
           <td>
-            ${d.scheduledTime ? `<div style="font-size:0.75rem;font-weight:600;color:var(--text-primary);">${esc(d.scheduledTime)}</div>` : ''}
-            <div style="font-size:0.72rem;color:var(--text-muted);">${esc(d.venue || 'Barangay Health Center')}</div>
+            ${d.scheduledTime ? `<div style="font-size:0.82rem;font-weight:700;color:#1e293b;">${esc(d.scheduledTime)}</div>` : ''}
+            <div style="font-size:0.80rem;color:#475569;margin-top:2px;font-weight:500;">${esc(d.venue || 'Barangay Health Center')}</div>
           </td>
           <td>
             ${statusBadge}
           </td>
           <td>
-            <code style="font-size:0.72rem;background:#f1f5f9;padding:2px 4px;border-radius:4px;">${esc(d.lotNumber || '—')}</code>
-          </td>
-          <td style="font-size:0.75rem;">
-            ${esc(d.givenBy || '—')}
+            <code style="font-size:0.80rem;background:#f1f5f9;color:#334155;padding:3px 8px;border-radius:6px;border:1px solid #e2e8f0;font-weight:600;">${esc(d.lotNumber || '—')}</code>
           </td>
           <td>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <span style="font-size:0.82rem;color:#334155;font-weight:600;">${esc(d.givenBy || '—')}</span>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               ${d.status === 'scheduled' ? `
-                <button class="btn btn-outline btn-sm" onclick="Pages.addToGoogleCalendarChildVaccine('${d.childId}','${d.vaccineId}',${d.dose})" title="Add to Google Calendar & set reminder" style="color:#0284c7;border-color:#bae6fd;font-size:0.72rem;padding:3px 7px;">
-                  <i data-lucide="bell-ring"></i> G-Calendar
+                <button class="btn-prenatal-action" onclick="Pages.addToGoogleCalendarChildVaccine('${d.childId}','${d.vaccineId}',${d.dose})" title="Add to Google Calendar & set reminder" style="color:#0284c7;border-color:#bae6fd;">
+                  <i class="ph-bold ph-calendar-blank"></i> G-Cal
                 </button>
-                <button class="btn btn-outline btn-sm" onclick="Pages.showScheduleVaccineModal('${d.childId}','${d.vaccineId}',${d.dose},true)" title="Edit or reschedule appointment" style="font-size:0.72rem;padding:3px 7px;">
-                  <i data-lucide="pencil"></i> Edit
+                <button class="btn-prenatal-action" onclick="Pages.showScheduleVaccineModal('${d.childId}','${d.vaccineId}',${d.dose},true)" title="Edit or reschedule appointment">
+                  <i class="ph-bold ph-pencil-simple"></i> Edit
                 </button>
-                <button class="btn btn-dark btn-sm" onclick="Pages.showLogVaccineModal('${d.childId}','${routeKey}','${d.vaccineId}',${d.dose})" title="Administer vaccine" style="font-size:0.72rem;padding:3px 7px;">
-                  <i data-lucide="check"></i> Give
+                <button class="btn-prenatal-primary" onclick="Pages.showLogVaccineModal('${d.childId}','${routeKey}','${d.vaccineId}',${d.dose})" title="Administer vaccine">
+                  <i class="ph-bold ph-syringe"></i> Give
                 </button>
-                <button class="btn btn-outline btn-sm" onclick="Pages.cancelVaccineSchedule('${d.childId}','${d.vaccineId}',${d.dose},'${routeKey}')" title="Cancel schedule" style="color:#dc2626;border-color:#fca5a5;padding:3px 6px;">
-                  <i data-lucide="x"></i>
+                <button class="btn-prenatal-action" onclick="Pages.cancelVaccineSchedule('${d.childId}','${d.vaccineId}',${d.dose},'${routeKey}')" title="Cancel schedule" style="color:#dc2626;border-color:#fca5a5;">
+                  <i class="ph-bold ph-x"></i>
                 </button>
               ` : (d.status === 'due' || d.status === 'overdue' || d.status === 'upcoming') ? `
-                <button class="btn btn-primary btn-sm" style="background:#0f766e;color:#fff;font-size:0.72rem;padding:3px 7px;" onclick="Pages.showScheduleVaccineModal('${d.childId}','${d.vaccineId}',${d.dose},false)" title="Schedule appointment">
-                  <i data-lucide="calendar-plus"></i> Schedule
+                <button class="btn-prenatal-primary" onclick="Pages.showScheduleVaccineModal('${d.childId}','${d.vaccineId}',${d.dose},false)" title="Schedule appointment">
+                  <i class="ph-bold ph-calendar-plus"></i> Schedule
                 </button>
-                <button class="btn btn-dark btn-sm" style="font-size:0.72rem;padding:3px 7px;" onclick="Pages.showLogVaccineModal('${d.childId}','${routeKey}','${d.vaccineId}',${d.dose})" title="Log dose directly">
-                  <i data-lucide="plus"></i> Log
+                <button class="btn-prenatal-action" onclick="Pages.showLogVaccineModal('${d.childId}','${routeKey}','${d.vaccineId}',${d.dose})" title="Log dose directly">
+                  <i class="ph-bold ph-plus-circle"></i> Log
                 </button>
               ` : `
-                <button class="btn btn-outline btn-sm" style="font-size:0.72rem;padding:3px 7px;" onclick="Pages.showLogVaccineModal('${d.childId}','${routeKey}','${d.vaccineId}',${d.dose},true)" title="Edit administration details">
-                  <i data-lucide="pencil"></i> Edit
+                <button class="btn-prenatal-action" onclick="Pages.showLogVaccineModal('${d.childId}','${routeKey}','${d.vaccineId}',${d.dose},true)" title="Edit administration details">
+                  <i class="ph-bold ph-pencil-simple"></i> Edit
                 </button>
               `}
-              <button class="btn btn-outline btn-sm" style="font-size:0.72rem;padding:3px 6px;" onclick="Pages.showChildDetail('${d.childId}','${routeKey}')" title="View complete record">
-                <i data-lucide="eye"></i>
+              <button class="btn-prenatal-view" onclick="Pages.showChildDetail('${d.childId}','${routeKey}')" title="View complete record">
+                <i class="ph-bold ph-eye"></i> View
               </button>
             </div>
           </td>
@@ -525,14 +691,15 @@ Object.assign(window.Pages, {
     }).join('') : `<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon">📅</div><p>No vaccine schedule records matching your criteria.</p></div></td></tr>`;
 
     el.innerHTML = `
-      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
-        <div>
-          <h1>Vaccine Scheduler &amp; Monitoring</h1>
-          <p>Schedule upcoming immunization appointments, monitor due dates, and track administered vaccines across all registered children.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-calendar-check"></i> Vaccine Schedule &amp; Timetable</div>
+          <h1 class="prenatal-title">Vaccine Scheduler &amp; Monitoring</h1>
+          <p class="prenatal-subtitle">Schedule upcoming immunization appointments, monitor due dates, and track administered vaccines across all registered children.</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-dark" onclick="Pages.showScheduleVaccineModal(null, null, null, false)" style="background:#0f766e;color:#fff;display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;padding:8px 14px;border-radius:6px;font-weight:600;">
-            <i data-lucide="calendar-plus"></i> + Schedule Vaccination
+        <div class="prenatal-header-actions">
+          <button class="btn-prenatal-primary" onclick="Pages.showScheduleVaccineModal(null, null, null, false)" title="Schedule Child Vaccine Session">
+            <i class="ph-bold ph-calendar-plus"></i> Schedule Vaccination
           </button>
         </div>
       </div>
@@ -572,62 +739,65 @@ Object.assign(window.Pages, {
         </div>
 
         <!-- Filter Controls -->
-        <div class="table-wrapper">
-          <div class="table-toolbar" style="flex-wrap:wrap;gap:10px;padding:12px;">
-            <div class="search-input-wrapper" style="min-width:240px;flex:1;">
-              <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" class="search-input" placeholder="Search child, mother, purok, vaccine, or venue…" value="${esc(State.children.schedulerSearch || '')}"
+        <div class="prenatal-filter-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;min-width:280px;">
+            <div class="prenatal-search-input-wrap" style="min-width:240px;flex:1;max-width:320px;">
+              <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+              <input type="text" class="prenatal-search-input" placeholder="Search child, mother, purok, vaccine…" value="${esc(State.children.schedulerSearch || '')}"
                 oninput="State.children.schedulerSearch=this.value; clearTimeout(window._schTmr); window._schTmr=setTimeout(()=>Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}'), 300);">
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <select class="form-control" style="width:auto;font-size:0.8rem;padding:4px 8px;" onchange="State.children.schedulerFilter=this.value;State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
-                <option value="all" ${filterStatus === 'all' ? 'selected' : ''}>All Statuses</option>
-                <option value="scheduled" ${filterStatus === 'scheduled' ? 'selected' : ''}>📅 Scheduled Appointments (${scheduledCount})</option>
-                <option value="overdue" ${filterStatus === 'overdue' ? 'selected' : ''}>⚠️ Overdue Doses Only (${overdueCount})</option>
-                <option value="due" ${filterStatus === 'due' ? 'selected' : ''}>⚡ Due Soon (14d) (${dueSoonCount})</option>
-                <option value="given" ${filterStatus === 'given' ? 'selected' : ''}>✓ Administered Only (${givenCount})</option>
-                <option value="pending" ${filterStatus === 'pending' ? 'selected' : ''}>⏳ All Pending / Unadministered</option>
-              </select>
 
-              <select class="form-control" style="width:auto;font-size:0.8rem;padding:4px 8px;" onchange="State.children.schedulerVaccine=this.value;State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
-                <option value="all">All Vaccines (${VACCINE_SCHEDULE.length})</option>
-                ${VACCINE_SCHEDULE.map(v => `<option value="${v.id || v._id}" ${filterVaccine === (v.id || v._id) ? 'selected' : ''}>${v.name}</option>`).join('')}
-              </select>
+            <select class="prenatal-filter-select" onchange="State.children.schedulerFilter=this.value;State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
+              <option value="all" ${filterStatus === 'all' ? 'selected' : ''}>All Statuses</option>
+              <option value="scheduled" ${filterStatus === 'scheduled' ? 'selected' : ''}>📅 Scheduled (${scheduledCount})</option>
+              <option value="overdue" ${filterStatus === 'overdue' ? 'selected' : ''}>⚠️ Overdue Only (${overdueCount})</option>
+              <option value="due" ${filterStatus === 'due' ? 'selected' : ''}>⚡ Due Soon (14d) (${dueSoonCount})</option>
+              <option value="given" ${filterStatus === 'given' ? 'selected' : ''}>✓ Administered (${givenCount})</option>
+              <option value="pending" ${filterStatus === 'pending' ? 'selected' : ''}>⏳ All Pending</option>
+            </select>
 
-              <select class="form-control" style="width:auto;font-size:0.8rem;padding:4px 8px;" onchange="State.children.schedulerPeriod=this.value;State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
-                <option value="all" ${filterPeriod === 'all' ? 'selected' : ''}>All Time Periods</option>
-                <option value="today" ${filterPeriod === 'today' ? 'selected' : ''}>Due / Scheduled Today</option>
-                <option value="this-week" ${filterPeriod === 'this-week' ? 'selected' : ''}>Due / Scheduled This Week (7 Days)</option>
-                <option value="next-30" ${filterPeriod === 'next-30' ? 'selected' : ''}>Due / Scheduled Next 30 Days</option>
-                <option value="overdue" ${filterPeriod === 'overdue' ? 'selected' : ''}>Overdue Doses</option>
-                <option value="given" ${filterPeriod === 'given' ? 'selected' : ''}>Administered Doses</option>
-              </select>
+            <select class="prenatal-filter-select" onchange="State.children.schedulerVaccine=this.value;State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
+              <option value="all">All Vaccines (${VACCINE_SCHEDULE.length})</option>
+              ${VACCINE_SCHEDULE.map(v => `<option value="${v.id || v._id}" ${filterVaccine === (v.id || v._id) ? 'selected' : ''}>${v.name}</option>`).join('')}
+            </select>
 
-              <button type="button" class="btn btn-dark btn-sm" onclick="Pages.showScheduleVaccineModal(null, null, null, false)" style="background:#0f766e;color:#fff;display:inline-flex;align-items:center;gap:4px;">
-                <i data-lucide="calendar-plus"></i> + Schedule
+            <select class="prenatal-filter-select" onchange="State.children.schedulerPeriod=this.value;State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')">
+              <option value="all" ${filterPeriod === 'all' ? 'selected' : ''}>All Periods</option>
+              <option value="today" ${filterPeriod === 'today' ? 'selected' : ''}>Due / Scheduled Today</option>
+              <option value="this-week" ${filterPeriod === 'this-week' ? 'selected' : ''}>This Week (7 Days)</option>
+              <option value="next-30" ${filterPeriod === 'next-30' ? 'selected' : ''}>Next 30 Days</option>
+              <option value="overdue" ${filterPeriod === 'overdue' ? 'selected' : ''}>Overdue Doses</option>
+              <option value="given" ${filterPeriod === 'given' ? 'selected' : ''}>Administered</option>
+            </select>
+
+            ${(searchTerm || filterStatus !== 'all' || filterVaccine !== 'all' || filterPeriod !== 'all') ? `
+              <button type="button" class="btn-prenatal-action" onclick="State.children.schedulerSearch='';State.children.schedulerFilter='all';State.children.schedulerVaccine='all';State.children.schedulerPeriod='all';State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Reset Filters">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
               </button>
-
-              ${(searchTerm || filterStatus !== 'all' || filterVaccine !== 'all' || filterPeriod !== 'all') ? `
-                <button type="button" class="btn btn-outline btn-sm" onclick="State.children.schedulerSearch='';State.children.schedulerFilter='all';State.children.schedulerVaccine='all';State.children.schedulerPeriod='all';State.children.schedulerPage=1;Pages._immScheduler(document.getElementById('main-content'),Auth.getSession(),'${routeKey}')" title="Reset Filters">
-                  <i data-lucide="rotate-ccw"></i> Reset
-                </button>
-              ` : ''}
-            </div>
+            ` : ''}
           </div>
 
-          <div style="overflow-x:auto;">
-            <table>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="btn-prenatal-primary" onclick="Pages.showScheduleVaccineModal(null, null, null, false)">
+              <i class="ph-bold ph-calendar-plus"></i> + Schedule
+            </button>
+          </div>
+        </div>
+
+        <div class="prenatal-table-card">
+          <div style="overflow-x:auto;width:100%;">
+            <table class="prenatal-table">
               <thead>
                 <tr>
-                  <th>Child Name &amp; Age</th>
-                  <th>Mother &amp; Purok</th>
-                  <th>Vaccine &amp; Dose</th>
-                  <th>Scheduled / Due Date</th>
-                  <th>Session &amp; Venue</th>
-                  <th>Status</th>
-                  <th>Batch / Lot No.</th>
-                  <th>Vaccinator</th>
-                  <th>Actions</th>
+                  <th><i class="ph-bold ph-baby"></i> Child Name &amp; Age</th>
+                  <th><i class="ph-bold ph-user"></i> Mother &amp; Purok</th>
+                  <th><i class="ph-bold ph-syringe"></i> Vaccine &amp; Dose</th>
+                  <th><i class="ph-bold ph-calendar"></i> Scheduled / Due Date</th>
+                  <th><i class="ph-bold ph-map-pin"></i> Session &amp; Venue</th>
+                  <th><i class="ph-bold ph-tag"></i> Status</th>
+                  <th><i class="ph-bold ph-barcode"></i> Batch / Lot No.</th>
+                  <th><i class="ph-bold ph-user-check"></i> Vaccinator</th>
+                  <th style="text-align:right;"><i class="ph-bold ph-dots-three-outline-vertical"></i> Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -635,9 +805,8 @@ Object.assign(window.Pages, {
               </tbody>
             </table>
           </div>
-
-          <div class="table-footer">
-            <span class="table-info">Showing ${paginated.length} of ${filtered.length} vaccine dose records (Total: ${allDoses.length})</span>
+          <div class="table-footer" style="padding:14px 20px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <span class="table-info" style="font-weight:600;color:#475569;">Showing ${paginated.length} of ${filtered.length} vaccine dose records (Total: ${allDoses.length})</span>
             ${UI.paginationHtml(curPage, totalPages, '_SchPg')}
           </div>
         </div>
@@ -693,158 +862,203 @@ Object.assign(window.Pages, {
     const daysList = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>Immunization Schedule Configuration &amp; Rules</h1>
-        <p>Configure health center vaccination clinic sessions, minimum dose intervals, overdue grace periods, and verify Philippine DOH EPI schedule rules.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-sliders-horizontal"></i> Clinical Schedule Rules &amp; EPI Protocol</div>
+          <h1 class="prenatal-title">Schedule Configuration</h1>
+          <p class="prenatal-subtitle">Configure health center vaccination clinic sessions, minimum dose intervals, overdue grace periods, and verify Philippine DOH EPI schedule rules.</p>
+        </div>
+        <div class="prenatal-header-actions">
+          <button class="btn-prenatal-action" onclick="Pages.manageVaccinesModal()" title="Manage Center Vaccine Formulations">
+            <i class="ph-bold ph-gear-six"></i> Manage Vaccines
+          </button>
+          <button class="btn-prenatal-primary" onclick="document.getElementById('imm-config-form').requestSubmit()" title="Save Immunization Settings">
+            <i class="ph-bold ph-floppy-disk"></i> Save Settings
+          </button>
+        </div>
       </div>
       <div class="page-content">
         ${tabHeader}
 
-        <!-- Health Center Immunization Schedule Configuration Card -->
-        <div style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:20px 24px;margin-bottom:20px;box-shadow:0 1px 4px rgba(0,0,0,0.04);">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:1px solid #f1f5f9;padding-bottom:12px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span class="badge badge-admin" style="font-weight:700;">CONFIG PANEL</span>
-                <strong style="font-size:1.05rem;color:var(--text-primary);">Health Center Vaccination Schedule Settings</strong>
+        <!-- Card 1: Health Center Immunization Schedule Configuration -->
+        <div class="config-card">
+          <div class="config-card-header">
+            <div class="config-header-left">
+              <div class="config-icon-box">
+                <i class="ph-bold ph-sliders-horizontal"></i>
               </div>
-              <p style="font-size:0.82rem;color:var(--text-secondary);margin:4px 0 0;">
-                Clinical rules applied to auto-scheduling child vaccinations, session day selection, and overdue alerts.
-              </p>
+              <div class="config-title-group">
+                <h3>Health Center Vaccination Schedule Settings</h3>
+                <p>Clinical rules applied to auto-scheduling child vaccinations, session day selection, and overdue alerts.</p>
+              </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <span class="badge badge-info" style="font-size:0.75rem;">${esc(immCfg.protocolVersion || 'DOH EPI Standard')}</span>
+            <div>
+              <span class="badge badge-scheduled" style="font-weight:700;"><i class="ph-bold ph-shield-check"></i> ${esc(immCfg.protocolVersion || 'DOH EPI Standard / RA 10152')}</span>
             </div>
           </div>
 
-          <form onsubmit="Pages.saveImmScheduleConfig(event, '${routeKey}')" novalidate>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;margin-bottom:18px;">
-              <div class="form-group" style="margin:0;">
-                <label style="font-weight:600;font-size:0.83rem;">Health Center Vaccination Clinic Days *</label>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
-                  ${daysList.map(d => `
-                    <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.82rem;cursor:pointer;background:#f8fafc;padding:5px 10px;border-radius:6px;border:1px solid #e2e8f0;">
-                      <input type="checkbox" id="isc-day-${d}" ${(immCfg.clinicDays || ['Wednesday']).includes(d) ? 'checked' : ''}> ${d}
-                    </label>
-                  `).join('')}
+          <form id="imm-config-form" onsubmit="Pages.saveImmScheduleConfig(event, '${routeKey}')" novalidate>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:20px;margin-bottom:22px;">
+              <!-- Clinic Days -->
+              <div>
+                <label style="font-weight:700;font-size:0.86rem;color:#0f172a;display:flex;align-items:center;gap:6px;">
+                  <i class="ph-bold ph-calendar" style="color:#0e382c;"></i> Health Center Vaccination Clinic Days *
+                </label>
+                <div class="clinic-day-grid">
+                  ${daysList.map(d => {
+                    const isChecked = (immCfg.clinicDays || ['Wednesday']).includes(d);
+                    return `
+                      <label class="clinic-day-chip ${isChecked ? 'active' : ''}">
+                        <input type="checkbox" id="isc-day-${d}" ${isChecked ? 'checked' : ''} style="display:none;" onchange="this.parentElement.classList.toggle('active', this.checked); const i = this.parentElement.querySelector('i'); if (i) i.className = this.checked ? 'ph-bold ph-check-circle' : 'ph-bold ph-circle';">
+                        <i class="ph-bold ph-${isChecked ? 'check-circle' : 'circle'}"></i>
+                        <span>${d}</span>
+                      </label>
+                    `;
+                  }).join('')}
                 </div>
-                <small class="text-muted" style="display:block;margin-top:4px;">Official clinic session days for administering infant EPI vaccines.</small>
+                <small style="display:block;margin-top:6px;font-size:0.78rem;color:#64748b;">Official clinic session days for administering infant EPI vaccines.</small>
               </div>
 
-              <div class="form-group" style="margin:0;">
-                <label style="font-weight:600;font-size:0.83rem;">Minimum Dose Catch-up Interval (Weeks) *</label>
-                <input type="number" class="form-control" id="isc-catchup" value="${immCfg.catchupIntervalWeeks || 4}" min="1" max="12" required style="max-width:180px;">
-                <small class="text-muted" style="display:block;margin-top:4px;">Minimum interval before next dose can be administered safely (DOH standard: 4 weeks).</small>
+              <!-- Minimum Catch-up Interval -->
+              <div>
+                <label style="font-weight:700;font-size:0.86rem;color:#0f172a;display:flex;align-items:center;gap:6px;">
+                  <i class="ph-bold ph-hourglass-medium" style="color:#0e382c;"></i> Minimum Catch-up Interval *
+                </label>
+                <div class="config-input-group" style="margin-top:8px;">
+                  <input type="number" class="config-input-number" id="isc-catchup" value="${immCfg.catchupIntervalWeeks || 4}" min="1" max="12" required>
+                  <span class="config-input-unit">weeks</span>
+                </div>
+                <small style="display:block;margin-top:6px;font-size:0.78rem;color:#64748b;">Minimum interval before next dose can be administered safely (DOH standard: 4 weeks).</small>
               </div>
 
-              <div class="form-group" style="margin:0;">
-                <label style="font-weight:600;font-size:0.83rem;">Overdue Alert Grace Period (Days) *</label>
-                <input type="number" class="form-control" id="isc-grace" value="${immCfg.overdueGraceDays || 14}" min="1" max="60" required style="max-width:180px;">
-                <small class="text-muted" style="display:block;margin-top:4px;">Days past target due date before system triggers an Overdue warning.</small>
+              <!-- Overdue Grace Period -->
+              <div>
+                <label style="font-weight:700;font-size:0.86rem;color:#0f172a;display:flex;align-items:center;gap:6px;">
+                  <i class="ph-bold ph-bell" style="color:#0e382c;"></i> Overdue Alert Grace Period *
+                </label>
+                <div class="config-input-group" style="margin-top:8px;">
+                  <input type="number" class="config-input-number" id="isc-grace" value="${immCfg.overdueGraceDays || 14}" min="1" max="60" required>
+                  <span class="config-input-unit">days</span>
+                </div>
+                <small style="display:block;margin-top:6px;font-size:0.78rem;color:#64748b;">Days past target due date before system triggers an Overdue warning.</small>
               </div>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:14px;border-top:1px solid #f1f5f9;">
-              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;cursor:pointer;font-weight:500;">
-                <input type="checkbox" id="isc-auto" ${immCfg.autoScheduleNext ? 'checked' : ''}> Automatically propose next dose on vaccination administration
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding-top:16px;border-top:1px solid #f1f5f9;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;font-weight:600;color:#1e293b;">
+                <input type="checkbox" id="isc-auto" ${immCfg.autoScheduleNext ? 'checked' : ''} style="width:18px;height:18px;accent-color:#0e382c;cursor:pointer;">
+                <span>Automatically propose next dose on vaccination administration</span>
               </label>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-outline btn-sm" onclick="Pages.resetImmScheduleConfig('${routeKey}')"><i data-lucide="rotate-ccw"></i> Reset to DOH Schedule</button>
-                <button type="submit" class="btn btn-dark btn-sm"><i data-lucide="save"></i> Save Immunization Configuration</button>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn-prenatal-action" onclick="Pages.resetImmScheduleConfig('${routeKey}')">
+                  <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset to DOH Schedule
+                </button>
+                <button type="submit" class="btn-prenatal-primary">
+                  <i class="ph-bold ph-floppy-disk"></i> Save Immunization Configuration
+                </button>
               </div>
             </div>
           </form>
         </div>
 
-        <!-- Interactive Verification Calculator Card -->
-        <div style="background:#ffffff;border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:16px 20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span class="badge badge-info" style="font-weight:700;">AF-139 VERIFICATION TOOL</span>
-                <strong style="font-size:0.95rem;color:var(--text-primary);">Interactive Due Date Calculation Engine</strong>
+        <!-- Card 2: Interactive Verification Calculator -->
+        <div class="config-card">
+          <div class="config-card-header">
+            <div class="config-header-left">
+              <div class="config-icon-box" style="background:#eff6ff;color:#1d4ed8;">
+                <i class="ph-bold ph-calculator"></i>
               </div>
-              <p style="font-size:0.8rem;color:var(--text-secondary);margin:4px 0 0;">
-                Mathematical formula: <code>DueDate = DateOfBirth + (dayOffset × 86,400,000 ms)</code>
-              </p>
+              <div class="config-title-group">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <h3>Interactive Due Date Calculation Engine</h3>
+                  <span class="badge badge-scheduled" style="font-size:0.72rem;"><i class="ph-bold ph-check-circle"></i> AF-139 VERIFIED</span>
+                </div>
+                <p>Mathematical formula: <code>DueDate = DateOfBirth + (dayOffset &times; 86,400,000 ms)</code></p>
+              </div>
             </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-dark btn-sm" onclick="Pages.runDueDatesVerificationTest()"><i data-lucide="shield-check"></i> 🧪 Run Calculation Accuracy Test</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="Pages.manageVaccinesModal()"><i data-lucide="settings"></i> Manage Masterlist</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn-prenatal-action" onclick="Pages.runDueDatesVerificationTest()">
+                <i class="ph-bold ph-flask"></i> Run Calculation Accuracy Test
+              </button>
+              <button type="button" class="btn-prenatal-action" onclick="Pages.manageVaccinesModal()">
+                <i class="ph-bold ph-gear-six"></i> Manage Masterlist
+              </button>
             </div>
           </div>
 
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--bg-subtle,#f8fafc);padding:12px 14px;border-radius:8px;border:1px solid var(--border,#e2e8f0);">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <label style="font-weight:600;font-size:0.82rem;margin:0;">Sample Child Date of Birth (DOB):</label>
-              <input type="date" class="form-control" style="width:auto;display:inline-block;padding:4px 10px;font-size:0.85rem;" value="${sampleDob}"
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f8fafc;padding:14px 18px;border-radius:12px;border:1px solid #e2e8f0;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <label style="font-weight:700;font-size:0.85rem;color:#0f172a;margin:0;white-space:nowrap;">
+                <i class="ph-bold ph-baby" style="color:#0e382c;"></i> Sample Child DOB:
+              </label>
+              <input type="date" class="prenatal-filter-select" style="height:36px;padding:0 12px;" value="${sampleDob}"
                 onchange="Pages.updateVerifierDob(this.value,'${routeKey}')">
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <span style="font-size:0.75rem;color:var(--text-muted);margin-right:2px;">Quick Presets:</span>
-              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updateVerifierDob('${todayStr()}','${routeKey}')">Born Today</button>
-              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updateVerifierDob('${new Date(Date.now() - 42 * 86400000).toISOString().split('T')[0]}','${routeKey}')">6 Weeks Ago</button>
-              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updateVerifierDob('${new Date(Date.now() - 98 * 86400000).toISOString().split('T')[0]}','${routeKey}')">14 Weeks Ago</button>
-              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updateVerifierDob('${new Date(Date.now() - 274 * 86400000).toISOString().split('T')[0]}','${routeKey}')">9 Months Ago</button>
-              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:0.72rem;" onclick="Pages.updateVerifierDob('2026-01-01','${routeKey}')">Jan 1, 2026</button>
+              <span style="font-size:0.78rem;color:#64748b;font-weight:600;margin-right:2px;">Quick Presets:</span>
+              <button type="button" class="calc-preset-chip" onclick="Pages.updateVerifierDob('${todayStr()}','${routeKey}')">Born Today</button>
+              <button type="button" class="calc-preset-chip" onclick="Pages.updateVerifierDob('${new Date(Date.now() - 42 * 86400000).toISOString().split('T')[0]}','${routeKey}')">6 Weeks Ago</button>
+              <button type="button" class="calc-preset-chip" onclick="Pages.updateVerifierDob('${new Date(Date.now() - 98 * 86400000).toISOString().split('T')[0]}','${routeKey}')">14 Weeks Ago</button>
+              <button type="button" class="calc-preset-chip" onclick="Pages.updateVerifierDob('${new Date(Date.now() - 274 * 86400000).toISOString().split('T')[0]}','${routeKey}')">9 Months Ago</button>
+              <button type="button" class="calc-preset-chip" onclick="Pages.updateVerifierDob('2026-01-01','${routeKey}')">Jan 1, 2026</button>
             </div>
           </div>
 
-          <div id="verifier-test-box" style="margin-top:12px;"></div>
+          <div id="verifier-test-box" style="margin-top:14px;"></div>
         </div>
 
-        <!-- Calculated Schedule Matrix Table -->
-        <div class="table-wrapper">
-          <div style="padding:12px 14px;border-bottom:1px solid var(--border,#e2e8f0);background:#f8fafc;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <!-- Card 3: Calculated Schedule Matrix Table -->
+        <div class="prenatal-table-card">
+          <div style="padding:16px 20px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <div>
-              <strong style="font-size:0.88rem;color:var(--text-primary);">Calculated Due Dates Matrix (${rows.length} total vaccine doses)</strong>
-              <div style="font-size:0.75rem;color:var(--text-secondary);">Showing calculated due dates for a child born on <strong>${fmtDate(sampleDob)}</strong> (${sampleDob})</div>
+              <strong style="font-size:0.95rem;color:#0f172a;font-weight:700;">Calculated Due Dates Matrix (${rows.length} total vaccine doses)</strong>
+              <div style="font-size:0.80rem;color:#64748b;margin-top:2px;">Showing calculated due dates for a child born on <strong style="color:#0f172a;">${fmtDate(sampleDob)}</strong> (${sampleDob})</div>
             </div>
-            <span class="badge badge-success" style="font-size:0.75rem;font-weight:700;">✓ Active System Engine</span>
+            <span class="badge badge-administered" style="font-weight:700;"><i class="ph-bold ph-check-circle"></i> Active System Engine</span>
           </div>
 
-          <div style="overflow-x:auto;">
-            <table>
+          <div style="overflow-x:auto;width:100%;">
+            <table class="prenatal-table">
               <thead>
                 <tr>
-                  <th>Vaccine &amp; Code</th>
-                  <th>Dose &amp; Label</th>
-                  <th>Recommended Age</th>
-                  <th>System Day Offset</th>
-                  <th>Calculation Formula</th>
-                  <th>System Calculated Due Date</th>
-                  <th>Route &amp; Site</th>
-                  <th>Engine Verification</th>
+                  <th><i class="ph-bold ph-syringe"></i> Vaccine &amp; Code</th>
+                  <th><i class="ph-bold ph-hash"></i> Dose</th>
+                  <th><i class="ph-bold ph-baby"></i> Target Age</th>
+                  <th><i class="ph-bold ph-clock"></i> Day Offset</th>
+                  <th><i class="ph-bold ph-calculator"></i> Calculation Formula</th>
+                  <th><i class="ph-bold ph-calendar-check"></i> System Calculated Due Date</th>
+                  <th><i class="ph-bold ph-map-pin"></i> Route &amp; Site</th>
+                  <th style="text-align:right;"><i class="ph-bold ph-seal-check"></i> Verification</th>
                 </tr>
               </thead>
               <tbody>
                 ${rows.map(r => `
                   <tr>
                     <td>
-                      <strong>${esc(r.vaccineName)}</strong>
-                      ${r.code ? `<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;">code: ${esc(r.code)}</div>` : ''}
+                      <div style="font-weight:700;font-size:0.90rem;color:#0f172a;">${esc(r.vaccineName)}</div>
+                      ${r.code ? `<span style="font-size:0.75rem;background:#f1f5f9;color:#475569;padding:2px 6px;border-radius:4px;font-weight:600;text-transform:uppercase;">code: ${esc(r.code)}</span>` : ''}
                     </td>
                     <td>
-                      <strong>Dose ${r.dose}</strong>
+                      <strong style="color:#1e293b;font-size:0.88rem;">Dose ${r.dose}</strong>
                     </td>
-                    <td style="font-size:0.8rem;color:var(--text-secondary);font-weight:500;">
+                    <td style="font-size:0.82rem;color:#475569;font-weight:600;">
                       ${esc(r.recommendedAge)}
                     </td>
                     <td>
-                      <code style="font-size:0.8rem;background:#f1f5f9;padding:2px 6px;border-radius:4px;font-weight:600;">+${r.dayOffset} days</code>
+                      <code style="font-size:0.82rem;background:#f1f5f9;color:#0f172a;padding:3px 8px;border-radius:6px;border:1px solid #e2e8f0;font-weight:700;">+${r.dayOffset} days</code>
                     </td>
-                    <td style="font-size:0.78rem;font-family:monospace;color:var(--text-secondary);">
+                    <td style="font-size:0.82rem;font-family:monospace;color:#475569;font-weight:600;">
                       ${sampleDob} + ${r.dayOffset}d
                     </td>
                     <td>
-                      <strong style="color:var(--primary,#0f766e);font-size:0.85rem;">${r.dueDateFmt}</strong>
-                      <div style="font-size:0.7rem;color:var(--text-muted);">${r.dueDateStr}</div>
+                      <div style="color:#0e382c;font-weight:800;font-size:0.90rem;">${r.dueDateFmt}</div>
+                      <div style="font-size:0.76rem;color:#64748b;">${r.dueDateStr}</div>
                     </td>
-                    <td style="font-size:0.75rem;color:var(--text-secondary);">
-                      ${esc(r.route)} · ${esc(r.site)}
+                    <td style="font-size:0.80rem;color:#475569;">
+                      ${esc(r.route)} &middot; ${esc(r.site)}
                     </td>
-                    <td>
-                      <span class="badge badge-success" style="font-size:0.72rem;font-weight:600;">✓ Verified Correct</span>
+                    <td style="text-align:right;">
+                      <span class="badge badge-administered" style="font-weight:700;"><i class="ph-bold ph-check-circle"></i> Verified</span>
                     </td>
                   </tr>
                 `).join('')}
@@ -960,36 +1174,38 @@ Object.assign(window.Pages, {
   async _immArchives(el, session, routeKey) {
     const tabHeader = this._immTabHeaderHtml('archives', routeKey);
     el.innerHTML = `
-      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
-        <div>
-          <h1>Archived Children Records</h1>
-          <p>Review archived child immunization records, view past vaccination history cards, restore records to the active registry, or delete permanently.</p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-archive"></i> Historical Child Registries</div>
+          <h1 class="prenatal-title">Archived Children Records</h1>
+          <p class="prenatal-subtitle">Review archived child immunization records, view past vaccination history cards, restore records to the active registry, or delete permanently.</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-outline" onclick="Pages._immArchives(document.getElementById('main-content'), Auth.getSession(), '${routeKey}')">
-            <i data-lucide="refresh-cw"></i> Refresh Archives
+        <div class="prenatal-header-actions">
+          <button class="btn-prenatal-action" onclick="Pages._immArchives(document.getElementById('main-content'), Auth.getSession(), '${routeKey}')" title="Reload Archives">
+            <i class="ph-bold ph-arrows-clockwise"></i> Refresh Archives
           </button>
         </div>
       </div>
       <div class="page-content">
         ${tabHeader}
 
-        <div class="table-wrapper">
-          <div class="table-toolbar" style="flex-wrap:wrap;gap:10px;padding:12px;">
-            <div class="search-input-wrapper" style="min-width:260px;flex:1;">
-              <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" id="imm-archive-search" class="search-input" placeholder="Search archived child name, mother/guardian, purok, or address…"
-                value="${esc(State.children.archiveSearch || '')}"
-                oninput="State.children.archiveSearch=this.value; Pages._renderImmArchivesTable('${routeKey}')">
-            </div>
-            <div style="font-size:0.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:6px;" id="imm-archive-count">
-              Loading records...
-            </div>
+        <div class="prenatal-filter-card">
+          <div class="prenatal-search-box">
+            <i class="ph-bold ph-magnifying-glass"></i>
+            <input type="text" id="imm-archive-search" placeholder="Search archived child name, mother/guardian, purok, or address…"
+              value="${esc(State.children.archiveSearch || '')}"
+              oninput="State.children.archiveSearch=this.value; Pages._renderImmArchivesTable('${routeKey}')">
           </div>
-          <div id="imm-archives-table-container">
-            <div style="text-align:center;padding:50px;color:var(--text-secondary);">
-              <i data-lucide="loader"></i> Loading archived children records…
-            </div>
+          <div class="prenatal-filter-actions">
+            <span style="font-size:0.84rem;color:#64748b;font-weight:600;" id="imm-archive-count">Loading records...</span>
+            <button class="btn-prenatal-action" onclick="Pages._immArchives(document.getElementById('main-content'), Auth.getSession(), '${routeKey}')" title="Refresh Archives">
+              <i class="ph-bold ph-arrows-clockwise"></i> Refresh
+            </button>
+          </div>
+        </div>
+        <div id="imm-archives-table-container">
+          <div style="text-align:center;padding:50px;color:var(--text-secondary);">
+            <i data-lucide="loader"></i> Loading archived children records…
           </div>
         </div>
       </div>
@@ -1046,73 +1262,77 @@ Object.assign(window.Pages, {
     const canManage = session && (session.role === 'Admin' || session.role === 'Midwife');
 
     container.innerHTML = `
-      <table class="data-table" style="width:100%;">
-        <thead>
-          <tr>
-            <th>Child Name</th>
-            <th>DOB &amp; Age</th>
-            <th>Mother / Guardian</th>
-            <th>Purok / Address</th>
-            <th>Archived On</th>
-            <th style="text-align:right;">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${filtered.map(c => {
-            const displayName = c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Unnamed';
-            const sexBadge = c.sex === 'Male' 
-              ? `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.7rem;">Boy</span>` 
-              : `<span class="badge" style="background:#fce7f3;color:#be185d;font-size:0.7rem;">Girl</span>`;
-            const dobStr = c.dob ? fmtMDY(c.dob) : '—';
-            const mos = c.dob ? Math.floor(daysDiff(c.dob, new Date()) / 30.44) : 0;
-            const ageStr = c.dob ? (mos < 24 ? mos + ' mos' : Math.floor(mos / 12) + ' yrs') : '—';
-            const motherStr = c.motherName || (c.motherId && c.motherId.name) || '—';
-            const archivedDate = c.updatedAt ? fmtDate(c.updatedAt) : '—';
+      <div class="prenatal-table-card">
+        <div style="overflow-x:auto;width:100%;">
+          <table class="prenatal-table">
+          <thead>
+            <tr>
+              <th><i class="ph-bold ph-baby"></i> Child Name</th>
+              <th><i class="ph-bold ph-calendar"></i> DOB &amp; Age</th>
+              <th><i class="ph-bold ph-user"></i> Mother / Guardian</th>
+              <th><i class="ph-bold ph-map-pin"></i> Purok / Address</th>
+              <th><i class="ph-bold ph-clock"></i> Archived On</th>
+              <th style="text-align:right;"><i class="ph-bold ph-dots-three-outline-vertical"></i> Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map(c => {
+              const displayName = c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Unnamed';
+              const sexBadge = c.sex === 'Male' 
+                ? `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.7rem;">Boy</span>` 
+                : `<span class="badge" style="background:#fce7f3;color:#be185d;font-size:0.7rem;">Girl</span>`;
+              const dobStr = c.dob ? fmtMDY(c.dob) : '—';
+              const mos = c.dob ? Math.floor(daysDiff(c.dob, new Date()) / 30.44) : 0;
+              const ageStr = c.dob ? (mos < 24 ? mos + ' mos' : Math.floor(mos / 12) + ' yrs') : '—';
+              const motherStr = c.motherName || (c.motherId && c.motherId.name) || '—';
+              const archivedDate = c.updatedAt ? fmtDate(c.updatedAt) : '—';
 
-            return `
-              <tr>
-                <td>
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <strong style="color:var(--text-primary);">${esc(displayName)}</strong>
-                    ${sexBadge}
-                  </div>
-                  <div class="text-muted" style="font-size:0.75rem;">ID: ${esc(c.id || c._id)}</div>
-                </td>
-                <td>
-                  <div>${dobStr}</div>
-                  <div class="text-muted" style="font-size:0.75rem;">Age: ${esc(ageStr)}</div>
-                </td>
-                <td>
-                  <div style="font-weight:500;">${esc(motherStr)}</div>
-                  ${c.contact ? `<div class="text-muted" style="font-size:0.75rem;">📞 ${esc(c.contact)}</div>` : ''}
-                </td>
-                <td>
-                  <div>${esc(c.purok || '—')}</div>
-                  <div class="text-muted" style="font-size:0.75rem;">${esc(c.address || '')}</div>
-                </td>
-                <td>
-                  <div style="font-size:0.85rem;">${archivedDate}</div>
-                </td>
-                <td style="text-align:right;">
-                  <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="Pages.showChildDetail('${c.id}','${routeKey}')" title="View Immunization Card">
-                      <i data-lucide="eye"></i> View Card
-                    </button>
-                    ${canManage ? `
-                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreChild('${c.id}','${routeKey}')" title="Restore back to active children registry" style="color:#059669;border-color:#a7f3d0;">
-                        <i data-lucide="rotate-ccw"></i> Restore
+              return `
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <strong style="color:var(--text-primary);">${esc(displayName)}</strong>
+                      ${sexBadge}
+                    </div>
+                    <div class="text-muted" style="font-size:0.75rem;">ID: ${esc(c.id || c._id)}</div>
+                  </td>
+                  <td>
+                    <div>${dobStr}</div>
+                    <div class="text-muted" style="font-size:0.75rem;">Age: ${esc(ageStr)}</div>
+                  </td>
+                  <td>
+                    <div style="font-weight:500;">${esc(motherStr)}</div>
+                    ${c.contact ? `<div class="text-muted" style="font-size:0.75rem;">📞 ${esc(c.contact)}</div>` : ''}
+                  </td>
+                  <td>
+                    <div>${esc(c.purok || '—')}</div>
+                    <div class="text-muted" style="font-size:0.75rem;">${esc(c.address || '')}</div>
+                  </td>
+                  <td>
+                    <div style="font-size:0.85rem;">${archivedDate}</div>
+                  </td>
+                  <td style="text-align:right;">
+                    <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
+                      <button type="button" class="btn-prenatal-view" onclick="Pages.showChildDetail('${c.id}','${routeKey}')" title="View Immunization Card">
+                        <i class="ph-bold ph-eye"></i> View Card
                       </button>
-                      <button type="button" class="btn btn-danger btn-sm" onclick="Pages.deleteChild('${c.id}','${routeKey}')" title="Delete record permanently">
-                        <i data-lucide="trash-2"></i> Delete
-                      </button>
-                    ` : ''}
-                  </div>
-                </td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
+                      ${canManage ? `
+                        <button type="button" class="btn-prenatal-action" onclick="Pages.restoreChild('${c.id}','${routeKey}')" title="Restore back to active children registry" style="color:#059669;border-color:#a7f3d0;">
+                          <i class="ph-bold ph-arrow-counter-clockwise"></i> Restore
+                        </button>
+                        <button type="button" class="btn-prenatal-action" onclick="Pages.deleteChild('${c.id}','${routeKey}')" title="Delete record permanently" style="color:#dc2626;border-color:#fecaca;">
+                          <i class="ph-bold ph-trash"></i> Delete
+                        </button>
+                      ` : ''}
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+          </table>
+        </div>
+      </div>
     `;
     if (window.lucide) lucide.createIcons();
   },
@@ -1186,7 +1406,7 @@ Object.assign(window.Pages, {
           <h3>Register Child</h3>
           <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Add newborn or child to the immunization registry with accurate demographics.</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
       <form onsubmit="Pages.registerChild(event,'${routeKey}')" novalidate style="padding-top:4px;">
         
@@ -1812,7 +2032,7 @@ Object.assign(window.Pages, {
           <h3>${esc(c.name)}</h3>
           <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Immunization Profile &amp; Vaccine Schedule</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;background:var(--bg-subtle, #f8fafc);padding:14px;border-radius:8px;border:1px solid var(--border,#e2e8f0);font-size:0.85rem;">
         <div><span class="text-muted">DOB:</span> <strong>${fmtDate(c.dob)}</strong></div>
@@ -1825,9 +2045,11 @@ Object.assign(window.Pages, {
         ${c.contact ? `<div><span class="text-muted">Contact:</span> <strong>${esc(c.contact)}</strong></div>` : ''}
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;">
-        <button class="btn btn-primary btn-sm" style="background:#0f766e;color:#fff;" onclick="UI.closeModal();setTimeout(()=>Pages.showScheduleVaccineModal('${c.id}'),150)"><i data-lucide="calendar-plus"></i> Schedule Vaccination</button>
-        <button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVaccineModal('${c.id}','${routeKey}'),150)"><i data-lucide="plus"></i> Log Vaccine</button>
-        <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditChildModal('${c.id}','${routeKey}'),150)"><i data-lucide="pencil"></i> Edit Info</button>
+        <button class="btn btn-dark btn-sm" onclick="Pages.exportChildImmunizationPDF('${c.id}')" title="Download Official Child Immunization Card (PDF)" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:600;"><i class="ph-bold ph-printer"></i> Print / Download Card (PDF)</button>
+        <button class="btn btn-outline btn-sm" onclick="Pages.exportChildImmunizationExcel('${c.id}')" title="Download Official Child Immunization Record (Excel)" style="font-weight:600;"><i class="ph-bold ph-file-xls" style="color:#16a34a;"></i> Download Excel</button>
+        <button class="btn btn-primary btn-sm" style="background:#0e382c;color:#fff;" onclick="UI.closeModal();setTimeout(()=>Pages.showScheduleVaccineModal('${c.id}'),150)"><i class="ph-bold ph-calendar-plus"></i> Schedule Vaccination</button>
+        <button class="btn btn-dark btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVaccineModal('${c.id}','${routeKey}'),150)"><i class="ph-bold ph-plus"></i> Log Vaccine</button>
+        <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showEditChildModal('${c.id}','${routeKey}'),150)"><i class="ph-bold ph-pencil"></i> Edit Info</button>
       </div>
       <h4 style="margin-bottom:10px;font-size:0.88rem;color:var(--text-secondary);font-weight:700;">VACCINE SCHEDULE &amp; ADMINISTRATION</h4>
       ${Pages._vaccineScheduleHtml(c, false, routeKey)}
@@ -1875,7 +2097,7 @@ Object.assign(window.Pages, {
           <h3>Edit Child Information</h3>
           <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Update demographic details for ${esc(c.name)}</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
       <form onsubmit="Pages.updateChild(event,'${c.id}','${routeKey}')" novalidate style="padding-top:4px;">
         
@@ -1991,14 +2213,84 @@ Object.assign(window.Pages, {
     }
   },
 
-  showLogVaccineModal(childId, routeKey, preselectedVaccineId = null, preselectedDose = null, isEditGiven = false) {
+  async getStaffList() {
+    if (State.cache.staff && State.cache.staff.length > 0) {
+      return State.cache.staff;
+    }
+    try {
+      const res = await API.get('/users/staff');
+      if (res && res.staff && res.staff.length > 0) {
+        State.cache.staff = res.staff;
+        return res.staff;
+      }
+    } catch (e) {
+      console.warn('Could not load staff list:', e);
+    }
+    if (State.cache.users && State.cache.users.length > 0) {
+      return State.cache.users;
+    }
+    const sess = Auth.getSession();
+    return sess ? [{ name: sess.name, role: sess.role, username: sess.username }] : [];
+  },
+
+  onVaccinatorSelectChange(prefix, value) {
+    const input = document.getElementById(prefix + '-given-by');
+    const visitorWrap = document.getElementById(prefix + '-visitor-wrap');
+    if (!input || !visitorWrap) return;
+
+    if (value === '__visitor__') {
+      visitorWrap.style.display = 'block';
+      if (!input.getAttribute('data-custom-set')) {
+        input.value = '';
+      }
+      input.focus();
+    } else if (value) {
+      visitorWrap.style.display = 'none';
+      input.value = value;
+      input.removeAttribute('data-custom-set');
+    } else {
+      visitorWrap.style.display = 'none';
+      input.value = '';
+    }
+  },
+
+  async showLogVaccineModal(childId, routeKey, preselectedVaccineId = null, preselectedDose = null, isEditGiven = false) {
     if (!VACCINE_SCHEDULE || VACCINE_SCHEDULE.length === 0) {
-      UI.toast('No vaccines registered in system masterlist. Admins must manage vaccines first.', 'warning');
-      return;
+      try {
+        const data = await API.get('/vaccines');
+        if (data && data.vaccines) {
+          VACCINE_SCHEDULE = (data.vaccines || []).map(v => ({
+            id: String(v._id || v.id),
+            code: v.code,
+            name: v.name,
+            doses: v.doses,
+            route: v.route,
+            site: v.site,
+            description: v.description,
+            isDefault: v.isDefault
+          }));
+        }
+      } catch (e) {
+        console.warn('Could not fetch vaccines:', e);
+      }
     }
     const allChildren = State.cache.allChildren || State.cache.children || [];
-    const c = allChildren.find(x => x.id === childId || String(x._id) === childId);
-    if (!c) return;
+    let c = allChildren.find(x => x.id === childId || String(x._id) === childId);
+    if (!c && childId) {
+      try {
+        const res = await API.get('/children/' + childId);
+        if (res && (res.child || res.record || res.data)) {
+          c = res.child || res.record || res.data;
+          c.id = String(c._id || c.id);
+        }
+      } catch (err) {
+        console.warn('Could not fetch child record:', err);
+      }
+    }
+    if (!c) {
+      UI.toast('Child record could not be loaded.', 'error');
+      return;
+    }
 
     let opts = Imm.nextDoseOptions(c);
 
@@ -2040,6 +2332,29 @@ Object.assign(window.Pages, {
     const givenByVal = existingEntry?.givenBy || defaultVaccinator;
     const remarksVal = existingEntry?.remarks || '';
 
+    const staffList = await Pages.getStaffList();
+    let allStaff = [...(staffList || [])];
+    if (sess && !allStaff.some(u => u.name === sess.name)) {
+      allStaff.unshift({ name: sess.name, role: sess.role, username: sess.username });
+    }
+    const staffMap = new Map();
+    allStaff.forEach(s => {
+      const key = `${s.name} (${s.role})`;
+      if (!staffMap.has(key)) staffMap.set(key, s);
+    });
+    const uniqueStaff = Array.from(staffMap.values());
+
+    const isVisitor = !!(givenByVal && !uniqueStaff.some(s => `${s.name} (${s.role})` === givenByVal || s.name === givenByVal));
+    let selectedOptionVal = '';
+    if (isVisitor) {
+      selectedOptionVal = '__visitor__';
+    } else if (givenByVal) {
+      const matched = uniqueStaff.find(s => `${s.name} (${s.role})` === givenByVal || s.name === givenByVal);
+      selectedOptionVal = matched ? `${matched.name} (${matched.role})` : '';
+    } else if (sess) {
+      selectedOptionVal = `${sess.name} (${sess.role})`;
+    }
+
     const dob = new Date(c.dob);
     const now = new Date();
     const diffMonths = Math.floor((now - dob) / (86400000 * 30.44));
@@ -2054,7 +2369,7 @@ Object.assign(window.Pages, {
             Child: <strong>${esc(c.name)}</strong> · Age: <strong>${ageStr}</strong> · Sex: <strong>${c.sex}</strong>
           </p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
       <form onsubmit="Pages.addVaccine(event,'${c.id}','${routeKey}')" novalidate style="padding-top:4px;">
         
@@ -2097,8 +2412,25 @@ Object.assign(window.Pages, {
 
         <div class="form-row" style="margin-bottom:16px;">
           <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Administered By (Vaccinator)</label>
-            <input type="text" class="form-control" id="lv2-given-by" value="${esc(givenByVal)}" placeholder="e.g. Midwife Maria Santos">
+            <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Administered By (Vaccinator) *</label>
+            <select class="form-control" id="lv2-vaccinator-select" required onchange="Pages.onVaccinatorSelectChange('lv2', this.value)">
+              <option value="">-- Choose Vaccinator / Staff --</option>
+              ${uniqueStaff.map(s => {
+                const optVal = `${s.name} (${s.role})`;
+                const isSel = (optVal === selectedOptionVal) ? 'selected' : '';
+                return `<option value="${esc(optVal)}" ${isSel}>${esc(optVal)}</option>`;
+              }).join('')}
+              <option value="__visitor__" ${isVisitor ? 'selected' : ''}>+ Other / Visiting Vaccinator (Enter Name)...</option>
+            </select>
+            <div id="lv2-visitor-wrap" style="margin-top:6px;${isVisitor ? 'display:block;' : 'display:none;'}">
+              <div style="position:relative;">
+                <input type="text" class="form-control" id="lv2-given-by" value="${esc(givenByVal || selectedOptionVal)}" 
+                  placeholder="Enter visiting vaccinator name &amp; title (e.g. Dr. Santos / Visiting Nurse)"
+                  style="padding-left:32px;" ${isVisitor ? 'data-custom-set="true"' : ''}>
+                <i class="ph-bold ph-user-plus" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#64748b;font-size:1rem;pointer-events:none;"></i>
+              </div>
+              <small style="font-size:0.73rem;color:#64748b;display:block;margin-top:3px;">Specify visiting DOH physician, volunteer nurse, or external health personnel.</small>
+            </div>
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Clinical Notes / Remarks</label>
@@ -2169,7 +2501,18 @@ Object.assign(window.Pages, {
     const status = document.getElementById('lv2-status').value;
     const lotNumber = (document.getElementById('lv2-lot')?.value || '').trim();
     const site = (document.getElementById('lv2-site')?.value || '').trim();
-    const givenBy = (document.getElementById('lv2-given-by')?.value || '').trim();
+    let givenBy = (document.getElementById('lv2-given-by')?.value || '').trim();
+    if (!givenBy) {
+      const sel = document.getElementById('lv2-vaccinator-select');
+      if (sel && sel.value && sel.value !== '__visitor__') {
+        givenBy = sel.value;
+      }
+    }
+    if (!givenBy) {
+      UI.toast('Please select or specify the vaccinator.', 'error');
+      if (btn) btn.disabled = false;
+      return;
+    }
     const remarks = (document.getElementById('lv2-remarks')?.value || '').trim();
 
     if (!lotNumber && status === 'Given') {
@@ -2298,7 +2641,26 @@ Object.assign(window.Pages, {
     });
   },
 
-  showScheduleVaccineModal(childId = null, preselectedVaccineId = null, preselectedDose = null, isEdit = false) {
+  async showScheduleVaccineModal(childId = null, preselectedVaccineId = null, preselectedDose = null, isEdit = false) {
+    if (!VACCINE_SCHEDULE || VACCINE_SCHEDULE.length === 0) {
+      try {
+        const data = await API.get('/vaccines');
+        if (data && data.vaccines) {
+          VACCINE_SCHEDULE = (data.vaccines || []).map(v => ({
+            id: String(v._id || v.id),
+            code: v.code,
+            name: v.name,
+            doses: v.doses,
+            route: v.route,
+            site: v.site,
+            description: v.description,
+            isDefault: v.isDefault
+          }));
+        }
+      } catch (e) {
+        console.warn('Could not fetch vaccines:', e);
+      }
+    }
     if (!VACCINE_SCHEDULE || VACCINE_SCHEDULE.length === 0) {
       UI.toast('No vaccines registered in system masterlist. Admins must manage vaccines first.', 'warning');
       return;
@@ -2312,6 +2674,18 @@ Object.assign(window.Pages, {
 
     const sess = Auth.getSession();
     const defaultVaccinator = sess ? `${sess.name} (${sess.role})` : '';
+
+    const staffList = await Pages.getStaffList();
+    let allStaff = [...(staffList || [])];
+    if (sess && !allStaff.some(u => u.name === sess.name)) {
+      allStaff.unshift({ name: sess.name, role: sess.role, username: sess.username });
+    }
+    const staffMap = new Map();
+    allStaff.forEach(s => {
+      const key = `${s.name} (${s.role})`;
+      if (!staffMap.has(key)) staffMap.set(key, s);
+    });
+    const uniqueStaff = Array.from(staffMap.values());
 
     const renderModalContent = (c, vId, dNum) => {
       let doseOptions = [];
@@ -2355,7 +2729,7 @@ Object.assign(window.Pages, {
               ${isEdit ? 'Update scheduled appointment date, session time, venue, or clinical instructions.' : 'Schedule an upcoming immunization visit for the child with automated due date tracking.'}
             </p>
           </div>
-          <button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button>
+          <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
         </div>
 
         <form onsubmit="Pages.saveVaccineSchedule(event, '${c ? c.id : ''}', '${Router.currentRoute || 'admin-immunization'}', ${isEdit})" novalidate style="padding-top:4px;">
@@ -2461,10 +2835,42 @@ Object.assign(window.Pages, {
                   <option value="Home Visit (BHW Assisted)" ${initVenue === 'Home Visit (BHW Assisted)' ? 'selected' : ''}>Home Visit (BHW Assisted)</option>
                 </select>
               </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Assigned Vaccinator / Midwife</label>
-                <input type="text" class="form-control" id="sch-given-by" value="${esc(initVaccinator)}" placeholder="e.g. Midwife Maria Santos">
-              </div>
+              ${(() => {
+                const isSchVisitor = !!(initVaccinator && !uniqueStaff.some(s => `${s.name} (${s.role})` === initVaccinator || s.name === initVaccinator));
+                let selectedSchOptionVal = '';
+                if (isSchVisitor) {
+                  selectedSchOptionVal = '__visitor__';
+                } else if (initVaccinator) {
+                  const matched = uniqueStaff.find(s => `${s.name} (${s.role})` === initVaccinator || s.name === initVaccinator);
+                  selectedSchOptionVal = matched ? `${matched.name} (${matched.role})` : '';
+                } else if (sess) {
+                  selectedSchOptionVal = `${sess.name} (${sess.role})`;
+                }
+
+                return `
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Assigned Vaccinator / Midwife *</label>
+                    <select class="form-control" id="sch-vaccinator-select" required onchange="Pages.onVaccinatorSelectChange('sch', this.value)">
+                      <option value="">-- Choose Assigned Vaccinator / Staff --</option>
+                      ${uniqueStaff.map(s => {
+                        const optVal = `${s.name} (${s.role})`;
+                        const isSel = (optVal === selectedSchOptionVal) ? 'selected' : '';
+                        return `<option value="${esc(optVal)}" ${isSel}>${esc(optVal)}</option>`;
+                      }).join('')}
+                      <option value="__visitor__" ${isSchVisitor ? 'selected' : ''}>+ Other / Visiting Vaccinator (Enter Name)...</option>
+                    </select>
+                    <div id="sch-visitor-wrap" style="margin-top:6px;${isSchVisitor ? 'display:block;' : 'display:none;'}">
+                      <div style="position:relative;">
+                        <input type="text" class="form-control" id="sch-given-by" value="${esc(initVaccinator || selectedSchOptionVal)}" 
+                          placeholder="Enter visiting vaccinator name &amp; title (e.g. Dr. Santos / Visiting Nurse)"
+                          style="padding-left:32px;" ${isSchVisitor ? 'data-custom-set="true"' : ''}>
+                        <i class="ph-bold ph-user-plus" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#64748b;font-size:1rem;pointer-events:none;"></i>
+                      </div>
+                      <small style="font-size:0.73rem;color:#64748b;display:block;margin-top:3px;">Specify visiting DOH physician, volunteer nurse, or external health personnel.</small>
+                    </div>
+                  </div>
+                `;
+              })()}
             </div>
 
             <!-- Clinical Notes / Instructions to Parent -->
@@ -2621,7 +3027,13 @@ Object.assign(window.Pages, {
 
     const scheduledTime = document.getElementById('sch-time')?.value || '';
     const venue = document.getElementById('sch-venue')?.value || 'Barangay Health Center';
-    const givenBy = (document.getElementById('sch-given-by')?.value || '').trim();
+    let givenBy = (document.getElementById('sch-given-by')?.value || '').trim();
+    if (!givenBy) {
+      const sel = document.getElementById('sch-vaccinator-select');
+      if (sel && sel.value && sel.value !== '__visitor__') {
+        givenBy = sel.value;
+      }
+    }
     const remarks = (document.getElementById('sch-remarks')?.value || '').trim();
     const openGcal = !!document.getElementById('sch-open-gcal')?.checked;
 
@@ -2755,6 +3167,22 @@ Object.assign(window.Pages, {
       const data = await API.get('/children?' + params);
       if (currentSeq !== State.children._bhwSeq) return;
       items = (data.records || []).map(r => ({ ...r, id: String(r._id) }));
+
+      // Sort: Fully vaccinated children go below the list (at the bottom)
+      items.sort((a, b) => {
+        const fullA = (typeof Imm !== 'undefined' && Imm.isFIC) ? (Imm.isFIC(a) || Imm.completion(a) >= 100) : false;
+        const fullB = (typeof Imm !== 'undefined' && Imm.isFIC) ? (Imm.isFIC(b) || Imm.completion(b) >= 100) : false;
+        if (fullA !== fullB) {
+          return fullA ? 1 : -1;
+        }
+        const ovA = (typeof Imm !== 'undefined' && Imm.isOverdue) ? Imm.isOverdue(a) : false;
+        const ovB = (typeof Imm !== 'undefined' && Imm.isOverdue) ? Imm.isOverdue(b) : false;
+        if (ovA !== ovB) {
+          return ovA ? -1 : 1;
+        }
+        return new Date(b.createdAt || b.dob || 0) - new Date(a.createdAt || a.dob || 0);
+      });
+
       total = data.total || 0;
       pg = data.page || page;
       totalPages = data.pages || 1;
@@ -2768,15 +3196,31 @@ Object.assign(window.Pages, {
     const rowsHtml = items.length ? items.map(c => {
       const pct = Imm.completion(c);
       const ov = Imm.isOverdue(c);
+      const fic = Imm.ficStatus(c);
+      const barBg = ov ? 'linear-gradient(90deg, #fbbf24, #f59e0b)' : (fic.isCoreFIC ? 'linear-gradient(90deg, #10b981, #059669)' : 'linear-gradient(90deg, #0e382c, #10b981)');
+      const pctColor = ov ? '#d97706' : (fic.isCoreFIC ? '#059669' : '#0e382c');
+
       return `<tr class="${ov ? 'row-overdue' : ''}">
-                    <td><strong>${esc(c.name)}</strong></td>
-                    <td>${fmtDate(c.dob)}</td>
-                    <td>${c.sex}</td>
-                    <td>${esc(c.motherName)}</td>
-                    <td>${esc(c.purok || '—')}</td>
-                    <td><div class="progress-bar-wrapper"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><span class="progress-label">${pct}%</span></div></td>
-                    <td>${ov ? '<span class="badge badge-overdue">Overdue</span>' : '<span class="badge badge-active">On Track</span>'}</td>
-                    <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
+                    <td><strong style="color:#0f172a;white-space:nowrap;">${esc(c.name)}</strong></td>
+                    <td style="white-space:nowrap;">${fmtDate(c.dob)}</td>
+                    <td><span class="badge" style="background:#f1f5f9;color:#334155;font-weight:700;font-size:0.75rem;">${c.sex}</span></td>
+                    <td style="white-space:nowrap;font-weight:600;color:#334155;">${esc(c.motherName || '—')}</td>
+                    <td style="white-space:nowrap;"><span style="font-family:monospace;font-size:0.84rem;font-weight:600;color:#475569;background:#f1f5f9;padding:3px 7px;border-radius:6px;border:1px solid #e2e8f0;white-space:nowrap;">${esc(c.purok || '—')}</span></td>
+                    <td>
+                      <div style="min-width:145px;max-width:185px;">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                          <div style="flex:1;height:8px;background:#e2e8f0;border-radius:9999px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,0.06);">
+                            <div style="height:100%;width:${pct}%;background:${barBg};border-radius:9999px;"></div>
+                          </div>
+                          <span style="font-weight:800;font-size:0.80rem;color:${pctColor};min-width:34px;text-align:right;">${pct}%</span>
+                        </div>
+                        <div style="font-size:0.73rem;color:#64748b;font-weight:700;">
+                          <i class="ph-bold ph-check-square-offset" style="color:#0e382c;"></i> ${fic.givenCount}/${fic.totalCount} doses
+                        </div>
+                      </div>
+                    </td>
+                    <td style="white-space:nowrap;">${ov ? '<span class="badge badge-overdue">Overdue</span>' : (fic.isCoreFIC || pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;">Fully Protected</span>' : '<span class="badge badge-active">On Track</span>')}</td>
+                    <td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
                   </tr>`;
     }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🔍</div><p>No children found. Try a different search.</p></div></td></tr>`;
 
@@ -2845,7 +3289,7 @@ Object.assign(window.Pages, {
     const c = State.cache.children.find(x => x.id === childId);
     if (!c) return;
     UI.showModal(`
-      <div class="modal-header"><h3>Vaccine Schedule — ${esc(c.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i data-lucide="x"></i></button></div>
+      <div class="modal-header"><h3>Vaccine Schedule — ${esc(c.name)}</h3><button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;font-size:0.84rem;">
         <div><span class="text-muted">DOB:</span> <strong>${fmtDate(c.dob)}</strong></div>
         <div><span class="text-muted">Sex:</span> <strong>${c.sex}</strong></div>
@@ -2856,5 +3300,968 @@ Object.assign(window.Pages, {
       ${Pages._vaccineScheduleHtml(c)}
       <p class="text-muted mt-16" style="font-size:0.78rem;text-align:center;">Read-only view · To record vaccines, contact the Midwife</p>
     `, { size: 'lg' });
+  },
+
+  // ──────────────────────────────────────────────────────────────
+  // CHILD IMMUNIZATION MULTI-SELECT & BATCH ACTIONS
+  // ──────────────────────────────────────────────────────────────
+  _renderImmBatchBannerHtml() {
+    State.children.selected = State.children.selected || new Set();
+    const count = State.children.selected.size;
+    if (count === 0) return '';
+    return `
+      <div class="prenatal-batch-banner" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:10px 16px;border-radius:12px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 2px 8px rgba(16,185,129,0.08);">
+        <div style="display:flex;align-items:center;gap:8px;font-weight:700;color:#166534;font-size:0.88rem;">
+          <i class="ph-bold ph-check-square-offset" style="font-size:1.2rem;color:#15803d;"></i>
+          <span><strong>${count}</strong> ${count === 1 ? 'child record' : 'children records'} selected</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-dark" style="background:#0e382c;color:#fff;border-color:#0e382c;display:inline-flex;align-items:center;gap:5px;font-weight:600;" onclick="Pages.exportSelectedImmunization('pdf')">
+            <i class="ph-bold ph-file-pdf" style="color:#f87171;"></i> Download Report (PDF)
+          </button>
+          <button class="btn btn-sm btn-outline" style="background:#fff;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:5px;font-weight:600;" onclick="Pages.exportSelectedImmunization('excel')">
+            <i class="ph-bold ph-file-xls" style="color:#16a34a;"></i> Download (Excel)
+          </button>
+          <button class="btn btn-sm btn-outline" style="background:#fff;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:5px;font-weight:600;" onclick="Pages.exportSelectedImmunization('csv')">
+            <i class="ph-bold ph-file-csv" style="color:#0284c7;"></i> CSV
+          </button>
+          <button class="btn btn-sm btn-outline" style="background:#fff;border:1px solid #e2e8f0;display:inline-flex;align-items:center;gap:4px;color:#64748b;font-weight:600;" onclick="Pages.clearImmSelection()" title="Clear Selection">
+            <i class="ph-bold ph-x"></i> Clear
+          </button>
+        </div>
+      </div>
+    `;
+  },
+
+  _updateImmBatchBanner() {
+    State.children.selected = State.children.selected || new Set();
+    const bannerContainer = document.getElementById('imm-batch-banner-wrap');
+    if (bannerContainer) {
+      bannerContainer.innerHTML = this._renderImmBatchBannerHtml();
+    }
+    const selectAllCb = document.getElementById('imm-select-all');
+    if (selectAllCb && State.cache.children && State.cache.children.length) {
+      const allChecked = State.cache.children.every(c => State.children.selected.has(c.id));
+      const someChecked = State.cache.children.some(c => State.children.selected.has(c.id));
+      selectAllCb.checked = allChecked;
+      selectAllCb.indeterminate = !allChecked && someChecked;
+    }
+  },
+
+  toggleImmSelect(childId, checked) {
+    State.children.selected = State.children.selected || new Set();
+    if (checked) {
+      State.children.selected.add(childId);
+    } else {
+      State.children.selected.delete(childId);
+    }
+    this._updateImmBatchBanner();
+  },
+
+  toggleSelectAllImm(checked) {
+    State.children.selected = State.children.selected || new Set();
+    const items = State.cache.children || [];
+    items.forEach(c => {
+      if (checked) State.children.selected.add(c.id);
+      else State.children.selected.delete(c.id);
+    });
+    document.querySelectorAll('.imm-row-cb').forEach(cb => {
+      cb.checked = checked;
+    });
+    this._updateImmBatchBanner();
+  },
+
+  clearImmSelection() {
+    State.children.selected = new Set();
+    document.querySelectorAll('.imm-row-cb').forEach(cb => { cb.checked = false; });
+    const selectAllCb = document.getElementById('imm-select-all');
+    if (selectAllCb) { selectAllCb.checked = false; selectAllCb.indeterminate = false; }
+    this._updateImmBatchBanner();
+  },
+
+  async _fetchChildrenByIds(ids) {
+    const cached = (State.cache.children || []).concat(State.cache.allChildren || []);
+    const missingIds = ids.filter(id => !cached.some(c => c.id === id || String(c._id) === id));
+    let fetched = [];
+    if (missingIds.length > 0) {
+      try {
+        const res = await API.get('/children?limit=2000&archived=false');
+        const all = (res.records || []).map(r => ({ ...r, id: String(r._id) }));
+        State.cache.allChildren = all;
+        fetched = all;
+      } catch (e) {
+        console.warn('Could not fetch all children:', e);
+      }
+    }
+    const pool = cached.concat(fetched);
+    const map = new Map();
+    pool.forEach(c => map.set(c.id || String(c._id), c));
+    return ids.map(id => map.get(id)).filter(Boolean);
+  },
+
+  async exportSelectedImmunization(format) {
+    const selectedIds = Array.from(State.children.selected || []);
+    if (!selectedIds.length) {
+      UI.toast('No children selected.', 'warning');
+      return;
+    }
+    const formatLabel = format === 'excel' ? 'Excel (.xlsx)' : format === 'csv' ? 'CSV (.csv)' : 'PDF (.pdf)';
+    UI.confirm(
+      'Download Selected Immunization Report',
+      `Download official immunization report for the ${selectedIds.length} selected child(ren) as ${formatLabel}?`,
+      async () => {
+        UI.toast(`Generating ${formatLabel} for ${selectedIds.length} children…`, 'info');
+        const records = await Pages._fetchChildrenByIds(selectedIds);
+        if (!records.length) {
+          UI.toast('Selected children could not be retrieved.', 'error');
+          return;
+        }
+        const title = `Child-Immunization-Selected-${selectedIds.length}-Records`;
+        const opts = { filterLabel: `Selected Cohort (${selectedIds.length} Children)` };
+        if (format === 'excel') await Pages.exportImmunizationExcel(records, title);
+        else if (format === 'csv') await Pages.exportImmunizationCSV(records, title);
+        else if (format === 'pdf') await Pages.exportImmunizationPDF(records, title, opts);
+      },
+      'download'
+    );
+  },
+
+  async exportCurrentImmunization(format) {
+    const selectedCount = State.children.selected ? State.children.selected.size : 0;
+    if (selectedCount > 0) {
+      return Pages.exportSelectedImmunization(format);
+    }
+
+    const filterDesc = State.children.filter === 'overdue' ? 'Overdue Only' : (State.children.filter && State.children.filter !== 'all' ? 'Vaccine Filter' : 'All Children');
+    const formatLabel = format === 'excel' ? 'Excel (.xlsx)' : format === 'csv' ? 'CSV (.csv)' : 'PDF (.pdf)';
+    UI.confirm(
+      'Download Child Immunization Report',
+      `Download current child immunization registry report (${filterDesc}) as a ${formatLabel} file?`,
+      async () => {
+        const search = State.children.search || '';
+        UI.toast(`Preparing ${format.toUpperCase()} export…`, 'info');
+        const records = await Pages._fetchImmunizationReportData({
+          status: State.children.filter,
+          search
+        });
+        if (!records.length) {
+          UI.toast('No children records found to export.', 'warning');
+          return;
+        }
+        const filterLabel = `Current Filter: ${filterDesc}${search ? ' · Search: ' + search : ''}`;
+        const title = `Child-Immunization-Registry-${todayStr()}`;
+        if (format === 'excel') await Pages.exportImmunizationExcel(records, title);
+        else if (format === 'csv') await Pages.exportImmunizationCSV(records, title);
+        else if (format === 'pdf') await Pages.exportImmunizationPDF(records, title, { filterLabel });
+      },
+      'download'
+    );
+  },
+
+  // ──────────────────────────────────────────────────────────────
+  // IMMUNIZATION REPORT MODAL & REPORT DATA ENGINE
+  // ──────────────────────────────────────────────────────────────
+  showImmunizationReportModal(routeKey) {
+    UI.showModal(`
+      <div class="modal-header">
+        <div>
+          <h3>Child Immunization Reports &amp; Registry Export</h3>
+          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Department of Health · Export clinical records to Excel (.xlsx), CSV, or PDF</p>
+        </div>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
+      </div>
+
+      <div style="padding:4px 0 12px;">
+        <!-- Filter Controls Card -->
+        <div class="form-section-card" style="margin-bottom:14px;">
+          <div style="font-weight:600;font-size:0.85rem;margin-bottom:10px;color:var(--text-primary);display:flex;align-items:center;gap:6px;">
+            <i class="ph-bold ph-funnel" style="font-size:1rem;color:var(--med-forest);"></i> Report Parameters &amp; Filter Scope
+          </div>
+          <div class="form-row-3" style="margin-bottom:8px;">
+            <div class="form-group">
+              <label style="font-size:0.8rem;">Status Cohort</label>
+              <select class="form-control form-control-sm" id="irpt-status" onchange="Pages.updateImmunizationReportPreview()">
+                <option value="all">All Children (Full Registry)</option>
+                <option value="overdue">Overdue for Next Dose Only</option>
+                <option value="fic">Fully Immunized Child (FIC) Only</option>
+                <option value="cic">Completely Immunized Child (CIC) Only</option>
+                <option value="ontrack">On Track / Protected Routine</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label style="font-size:0.8rem;">Reporting Period</label>
+              <select class="form-control form-control-sm" id="irpt-period" onchange="Pages.handleImmPeriodChange()">
+                <option value="all">All Time (Complete History)</option>
+                <option value="month">This Month (${new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })})</option>
+                <option value="last-month">Last Month</option>
+                <option value="year">This Year (${new Date().getFullYear()})</option>
+                <option value="custom">Custom Date Range…</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label style="font-size:0.8rem;">Vaccine Formulation</label>
+              <select class="form-control form-control-sm" id="irpt-vax" onchange="Pages.updateImmunizationReportPreview()">
+                <option value="all">All Vaccines (Comprehensive)</option>
+                ${VACCINE_SCHEDULE.map(v => `<option value="${v.id || v._id}">${v.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div id="irpt-custom-dates" class="form-row" style="display:none;margin-top:8px;">
+            <div class="form-group">
+              <label style="font-size:0.8rem;">From Date</label>
+              <input type="date" class="form-control form-control-sm" id="irpt-date-from" onchange="Pages.updateImmunizationReportPreview()">
+            </div>
+            <div class="form-group">
+              <label style="font-size:0.8rem;">To Date</label>
+              <input type="date" class="form-control form-control-sm" id="irpt-date-to" onchange="Pages.updateImmunizationReportPreview()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Preview & Statistics -->
+        <div id="irpt-preview-area">
+          <div style="text-align:center;padding:30px;color:var(--text-secondary);"><i class="ph-bold ph-spinner spin"></i> Preparing report preview…</div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:gap:10px;">
+        <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Close</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" onclick="Pages.saveImmunizationReportToArchive()" title="Save official report snapshot to Reports module"><i class="ph-bold ph-archive"></i> Save to System Reports</button>
+          <button type="button" class="btn btn-outline" onclick="Pages.runImmunizationExport('csv')" title="Download Comma-Separated Values file"><i class="ph-bold ph-file-csv" style="color:#0284c7;"></i> Export CSV (.csv)</button>
+          <button type="button" class="btn btn-outline" onclick="Pages.runImmunizationExport('excel')" title="Download formatted Microsoft Excel spreadsheet"><i class="ph-bold ph-file-xls" style="color:#16a34a;"></i> Export Excel (.xlsx)</button>
+          <button type="button" class="btn btn-dark" style="background:#0e382c;color:#fff;" onclick="Pages.runImmunizationExport('pdf')" title="Download official formatted PDF report"><i class="ph-bold ph-file-pdf" style="color:#f87171;"></i> Export PDF (.pdf)</button>
+        </div>
+      </div>`, { size: 'xl' });
+
+    if (window.lucide) lucide.createIcons();
+    setTimeout(() => Pages.updateImmunizationReportPreview(), 50);
+  },
+
+  handleImmPeriodChange() {
+    const period = document.getElementById('irpt-period')?.value || 'all';
+    const customDiv = document.getElementById('irpt-custom-dates');
+    if (customDiv) {
+      customDiv.style.display = period === 'custom' ? 'grid' : 'none';
+    }
+    Pages.updateImmunizationReportPreview();
+  },
+
+  async _fetchImmunizationReportData(filterOpts = {}) {
+    try {
+      const params = new URLSearchParams({ limit: 2000, archived: 'false' });
+      if (filterOpts.search) params.set('search', filterOpts.search);
+      const res = await API.get('/children?' + params);
+      let records = (res.records || []).map(r => ({ ...r, id: String(r._id) }));
+
+      if (filterOpts.status === 'overdue') {
+        records = records.filter(c => Imm.isOverdue(c));
+      } else if (filterOpts.status === 'fic') {
+        records = records.filter(c => {
+          const fic = Imm.ficStatus(c);
+          const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+          return fic.isCoreFIC && mos < 12;
+        });
+      } else if (filterOpts.status === 'cic') {
+        records = records.filter(c => {
+          const fic = Imm.ficStatus(c);
+          const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+          return fic.isCoreFIC && mos >= 12;
+        });
+      } else if (filterOpts.status === 'ontrack') {
+        records = records.filter(c => !Imm.isOverdue(c));
+      }
+
+      if (filterOpts.vax && filterOpts.vax !== 'all') {
+        records = records.filter(c => (c.vaccines || []).some(v => v.vaccineId === filterOpts.vax));
+      }
+
+      const now = new Date();
+      if (filterOpts.period === 'month') {
+        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const filtered = records.filter(c => {
+          const regMatch = String(c.createdAt || c.dob || '').startsWith(ym);
+          const vaxMatch = (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(ym));
+          return regMatch || vaxMatch;
+        });
+        if (filtered.length > 0) records = filtered;
+      } else if (filterOpts.period === 'last-month') {
+        const prevM = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const ym = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, '0')}`;
+        const filtered = records.filter(c => {
+          const regMatch = String(c.createdAt || c.dob || '').startsWith(ym);
+          const vaxMatch = (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(ym));
+          return regMatch || vaxMatch;
+        });
+        if (filtered.length > 0) records = filtered;
+      } else if (filterOpts.period === 'year') {
+        const yr = String(now.getFullYear());
+        const filtered = records.filter(c => String(c.createdAt || c.dob || '').startsWith(yr));
+        if (filtered.length > 0) records = filtered;
+      } else if (filterOpts.period === 'custom') {
+        if (filterOpts.dateFrom) {
+          const fromDt = new Date(filterOpts.dateFrom);
+          records = records.filter(c => new Date(c.dob || c.createdAt) >= fromDt);
+        }
+        if (filterOpts.dateTo) {
+          const toDt = new Date(filterOpts.dateTo);
+          toDt.setHours(23, 59, 59, 999);
+          records = records.filter(c => new Date(c.dob || c.createdAt) <= toDt);
+        }
+      }
+
+      return records;
+    } catch (err) {
+      console.error('Error in _fetchImmunizationReportData:', err);
+      return State.cache.children || [];
+    }
+  },
+
+  async updateImmunizationReportPreview() {
+    const area = document.getElementById('irpt-preview-area');
+    if (!area) return;
+
+    const status = document.getElementById('irpt-status')?.value || 'all';
+    const period = document.getElementById('irpt-period')?.value || 'all';
+    const vax = document.getElementById('irpt-vax')?.value || 'all';
+    const dateFrom = document.getElementById('irpt-date-from')?.value || '';
+    const dateTo = document.getElementById('irpt-date-to')?.value || '';
+
+    const records = await Pages._fetchImmunizationReportData({ status, period, vax, dateFrom, dateTo });
+    window._lastImmReportRecords = records;
+
+    const total = records.length;
+    let ficCount = 0;
+    let cicCount = 0;
+    let overdueCount = 0;
+    let onTrackCount = 0;
+
+    records.forEach(c => {
+      const fic = Imm.ficStatus(c);
+      const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+      if (fic.isCoreFIC) {
+        if (mos < 12) ficCount++;
+        else cicCount++;
+      }
+      if (Imm.isOverdue(c)) overdueCount++;
+      else onTrackCount++;
+    });
+
+    let periodLabel = 'All Time';
+    if (period === 'month') periodLabel = `This Month (${new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })})`;
+    else if (period === 'last-month') periodLabel = 'Last Month';
+    else if (period === 'year') periodLabel = `Year ${new Date().getFullYear()}`;
+    else if (period === 'custom') periodLabel = `${dateFrom || 'Start'} to ${dateTo || 'End'}`;
+
+    window._lastImmReportTitle = `Child-Immunization-Report-${period}`;
+    window._lastImmReportOpts = { filterLabel: `${status === 'all' ? 'All Children' : status} · ${periodLabel} · ${vax === 'all' ? 'All Vaccines' : 'Filtered Vaccine'}` };
+
+    const settings = await Pages.getSettings();
+    const { headers, rows } = Pages._buildImmunizationReportRows(records, settings);
+
+    area.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;margin-bottom:14px;">
+        <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;text-align:center;">
+          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">Total Records</div>
+          <div style="font-size:1.35rem;font-weight:700;color:var(--primary);margin-top:2px;">${total}</div>
+        </div>
+        <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;text-align:center;">
+          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">FIC Complete (&lt;1yr)</div>
+          <div style="font-size:1.35rem;font-weight:700;color:#047857;margin-top:2px;">${ficCount}</div>
+        </div>
+        <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;text-align:center;">
+          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">CIC Complete (1-2yr)</div>
+          <div style="font-size:1.35rem;font-weight:700;color:#15803d;margin-top:2px;">${cicCount}</div>
+        </div>
+        <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;text-align:center;">
+          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">On Track / Protected</div>
+          <div style="font-size:1.35rem;font-weight:700;color:#0284c7;margin-top:2px;">${onTrackCount}</div>
+        </div>
+        <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;text-align:center;">
+          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;text-transform:uppercase;">Overdue Doses</div>
+          <div style="font-size:1.35rem;font-weight:700;color:#dc2626;margin-top:2px;">${overdueCount}</div>
+        </div>
+      </div>
+
+      <div class="report-preview" style="border:1px solid var(--border);border-radius:6px;background:#fff;padding:8px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <span style="font-size:0.8rem;font-weight:600;color:var(--text-primary);"><i class="ph-bold ph-table"></i> Child Immunization Registry Preview (${records.length} Records)</span>
+          <span style="font-size:0.75rem;color:var(--text-secondary);background:var(--bg-subtle, #f1f5f9);padding:2px 8px;border-radius:4px;">Barangay: <strong>${esc(settings.barangayName || '')}</strong> · ${periodLabel}</span>
+        </div>
+        ${rows.length ? `
+          <div style="overflow-x:auto;max-height:360px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:4px;">
+            <table class="report-table" style="width:100%;font-size:0.74rem;border-collapse:collapse;white-space:nowrap;">
+              <thead style="position:sticky;top:0;background:#0f172a;color:#fff;z-index:2;">
+                <tr>
+                  ${headers.map(h => `<th style="padding:6px 8px;text-align:left;white-space:nowrap;border-bottom:1px solid #334155;">${esc(h)}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r, rIdx) => `
+                  <tr style="background:${rIdx % 2 === 0 ? '#fff' : '#f8fafc'};border-bottom:1px solid #e2e8f0;">
+                    ${r.map(c => `<td style="padding:5px 8px;white-space:nowrap;">${esc(String(c))}</td>`).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div style="text-align:center;padding:30px;color:var(--text-secondary);">
+            <div style="font-size:1.8rem;margin-bottom:6px;">📋</div>
+            <p style="margin:0;">No child records matching selected filter parameters.</p>
+          </div>
+        `}
+      </div>
+    `;
+  },
+
+  async runImmunizationExport(format) {
+    const records = window._lastImmReportRecords || State.cache.children || [];
+    if (!records.length) {
+      UI.toast('No child records to export.', 'warning');
+      return;
+    }
+    const formatLabel = format === 'excel' ? 'Excel (.xlsx)' : format === 'csv' ? 'CSV (.csv)' : 'PDF (.pdf)';
+    UI.confirm(
+      'Download Immunization Report',
+      `Are you sure you want to download the child immunization report as a ${formatLabel} file?`,
+      async () => {
+        const title = window._lastImmReportTitle || 'Child-Immunization-Report';
+        const opts = window._lastImmReportOpts || {};
+        if (format === 'excel') await Pages.exportImmunizationExcel(records, title);
+        else if (format === 'csv') await Pages.exportImmunizationCSV(records, title);
+        else if (format === 'pdf') await Pages.exportImmunizationPDF(records, title, opts);
+      },
+      'download'
+    );
+  },
+
+  async saveImmunizationReportToArchive() {
+    const records = window._lastImmReportRecords || State.cache.children || [];
+    if (!records.length) {
+      UI.toast('No records to save.', 'warning');
+      return;
+    }
+    const settings = await Pages.getSettings();
+    const now = new Date();
+    const periodLabel = document.getElementById('irpt-period')?.options[document.getElementById('irpt-period')?.selectedIndex]?.text || 'Monthly';
+    const statusLabel = document.getElementById('irpt-status')?.options[document.getElementById('irpt-status')?.selectedIndex]?.text || 'All';
+    const reportTitle = `Child Immunization Registry (${statusLabel}) — ${now.toLocaleString('en-US', { month: 'short', year: 'numeric' })}`;
+
+    const { headers, rows } = Pages._buildImmunizationReportRows(records, settings);
+    const tableHtml = `
+      <h2 style="text-align:center;font-size:1.05rem;font-weight:700;margin-bottom:2px;">${esc(settings.healthCenterName || 'Barangay Health Center')}</h2>
+      <h3 style="text-align:center;font-size:0.92rem;font-weight:600;color:#0d7377;margin-bottom:4px;">${esc(reportTitle)}</h3>
+      <p style="text-align:center;font-size:0.78rem;margin-bottom:12px;color:#64748b;">Barangay: <strong>${esc(settings.barangayName || '')}</strong>${settings.municipality ? ', ' + esc(settings.municipality) : ''} · Period: ${esc(periodLabel)} · Total Children: <strong>${records.length}</strong> · Generated: ${now.toLocaleString('en-PH')}</p>
+      <div style="overflow-x:auto;">
+        <table class="report-table" style="width:100%;font-size:0.75rem;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#0f172a;color:#fff;">${headers.map(h => `<th style="padding:6px 8px;text-align:left;white-space:nowrap;">${esc(h)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, rIdx) => `<tr style="background:${rIdx % 2 === 0 ? '#fff' : '#f8fafc'};border-bottom:1px solid #e2e8f0;">${r.map(c => `<td style="padding:5px 8px;white-space:nowrap;">${esc(String(c))}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.7rem;margin-top:10px;color:#94a3b8;">Generated on: ${now.toLocaleString('en-PH')} · System: ${esc(settings.barangayName || 'BHIS')} Health Information System</p>
+    `;
+
+    try {
+      await API.post('/reports', {
+        type: 'generated',
+        title: reportTitle,
+        program: 'Immunization',
+        month: now.getMonth() + 1,
+        year: now.getFullYear(),
+        dataSnapshot: { tableHtml }
+      });
+      UI.toast('Official Child Immunization report archived to system reports!', 'success');
+    } catch (err) {
+      UI.toast('Error saving to reports archive: ' + err.message, 'error');
+    }
+  },
+
+  _buildImmunizationReportRows(records, settings = null) {
+    const s = settings || State.cache.settings || (typeof Store !== 'undefined' && Store.get ? Store.get(STORAGE.SETTINGS) : null) || {};
+    const bgyName = s.barangayName || '';
+
+    const headers = [
+      '#',
+      'Child Name',
+      'Sex',
+      'Date of Birth (DOB)',
+      'Age (Months)',
+      'Mother / Guardian',
+      'Address / Purok',
+      'Barangay',
+      'DOH Benchmark Status',
+      'Completion %',
+      'Doses Administered',
+      'Status',
+      'Administered Vaccines (Doses & Dates)',
+      'Date Registered'
+    ];
+
+    const rows = records.map((c, idx) => {
+      const rowsSchedule = Imm.scheduleRows(c);
+      const fic = Imm.ficStatus(c);
+      const pct = Imm.completion(c);
+      const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+      const ov = Imm.isOverdue(c);
+
+      let benchmarkLabel = 'Routine EPI';
+      if (fic.isCoreFIC) {
+        benchmarkLabel = mos < 12 ? 'FIC Complete' : 'CIC Complete';
+      } else {
+        benchmarkLabel = mos < 12 ? 'FIC Target' : mos < 24 ? 'CIC Catch-up' : 'Routine EPI';
+      }
+
+      const givenDoses = rowsSchedule.filter(r => r.status === 'given');
+      const vaxSummary = givenDoses.length
+        ? givenDoses.map(r => `${r.vaccineName} D${r.dose}${r.dateGiven ? ' (' + fmtDate(r.dateGiven) + ')' : ''}`).join('; ')
+        : 'None';
+
+      const statusLabel = ov ? 'Overdue' : (fic.isCoreFIC || pct >= 100 ? 'Fully Protected' : 'On Track');
+
+      return [
+        idx + 1,
+        c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Unnamed',
+        c.sex || '—',
+        fmtDate(c.dob),
+        mos,
+        c.motherName || '—',
+        c.purok || c.address || '—',
+        bgyName,
+        benchmarkLabel,
+        pct + '%',
+        `${fic.givenCount}/${fic.totalCount}`,
+        statusLabel,
+        vaxSummary,
+        fmtDate(c.createdAt || c.dob)
+      ];
+    });
+
+    return { headers, rows };
+  },
+
+  async exportImmunizationExcel(records, title = 'Child-Immunization-Report') {
+    if (!window.XLSX) { UI.toast('Excel library not loaded.', 'error'); return; }
+    const settings = await Pages.getSettings();
+    const { headers, rows } = Pages._buildImmunizationReportRows(records, settings);
+
+    const wb = XLSX.utils.book_new();
+    const wsData = [
+      [`${settings.healthCenterName || 'Barangay Health Center'} — Child Immunization Registry Report`],
+      [`Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`],
+      [`Generated: ${new Date().toLocaleString('en-PH')} · Total Records: ${records.length}`],
+      [],
+      headers,
+      ...rows
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Immunization Registry');
+
+    const cleanTitle = (title || 'bhis-immunization-report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    const fileName = `${cleanTitle}-${todayStr()}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    UI.toast(`Excel report exported successfully (${records.length} records)!`, 'success');
+  },
+
+  async exportImmunizationCSV(records, title = 'Child-Immunization-Report') {
+    if (!window.XLSX) { UI.toast('Export library not loaded.', 'error'); return; }
+    const settings = await Pages.getSettings();
+    const { headers, rows } = Pages._buildImmunizationReportRows(records, settings);
+
+    const wb = XLSX.utils.book_new();
+    const wsData = [
+      [`${settings.healthCenterName || 'Barangay Health Center'} — Child Immunization Registry Report`],
+      [`Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`],
+      [`Generated: ${new Date().toLocaleString('en-PH')} · Total Records: ${records.length}`],
+      [],
+      headers,
+      ...rows
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Immunization Registry');
+
+    const cleanTitle = (title || 'bhis-immunization-report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    const fileName = `${cleanTitle}-${todayStr()}.csv`;
+    XLSX.writeFile(wb, fileName, { bookType: 'csv' });
+    UI.toast(`CSV report exported successfully (${records.length} records)!`, 'success');
+  },
+
+  async exportImmunizationPDF(records, title = 'Child-Immunization-Report', opts = {}) {
+    if (!window.jspdf) { UI.toast('PDF library not loaded.', 'error'); return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
+
+    const settings = await Pages.getSettings();
+    const healthCenter = settings.healthCenterName || 'Barangay Health Center';
+    const barangay = settings.barangayName || '';
+    const municipality = settings.municipality || '';
+    const session = Auth.getSession() || {};
+
+    // Header Branding
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text('Republic of the Philippines · Department of Health', 14, 12);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(15, 23, 42);
+    doc.text(healthCenter.toUpperCase(), 14, 18);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`${barangay}${municipality ? ', ' + municipality : ''}`, 14, 23);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(14, 56, 44);
+    doc.text('CHILD IMMUNIZATION & EPI NATIONAL REGISTRY REPORT', 14, 30);
+
+    // Metadata row
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    const dateStr = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    doc.text(`Generated on: ${dateStr} | Filter: ${opts.filterLabel || 'All Records'} | Generated by: ${session.name || session.username || 'Staff'} (${session.role || 'User'})`, 14, 35);
+
+    // Summary KPI statistics bar
+    const total = records.length;
+    let ficCount = 0;
+    let cicCount = 0;
+    let overdueCount = 0;
+    let onTrackCount = 0;
+
+    records.forEach(c => {
+      const fic = Imm.ficStatus(c);
+      const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+      if (fic.isCoreFIC) {
+        if (mos < 12) ficCount++;
+        else cicCount++;
+      }
+      if (Imm.isOverdue(c)) overdueCount++;
+      else onTrackCount++;
+    });
+
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(14, 38, 269, 10, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`Total Children: ${total}   |   FIC Complete: ${ficCount}   |   CIC Complete: ${cicCount}   |   On Track: ${onTrackCount}   |   Overdue: ${overdueCount}`, 18, 44.5);
+
+    const { headers, rows } = Pages._buildImmunizationReportRows(records, settings);
+
+    doc.autoTable({
+      startY: 51,
+      head: [headers],
+      body: rows,
+      theme: 'grid',
+      styles: {
+        fontSize: 6,
+        cellPadding: 1.5,
+        textColor: [30, 41, 59],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.15,
+        overflow: 'linebreak'
+      },
+      headStyles: {
+        fillColor: [14, 56, 44],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'left',
+        fontSize: 6.2
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      },
+      horizontalPageBreak: true,
+      horizontalPageBreakRepeat: 2,
+      margin: { left: 10, right: 10, bottom: 25 },
+      didDrawPage: (data) => {
+        const pageCount = doc.internal.getNumberOfPages();
+        const curPage = data.pageNumber;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(140);
+        doc.text(
+          `${barangay} Health Information System (BHIS) · Confidential Child Immunization Registry`,
+          10,
+          doc.internal.pageSize.getHeight() - 8
+        );
+        doc.text(
+          `Page ${curPage} of ${pageCount}`,
+          doc.internal.pageSize.getWidth() - 32,
+          doc.internal.pageSize.getHeight() - 8
+        );
+      }
+    });
+
+    const finalY = doc.lastAutoTable.finalY || 150;
+    const pageHeight = doc.internal.pageSize.getHeight();
+    if (finalY + 35 > pageHeight) {
+      doc.addPage();
+    }
+    const sigY = (finalY + 35 > pageHeight) ? 30 : Math.max(finalY + 15, pageHeight - 32);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(70);
+
+    doc.text('Prepared by:', 20, sigY);
+    doc.line(20, sigY + 12, 90, sigY + 12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${session.name || session.username || 'Barangay Health Worker'}`, 20, sigY + 16);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${session.role || 'Staff'} / EPI Vaccinator`, 20, sigY + 20);
+
+    doc.text('Verified & Approved by:', 190, sigY);
+    doc.line(190, sigY + 12, 270, sigY + 12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Supervising Midwife / Health Center Admin', 190, sigY + 16);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Barangay Health Center', 190, sigY + 20);
+
+    const cleanTitle = (title || 'bhis-immunization-report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    doc.save(`${cleanTitle}-${todayStr()}.pdf`);
+    UI.toast(`PDF report exported successfully (${records.length} records)!`, 'success');
+  },
+
+  // ──────────────────────────────────────────────────────────────
+  // INDIVIDUAL CHILD IMMUNIZATION EXPORTS (PDF & EXCEL)
+  // ──────────────────────────────────────────────────────────────
+  async exportChildImmunizationPDF(childId) {
+    let c = (State.cache.children || []).find(x => x.id === childId || String(x._id) === childId)
+      || (State.cache.archivedChildren || []).find(x => x.id === childId || String(x._id) === childId);
+    if (!c) {
+      try {
+        const res = await API.get('/children/' + childId);
+        c = res.record || res.child || res;
+        if (c) c.id = c.id || String(c._id);
+      } catch (e) {
+        UI.toast('Child record not found.', 'error');
+        return;
+      }
+    }
+    if (!c) { UI.toast('Child record not found.', 'error'); return; }
+    if (!window.jspdf) { UI.toast('PDF library not loaded.', 'error'); return; }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+    const settings = await Pages.getSettings();
+    const healthCenter = settings.healthCenterName || 'Barangay Health Center';
+    const barangay = settings.barangayName || '';
+    const municipality = settings.municipality || '';
+    const childName = c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Child Record';
+    const cleanName = childName.replace(/[^a-z0-9]/gi, '_');
+
+    const rows = Imm.scheduleRows(c);
+    const fic = Imm.ficStatus(c);
+    const pct = Imm.completion(c);
+    const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+
+    // Header Branding
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text('Republic of the Philippines · Department of Health', 12, 12);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text(healthCenter.toUpperCase(), 12, 18);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`${barangay}${municipality ? ', ' + municipality : ''}`, 12, 23);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(14, 56, 44);
+    doc.text('OFFICIAL CHILD IMMUNIZATION RECORD (EPI BAKUNA CARD)', 12, 29);
+    doc.setDrawColor(203, 213, 225);
+    doc.line(12, 32, 198, 32);
+
+    // Child Overview Card
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(12, 35, 186, 36, 2, 2, 'F');
+    doc.rect(12, 35, 186, 36, 'S');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(childName.toUpperCase(), 16, 42);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(`Date of Birth: ${fmtDate(c.dob)} (${mos < 24 ? mos + ' mos old' : Math.floor(mos / 12) + ' yrs old'})`, 16, 48);
+    doc.text(`Sex: ${c.sex || '—'}`, 16, 53);
+    doc.text(`Mother / Guardian: ${c.motherName || '—'}`, 16, 58);
+    doc.text(`Address / Purok: ${c.purok || c.address || '—'}, ${barangay || ''}`, 16, 63);
+
+    const benchmarkLabel = fic.isCoreFIC ? (mos < 12 ? 'FIC Complete (Fully Immunized Child)' : 'CIC Complete (Completely Immunized Child)') : (mos < 12 ? 'FIC Target' : mos < 24 ? 'CIC Catch-up' : 'Routine EPI');
+    doc.text(`DOH Benchmark: ${benchmarkLabel}`, 108, 48);
+    doc.text(`Completion: ${pct}% (${fic.givenCount} of ${fic.totalCount} doses given)`, 108, 53);
+    doc.text(`Status: ${Imm.isOverdue(c) ? 'Overdue Dose(s)' : (fic.isCoreFIC || pct >= 100 ? 'Fully Protected' : 'On Track')}`, 108, 58);
+    doc.text(`Date Enrolled: ${fmtDate(c.createdAt || c.dob)}`, 108, 63);
+
+    let curY = 75;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    doc.text('NATIONAL IMMUNIZATION PROGRAM (NIP) SCHEDULE & DOSES RECORD', 12, curY);
+    curY += 3;
+
+    const tableHeaders = ['Vaccine', 'Dose / Age', 'Target Due', 'Date Given', 'Lot / Batch No.', 'Site / Route', 'Vaccinator', 'Status'];
+    const tableRows = rows.map(r => {
+      let statusText = 'Upcoming';
+      if (r.status === 'given') statusText = 'Given / Administered';
+      else if (r.status === 'scheduled') statusText = `Scheduled: ${fmtDate(r.dateScheduled)}`;
+      else if (r.status === 'overdue') statusText = 'Overdue';
+      else if (r.status === 'due') statusText = 'Due Now';
+
+      return [
+        r.vaccineName || 'Vaccine',
+        r.doseLabel || `Dose ${r.dose}`,
+        fmtDate(r.dueDate),
+        r.dateGiven ? fmtDate(r.dateGiven) : '—',
+        r.lotNumber || '—',
+        r.adminSite || r.route || '—',
+        r.givenBy || '—',
+        statusText
+      ];
+    });
+
+    doc.autoTable({
+      startY: curY,
+      head: [tableHeaders],
+      body: tableRows,
+      theme: 'grid',
+      styles: {
+        fontSize: 7,
+        cellPadding: 2,
+        textColor: [30, 41, 59],
+        lineColor: [226, 232, 240],
+        lineWidth: 0.15
+      },
+      headStyles: {
+        fillColor: [14, 56, 44],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 7.2
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 32 },
+        1: { cellWidth: 26 },
+        2: { cellWidth: 20 },
+        3: { cellWidth: 20 },
+        4: { cellWidth: 22 },
+        5: { cellWidth: 22 },
+        6: { cellWidth: 22 },
+        7: { cellWidth: 22 }
+      },
+      margin: { left: 12, right: 12 }
+    });
+
+    const finalY = doc.lastAutoTable.finalY || 200;
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const sigY = Math.min(finalY + 16, pageHeight - 34);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100);
+    doc.text('This official certificate verifies childhood immunizations administered under Republic Act No. 10152 (DOH Mandatory EPI).', 12, sigY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(70);
+    doc.text('Administering Midwife / Healthcare Worker:', 14, sigY + 10);
+    doc.line(14, sigY + 20, 85, sigY + 20);
+    doc.setFont('helvetica', 'bold');
+    const session = Auth.getSession() || {};
+    doc.text(`${session.name || session.username || 'Barangay Midwife'}`, 14, sigY + 24);
+
+    doc.setFont('helvetica', 'normal');
+    doc.text('Barangay Health Station / Center Seal:', 125, sigY + 10);
+    doc.line(125, sigY + 20, 195, sigY + 20);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${healthCenter}`, 125, sigY + 24);
+
+    doc.save(`Child-Immunization-Card-${cleanName}-${todayStr()}.pdf`);
+    UI.toast(`Immunization card for "${childName}" exported to PDF!`, 'success');
+  },
+
+  async exportChildImmunizationExcel(childId) {
+    let c = (State.cache.children || []).find(x => x.id === childId || String(x._id) === childId)
+      || (State.cache.archivedChildren || []).find(x => x.id === childId || String(x._id) === childId);
+    if (!c) {
+      try {
+        const res = await API.get('/children/' + childId);
+        c = res.record || res.child || res;
+        if (c) c.id = c.id || String(c._id);
+      } catch (e) {
+        UI.toast('Child record not found.', 'error');
+        return;
+      }
+    }
+    if (!c) { UI.toast('Child record not found.', 'error'); return; }
+    if (!window.XLSX) { UI.toast('Excel library not loaded.', 'error'); return; }
+
+    const settings = await Pages.getSettings();
+    const childName = c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim() || 'Child Record';
+    const cleanName = childName.replace(/[^a-z0-9]/gi, '_');
+
+    const rows = Imm.scheduleRows(c);
+    const fic = Imm.ficStatus(c);
+    const pct = Imm.completion(c);
+    const mos = Math.floor(daysDiff(c.dob, new Date()) / 30.44);
+
+    const wb = XLSX.utils.book_new();
+
+    const wsData = [
+      [`${settings.healthCenterName || 'Barangay Health Center'} — Child Immunization Record`],
+      [`Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`],
+      [`Generated: ${new Date().toLocaleString('en-PH')}`],
+      [],
+      ['CHILD DEMOGRAPHICS & BENCHMARK', ''],
+      ['Child Name', childName],
+      ['Date of Birth (DOB)', fmtDate(c.dob)],
+      ['Age', `${mos < 24 ? mos + ' mos old' : Math.floor(mos / 12) + ' yrs old'}`],
+      ['Sex', c.sex || '—'],
+      ['Mother / Guardian', c.motherName || '—'],
+      ['Address / Purok', c.purok || c.address || '—'],
+      ['Contact No.', c.contact || '—'],
+      ['DOH Benchmark Status', fic.isCoreFIC ? (mos < 12 ? 'FIC Complete' : 'CIC Complete') : (mos < 12 ? 'FIC Target' : 'Routine EPI')],
+      ['Overall Completion', `${pct}% (${fic.givenCount} of ${fic.totalCount} doses administered)`],
+      ['Routine Schedule Status', Imm.isOverdue(c) ? 'Overdue' : (fic.isCoreFIC || pct >= 100 ? 'Fully Protected' : 'On Track')],
+      [],
+      ['VACCINE SCHEDULE & ADMINISTRATION MATRIX', ''],
+      ['#', 'Vaccine / Antigen', 'Dose Number', 'Recommended Target Age', 'Scheduled / Due Date', 'Date Administered', 'Vaccine Lot / Batch No.', 'Route & Site', 'Vaccinator', 'Status', 'Clinical Remarks'],
+      ...rows.map((r, i) => [
+        i + 1,
+        r.vaccineName,
+        r.dose,
+        r.doseLabel || r.recommendedAge,
+        fmtDate(r.dueDate),
+        r.dateGiven ? fmtDate(r.dateGiven) : '—',
+        r.lotNumber || '—',
+        r.adminSite || r.site || '—',
+        r.givenBy || '—',
+        r.status === 'given' ? 'Given' : r.status === 'scheduled' ? 'Scheduled' : r.status === 'overdue' ? 'Overdue' : 'Upcoming',
+        r.remarks || '—'
+      ])
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Immunization Record');
+    XLSX.writeFile(wb, `Child-Immunization-Record-${cleanName}-${todayStr()}.xlsx`);
+    UI.toast(`Excel record for "${childName}" exported successfully!`, 'success');
   }
 });

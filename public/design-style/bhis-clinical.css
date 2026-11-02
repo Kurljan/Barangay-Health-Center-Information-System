@@ -1110,3 +1110,1393 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ================================================================
+   PRENATAL CARE — REDESIGNED MODERN CLINICAL INTERFACE
+   ================================================================ */
+
+.prenatal-header-wrap {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 24px 32px 0 32px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.prenatal-header-left {
+  flex: 1;
+  min-width: 280px;
+}
+
+.prenatal-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--med-forest, #0e382c);
+  background: var(--med-mint-subtle, #dcf2e6);
+  border: 1px solid var(--med-mint-border, #bbf7d0);
+  border-radius: 9999px;
+  padding: 3px 10px;
+  margin-bottom: 8px;
+}
+
+.prenatal-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--med-forest, #0e382c);
+  letter-spacing: -0.3px;
+  margin: 0 0 6px 0;
+  line-height: 1.25;
+}
+
+.prenatal-subtitle {
+  font-size: 0.88rem;
+  color: var(--med-text-muted, #5a7369);
+  margin: 0;
+  max-width: 680px;
+  line-height: 1.45;
+}
+
+.prenatal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-prenatal-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--med-forest, #0e382c);
+  color: #ffffff !important;
+  border: 1px solid var(--med-forest, #0e382c);
+  border-radius: 10px;
+  padding: 9px 18px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 3px 10px rgba(14, 56, 44, 0.18);
+  text-decoration: none;
+}
+
+.btn-prenatal-primary:hover {
+  background: var(--med-forest-light, #185241);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(14, 56, 44, 0.25);
+  color: #ffffff !important;
+}
+
+.btn-prenatal-primary i {
+  font-size: 1.05rem;
+}
+
+.btn-prenatal-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff;
+  color: var(--med-forest, #0e382c);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+
+.btn-prenatal-action:hover {
+  background: #f8fafc;
+  border-color: var(--med-forest, #0e382c);
+  color: var(--med-forest, #0e382c);
+  transform: translateY(-1px);
+}
+
+.btn-prenatal-action i {
+  font-size: 1rem;
+  color: #64748b;
+}
+
+.btn-prenatal-action:hover i {
+  color: var(--med-forest, #0e382c);
+}
+
+/* REFINED SEGMENTED TAB BAR */
+.prenatal-tabs-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 5px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.prenatal-tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.prenatal-tab-item i {
+  font-size: 1.1rem;
+  color: #64748b;
+  transition: color 0.2s ease;
+}
+
+.prenatal-tab-item:hover {
+  color: var(--med-forest, #0e382c);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.prenatal-tab-item:hover i {
+  color: var(--med-forest, #0e382c);
+}
+
+.prenatal-tab-item.active {
+  background: var(--med-forest, #0e382c);
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(14, 56, 44, 0.18);
+}
+
+.prenatal-tab-item.active i {
+  color: #4ade80 !important; /* bright mint green icon on dark green background */
+}
+
+/* FILTER & SEARCH CARD */
+.prenatal-filter-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  box-shadow: 0 2px 10px rgba(14, 56, 44, 0.03);
+}
+
+.prenatal-filter-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.prenatal-search-input-wrap {
+  position: relative;
+  min-width: 260px;
+  flex: 1;
+  max-width: 360px;
+}
+
+.prenatal-search-input-wrap .search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.95rem;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.prenatal-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px 0 36px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: #1e293b;
+  transition: all 0.2s ease;
+}
+
+.prenatal-search-input:focus {
+  background: #ffffff;
+  border-color: var(--med-forest, #0e382c);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.1);
+}
+
+.prenatal-status-pills {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.prenatal-status-pill-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+  margin: 0;
+}
+
+.prenatal-status-pill-label:hover {
+  color: var(--med-forest, #0e382c);
+}
+
+.prenatal-status-pill-input:checked + .prenatal-status-pill-label {
+  background: #ffffff;
+  color: var(--med-forest, #0e382c);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.prenatal-export-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prenatal-export-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-right: 4px;
+}
+
+.btn-prenatal-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-prenatal-export:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* TABLE ENHANCEMENTS */
+.prenatal-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(14, 56, 44, 0.03);
+}
+
+.prenatal-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+}
+
+.prenatal-table thead th {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.prenatal-table thead th i {
+  margin-right: 5px;
+  font-size: 0.95rem;
+  color: #64748b;
+  vertical-align: -1px;
+}
+
+.prenatal-table tbody td {
+  padding: 13px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  color: #1e293b;
+}
+
+.prenatal-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.prenatal-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+.prenatal-table tbody tr.row-highrisk td {
+  background: #fff8f8;
+}
+
+.prenatal-table tbody tr.row-highrisk:hover td {
+  background: #fef2f2;
+}
+
+.prenatal-table tbody tr.row-overdue td {
+  background: #fffbf5;
+}
+
+.prenatal-table tbody tr.row-overdue:hover td {
+  background: #fff7ed;
+}
+
+/* ACTIONS BUTTON */
+.btn-prenatal-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--med-forest, #0e382c);
+  background: #ffffff;
+  border: 1.5px solid var(--med-forest, #0e382c);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-prenatal-view:hover {
+  background: var(--med-forest, #0e382c);
+  color: #ffffff;
+  box-shadow: 0 3px 8px rgba(14, 56, 44, 0.18);
+}
+
+.btn-prenatal-view i {
+  font-size: 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .prenatal-header-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .prenatal-header-actions {
+    width: 100%;
+  }
+  .prenatal-filter-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ================================================================
+   BHIS Health Reports & FHSIS Table Styling
+   ================================================================ */
+
+.report-preview {
+  background: #ffffff;
+  border-radius: 8px;
+  overflow: auto;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.report-table {
+  width: 100%;
+  font-size: 0.8rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.report-table thead tr {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.report-table th {
+  padding: 10px 14px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid #0d2818;
+  white-space: nowrap;
+}
+
+.report-table td {
+  padding: 9px 14px;
+  font-size: 0.8rem;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.report-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.report-table tbody tr:hover {
+  background: #f0fdf4;
+}
+
+/* ================================================================
+   BHIS High-Contrast Typography & Filter Select System
+   ================================================================ */
+
+.prenatal-filter-select {
+  height: 38px;
+  padding: 0 32px 0 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #1e293b;
+  background-color: #f8fafc;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  max-width: 240px;
+  flex: 0 0 auto;
+}
+
+.prenatal-filter-select:hover {
+  border-color: #94a3b8;
+  background-color: #ffffff;
+}
+
+.prenatal-filter-select:focus {
+  border-color: var(--med-forest, #0e382c);
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.12);
+  background-color: #ffffff;
+}
+
+/* HIGH-CONTRAST STATUS BADGES */
+.badge-overdue {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border: 1px solid #fca5a5 !important;
+  font-weight: 700 !important;
+  font-size: 0.78rem !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  letter-spacing: 0.02em !important;
+}
+
+.badge-scheduled {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border: 1px solid #bae6fd !important;
+  font-weight: 700 !important;
+  font-size: 0.78rem !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  letter-spacing: 0.02em !important;
+}
+
+.badge-administered, .badge-given {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  border: 1px solid #86efac !important;
+  font-weight: 700 !important;
+  font-size: 0.78rem !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  letter-spacing: 0.02em !important;
+}
+
+.badge-due {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid #fcd34d !important;
+  font-weight: 700 !important;
+  font-size: 0.78rem !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  letter-spacing: 0.02em !important;
+}
+
+.badge-high-risk {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border: 1px solid #fecdd3 !important;
+  font-weight: 700 !important;
+  font-size: 0.78rem !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  letter-spacing: 0.02em !important;
+}
+
+/* ROW OVERRIDES FOR CRISP CONTRAST */
+.prenatal-table tbody tr.row-overdue td {
+  background: #fff8f8 !important;
+}
+
+.prenatal-table tbody tr.row-overdue:hover td {
+  background: #fee2e2 !important;
+}
+
+.prenatal-table tbody tr.row-scheduled td {
+  background: #f8fbff !important;
+}
+
+.prenatal-table tbody tr.row-scheduled:hover td {
+  background: #e0f2fe !important;
+}
+
+/* HIGH-CONTRAST TABLE HEADERS */
+.prenatal-table thead th {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  font-size: 0.80rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  padding: 13px 16px !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+}
+
+.prenatal-table thead th i {
+  color: #0e382c !important;
+  font-size: 1.05rem !important;
+  margin-right: 6px !important;
+  vertical-align: -1px;
+}
+
+.prenatal-table tbody td {
+  padding: 13px 16px !important;
+  font-size: 0.88rem !important;
+  color: #1e293b !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  vertical-align: middle !important;
+}
+
+/* ================================================================
+   SCHEDULE CONFIGURATION & VERIFIER STYLING
+   ================================================================ */
+
+.config-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 22px 26px;
+  margin-bottom: 22px;
+  box-shadow: 0 2px 10px rgba(14, 56, 44, 0.03);
+}
+
+.config-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.config-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.config-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e8f5e9;
+  color: var(--med-forest, #0e382c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.config-title-group h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.config-title-group p {
+  font-size: 0.80rem;
+  color: #64748b;
+  margin: 3px 0 0;
+}
+
+/* INTERACTIVE CLINIC DAY CHIPS */
+.clinic-day-grid {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.clinic-day-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.clinic-day-chip:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.clinic-day-chip.active {
+  background: var(--med-forest, #0e382c) !important;
+  color: #ffffff !important;
+  border-color: var(--med-forest, #0e382c) !important;
+  box-shadow: 0 2px 8px rgba(14, 56, 44, 0.2) !important;
+}
+
+.clinic-day-chip.active i {
+  color: #4ade80 !important;
+}
+
+/* CONFIG INPUTS */
+.config-input-group {
+  position: relative;
+  max-width: 200px;
+}
+
+.config-input-number {
+  width: 100%;
+  height: 40px;
+  padding: 0 48px 0 14px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.90rem;
+  font-weight: 700;
+  color: #0f172a;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.config-input-number:focus {
+  background: #ffffff;
+  border-color: var(--med-forest, #0e382c);
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.12);
+}
+
+.config-input-unit {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+  pointer-events: none;
+}
+
+/* PRESET CHIPS IN CALCULATOR */
+.calc-preset-chip {
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.calc-preset-chip:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* ==========================================================================
+   BHIS HEALTH - MY PROFILE & PERSONNEL CREDENTIALS
+   ========================================================================== */
+
+.profile-page-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 992px) {
+  .profile-page-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Staff Identity Card */
+.profile-staff-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.profile-card-banner {
+  height: 90px;
+  background: linear-gradient(135deg, #0e382c 0%, #165342 100%);
+  position: relative;
+}
+
+.profile-avatar-container {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  margin: -52px auto 14px auto;
+}
+
+.profile-avatar-wrapper {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 4px solid #ffffff;
+  background: linear-gradient(135deg, #0e382c, #1e293b);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #ffffff;
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.4rem;
+  font-weight: 800;
+  user-select: none;
+}
+
+.profile-avatar-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-camera-badge {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #0e382c;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+}
+
+.profile-camera-badge:hover {
+  background: #10b981;
+  transform: scale(1.08);
+}
+
+.profile-identity-body {
+  padding: 0 24px 24px 24px;
+  text-align: center;
+}
+
+.profile-staff-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px 0;
+}
+
+.profile-station-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 6px;
+}
+
+.profile-photo-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.btn-profile-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 0.80rem;
+  font-weight: 600;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-profile-upload:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.btn-profile-remove {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fff5f5;
+}
+
+.btn-profile-remove:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+}
+
+/* Metadata List */
+.profile-info-list {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.profile-info-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 10px;
+}
+
+.profile-info-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0e382c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.profile-info-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-info-label {
+  font-size: 0.70rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.profile-info-val {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  word-break: break-all;
+}
+
+/* Modern Form Input Wrapper */
+.profile-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.profile-input-icon {
+  position: absolute;
+  left: 14px;
+  color: #64748b;
+  font-size: 1.1rem;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-input-field {
+  width: 100%;
+  height: 42px;
+  padding: 0 42px 0 40px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.90rem;
+  font-weight: 600;
+  color: #0f172a;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.profile-input-field:focus {
+  border-color: #0e382c;
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.12);
+}
+
+.profile-eye-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 1.15rem;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.profile-eye-toggle:hover {
+  color: #0e382c;
+}
+
+.profile-security-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-top: 14px;
+}
+
+.profile-hint-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.profile-hint-item i {
+  color: #10b981;
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   GLOBAL MODAL CLOSE ('X') BUTTON & DIALOG STANDARDS
+   ========================================================================== */
+
+.modal-close {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.modal-close:hover {
+  color: #ffffff !important;
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+  transform: scale(1.06);
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.25);
+}
+
+.modal-close i {
+  font-size: 1.15rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.modal-floating-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 50;
+}
+
+/* ==========================================================================
+   MIDWIFE OPERATIONS GUIDE & SUPER ADMIN SUPPORT DESK
+   ========================================================================== */
+
+.med-guide-section {
+  background: #ffffff;
+  border: 1px solid var(--med-card-border);
+  border-radius: 20px;
+  padding: 24px 28px;
+  box-shadow: var(--med-card-shadow);
+  margin-top: 24px;
+}
+
+.med-guide-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 16px;
+}
+
+.med-guide-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #0284c7;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  margin-bottom: 6px;
+}
+
+.med-guide-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 4px 0;
+  font-family: 'Plus Jakarta Sans', var(--med-font-sans);
+}
+
+.med-guide-sub {
+  font-size: 0.83rem;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.med-guide-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 22px;
+}
+
+@media (max-width: 1024px) {
+  .med-guide-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.med-guide-actions-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.med-guide-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.med-guide-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+.med-action-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.med-action-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  transition: all 0.2s ease;
+}
+
+.med-action-box:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+  transform: translateY(-2px);
+}
+
+.med-action-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.med-action-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.med-action-text strong {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.med-action-text span {
+  display: block;
+  font-size: 0.74rem;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.med-guide-contact-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.med-admin-contact-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 14px;
+}
+
+.med-admin-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.med-admin-avatar-bubble {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #0e382c;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(14,56,44,0.2);
+}
+
+.med-admin-contact-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.med-admin-contact-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0e382c;
+  margin-top: 1px;
+}
+
+.med-admin-contact-facility {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.med-admin-channels-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.med-channel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.79rem;
+}
+
+.med-channel-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #e0f2fe;
+  color: #0369a1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.med-channel-label {
+  font-weight: 600;
+  color: #64748b;
+  margin-right: 4px;
+}
+
+.med-channel-val {
+  font-weight: 700;
+  color: #0f172a;
+  text-decoration: none;
+}
+
+.med-superadmin-verify-notice {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 14px;
+}
+
+.med-verify-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #0e382c;
+  margin-bottom: 6px;
+}
+
+.med-verify-desc {
+  font-size: 0.75rem;
+  color: #475569;
+  margin: 0 0 12px 0;
+  line-height: 1.4;
+}
+
+.med-verify-input-wrap {
+  display: flex;
+  gap: 8px;
+}

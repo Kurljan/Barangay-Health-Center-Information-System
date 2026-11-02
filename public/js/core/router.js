@@ -84,6 +84,9 @@ const Router = {
     if (!session) {
       document.getElementById('app-shell').style.display = 'none';
       document.getElementById('login-page').style.display = 'flex';
+      if (window.Auth && window.Auth.applyApiFlags) {
+        window.Auth.applyApiFlags().catch(() => {});
+      }
       return;
     }
 

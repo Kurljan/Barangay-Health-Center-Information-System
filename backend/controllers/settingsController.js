@@ -77,6 +77,7 @@ async function getSettings(req, res) {
       });
     } else {
       // Public / non-admin safe view (no secrets)
+      const activeConfig = await getActiveConfig();
       res.json({
         settings: {
           barangayName: settings.barangayName,
@@ -84,11 +85,11 @@ async function getSettings(req, res) {
           healthCenterName: settings.healthCenterName,
           address: settings.address,
           contact: settings.contact,
-          googleAuthEnabled: settings.googleAuthEnabled !== false,
-          emailEnabled: settings.emailEnabled !== false,
-          smsEnabled: Boolean(settings.smsEnabled),
-          reCaptchaEnabled: Boolean(settings.reCaptchaEnabled && (settings.reCaptchaSiteKey || process.env.RECAPTCHA_SITE_KEY) && (settings.reCaptchaSecretKey || process.env.RECAPTCHA_SECRET_KEY)),
-          reCaptchaSiteKey: settings.reCaptchaEnabled ? (settings.reCaptchaSiteKey || process.env.RECAPTCHA_SITE_KEY || '') : '',
+          googleAuthEnabled: activeConfig.google.enabled,
+          emailEnabled: activeConfig.email.enabled,
+          smsEnabled: activeConfig.sms.enabled,
+          reCaptchaEnabled: activeConfig.reCaptcha.enabled,
+          reCaptchaSiteKey: activeConfig.reCaptcha.enabled ? (activeConfig.reCaptcha.siteKey || '') : '',
         }
       });
     }
