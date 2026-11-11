@@ -2,6 +2,45 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+// Fast in-memory auth user cache to avoid hitting MongoDB Atlas on every parallel API call
+const USER_CACHE_TTL_MS = 30 * 1000; // 30 seconds
+const userAuthCache = new Map(); // userId -> { user, expiresAt }
+const inFlightUserLookups = new Map(); // userId -> Promise
+
+function invalidateUserAuthCache(userId) {
+  if (!userId) {
+    userAuthCache.clear();
+    return;
+  }
+  userAuthCache.delete(String(userId));
+}
+
+async function getCachedAuthUser(userId) {
+  const key = String(userId);
+  const now = Date.now();
+  const cached = userAuthCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.user;
+  }
+  if (inFlightUserLookups.has(key)) {
+    return inFlightUserLookups.get(key);
+  }
+  const lookupPromise = User.findById(key).select('-passwordHash').lean()
+    .then(user => {
+      if (user) {
+        userAuthCache.set(key, { user, expiresAt: Date.now() + USER_CACHE_TTL_MS });
+      } else {
+        userAuthCache.delete(key);
+      }
+      return user;
+    })
+    .finally(() => {
+      inFlightUserLookups.delete(key);
+    });
+  inFlightUserLookups.set(key, lookupPromise);
+  return lookupPromise;
+}
+
 /*
  protectRoute — Verifies the JWT token in the Authorization header.
  Attaches the decoded user to req.user.
@@ -16,7 +55,7 @@ const protectRoute = async (req, res, next) => {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
-    const user = await User.findById(decoded.id).select('-passwordHash');
+    const user = await getCachedAuthUser(decoded.id);
     if (!user) {
       return res.status(401).json({ error: 'User no longer exists.' });
     }
@@ -26,16 +65,16 @@ const protectRoute = async (req, res, next) => {
 
     req.user = user;
 
-    // Track user active presence (throttled to at most once per 60 seconds)
+    // Track user active presence (throttled to at most once per 60 seconds, non-blocking)
     const now = Date.now();
     const lastActiveTime = user.lastActive ? new Date(user.lastActive).getTime() : 0;
     if (!user.isOnline || (now - lastActiveTime > 60000)) {
-      User.updateOne(
-        { _id: user._id },
-        { $set: { isOnline: true, lastActive: new Date() } }
-      ).catch(() => {});
       user.isOnline = true;
       user.lastActive = new Date();
+      User.updateOne(
+        { _id: user._id },
+        { $set: { isOnline: true, lastActive: user.lastActive } }
+      ).catch(() => {});
     }
 
     next();
@@ -84,4 +123,4 @@ const optionalAuth = (req, res, next) => {
   next();
 };
 
-module.exports = { protectRoute, requireRole, optionalAuth };
+module.exports = { protectRoute, requireRole, optionalAuth, invalidateUserAuthCache };

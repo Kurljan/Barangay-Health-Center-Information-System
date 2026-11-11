@@ -134,7 +134,7 @@ async function sendNewAccountEmail({ to, name }) {
   }
 
   const { transport, config } = mailerResult;
-  const loginUrl = `${config.appUrl || 'http://localhost:3000'}/app.html`;
+  const loginUrl = `${config.appUrl || 'http://localhost:3000'}/staff/login`;
 
   console.log(`\n======================================================`);
   console.log(`📋 [BHIS NEW ACCOUNT CREATED]`);
@@ -214,10 +214,217 @@ async function testSmtpConnection(customConfig) {
   return { success: true, message: `SMTP connection to ${config.host}:${config.port} succeeded!` };
 }
 
+/**
+ * Send OTP to Super Admin (maxismad63@gmail.com) for changing environment variables
+ */
+async function sendSuperAdminEnvOtp({ to, otp }) {
+  const cleanTo = (to || process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
+  const mailerResult = await getMailer();
+
+  console.log(`\n======================================================`);
+  console.log(`🔐 [SUPER ADMIN ENV CHANGE OTP]`);
+  console.log(`   Recipient : ${cleanTo}`);
+  console.log(`   OTP Code  : ${otp}`);
+  console.log(`======================================================\n`);
+
+  if (mailerResult.disabled || mailerResult.unconfigured) {
+    return { messageId: 'simulated-dev', simulated: true };
+  }
+
+  const { transport, config } = mailerResult;
+  const subject = `BHIS Security Alert — Environment Change OTP: ${otp}`;
+  const text = `Hello Super Admin,
+
+An environment configuration change was requested on the Barangay Health Information System.
+
+Your one-time verification code (OTP) is:
+${otp}
+
+This code expires in 10 minutes. Enter this code on the website to authorize the environment variable update.
+
+Barangay Health Information System`;
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;color:#1e293b;line-height:1.6;border:1px solid #e2e8f0;border-radius:12px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <h2 style="color:#0e382c;font-size:18px;margin:0;">BHIS — Security Alert</h2>
+      </div>
+      <p style="margin-bottom:12px;">Hello <strong>Super Administrator</strong>,</p>
+      <p style="margin-bottom:16px;">An update to the system <strong>environment variables &amp; API credentials</strong> was initiated on the website.</p>
+      
+      <div style="background:#f0fdf4;border:2px dashed #0e382c;border-radius:10px;padding:20px;text-align:center;margin:20px 0;">
+        <div style="font-size:12px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Your One-Time Verification OTP</div>
+        <span style="font-family:monospace;font-size:36px;font-weight:800;letter-spacing:8px;color:#0e382c;">${otp}</span>
+        <div style="font-size:12px;color:#64748b;margin-top:8px;">Valid for 10 minutes · Single-use only</div>
+      </div>
+
+      <p style="color:#64748b;font-size:13px;line-height:1.5;">
+        Enter this verification code on the Settings page to approve and apply the environment variable modifications. If you did not initiate this change, check system audit logs immediately.
+      </p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;">
+      <p style="color:#94a3b8;font-size:11px;margin:0;">
+        Barangay Health Information System — Super Admin Security Desk
+      </p>
+    </div>
+  `;
+
+  return transport.sendMail({
+    from: config.from || `"BHIS Security" <${config.user}>`,
+    to: cleanTo,
+    replyTo: config.user,
+    subject,
+    text,
+    html,
+  });
+}
+
+/**
+ * Send Approval Request to Super Admin (maxismad63@gmail.com) when another admin wants to change env
+ */
+async function sendSuperAdminApprovalRequest({ to, admin, confirmationCode, approvalUrl, changeSummary }) {
+  const cleanTo = (to || process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
+  const mailerResult = await getMailer();
+
+  console.log(`\n======================================================`);
+  console.log(`🚨 [SUPER ADMIN APPROVAL REQUEST FOR ENV CHANGE]`);
+  console.log(`   Recipient        : ${cleanTo}`);
+  console.log(`   Requested By     : ${admin.name} (@${admin.username}, ${admin.email})`);
+  console.log(`   Confirmation Code: ${confirmationCode}`);
+  console.log(`   Approval URL     : ${approvalUrl}`);
+  console.log(`======================================================\n`);
+
+  if (mailerResult.disabled || mailerResult.unconfigured) {
+    return { messageId: 'simulated-dev', simulated: true };
+  }
+
+  const { transport, config } = mailerResult;
+  const subject = `BHIS Security Alert — Environment Change Request by Admin @${admin.username} (Code: ${confirmationCode})`;
+  const text = `Hello Super Admin,
+
+Administrator ${admin.name} (@${admin.username}, ${admin.email}) has requested to change the system environment variables & API settings.
+
+Confirmation Code: ${confirmationCode}
+
+Changes requested:
+${changeSummary || 'API credentials / Environment configuration update'}
+
+Direct Confirmation Link:
+${approvalUrl}
+
+To approve this change, you can click the direct link above, or provide the confirmation code. The requesting admin will be notified once you confirm.
+
+Barangay Health Information System`;
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1e293b;line-height:1.6;border:1px solid #e2e8f0;border-radius:12px;">
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
+        <strong style="color:#1d4ed8;font-size:14px;">🛡️ Super Admin Environment Authorization Alert</strong>
+      </div>
+      <p style="margin-bottom:12px;">Hello <strong>Super Administrator</strong>,</p>
+      <p style="margin-bottom:14px;">
+        Administrator <strong>${admin.name}</strong> (<code>@${admin.username}</code> &bull; <a href="mailto:${admin.email}">${admin.email}</a>) has submitted a request to modify the system environment variables and API configuration on the website.
+      </p>
+
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 18px;margin:16px 0;">
+        <div style="font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:6px;">Summary of Requested Changes:</div>
+        <div style="font-size:13px;color:#0f172a;font-family:monospace;white-space:pre-wrap;background:#ffffff;padding:10px;border-radius:6px;border:1px solid #cbd5e1;">${changeSummary || 'API credentials / Environment configuration update'}</div>
+      </div>
+
+      <div style="background:#f0fdf4;border:2px solid #0e382c;border-radius:10px;padding:20px;text-align:center;margin:20px 0;">
+        <div style="font-size:12px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Confirmation Code</div>
+        <div style="font-family:monospace;font-size:36px;font-weight:800;letter-spacing:8px;color:#0e382c;margin:6px 0;">${confirmationCode}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:4px;">Provide this code or click the direct approval button below</div>
+        <div style="margin-top:16px;">
+          <a href="${approvalUrl}" style="display:inline-block;padding:12px 28px;background:#0e382c;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:14px;">
+            Approve Environment Changes
+          </a>
+        </div>
+      </div>
+
+      <p style="color:#64748b;font-size:13px;line-height:1.5;">
+        After you confirm this request, the environment variables will be updated and <strong>${admin.name}</strong> (${admin.email}) will be automatically notified via email that their change has been approved.
+      </p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;">
+      <p style="color:#94a3b8;font-size:11px;margin:0;">
+        Barangay Health Information System — Super Admin Security Desk
+      </p>
+    </div>
+  `;
+
+  return transport.sendMail({
+    from: config.from || `"BHIS Security" <${config.user}>`,
+    to: cleanTo,
+    replyTo: config.user,
+    subject,
+    text,
+    html,
+  });
+}
+
+/**
+ * Send notification to the requesting admin that their environment change has been approved
+ */
+async function sendAdminApprovalNotification({ to, adminName, approvedBy }) {
+  if (!to || !to.includes('@')) return;
+  const cleanTo = to.trim().toLowerCase();
+  const mailerResult = await getMailer();
+
+  console.log(`\n======================================================`);
+  console.log(`✅ [ADMIN NOTIFICATION: ENV CHANGE APPROVED]`);
+  console.log(`   Recipient  : ${cleanTo}`);
+  console.log(`   Approved By: ${approvedBy}`);
+  console.log(`======================================================\n`);
+
+  if (mailerResult.disabled || mailerResult.unconfigured) {
+    return { messageId: 'simulated-dev', simulated: true };
+  }
+
+  const { transport, config } = mailerResult;
+  const subject = 'BHIS Notification — Your Environment Change Request Has Been Approved';
+  const text = `Hello ${adminName || 'Admin'},
+
+Your request to update the system environment variables and API configuration has been approved and confirmed by the Super Administrator (${approvedBy || 'maxismad63@gmail.com'}).
+
+The updated configuration is now active across the system.
+
+Barangay Health Information System`;
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;color:#1e293b;line-height:1.6;border:1px solid #e2e8f0;border-radius:12px;">
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
+        <strong style="color:#15803d;font-size:14px;">✅ Environment Change Request Approved</strong>
+      </div>
+      <p style="margin-bottom:12px;">Hello <strong>${adminName || 'Admin'}</strong>,</p>
+      <p style="margin-bottom:14px;">
+        Your request to update the system environment variables and API configuration has been <strong>confirmed and approved</strong> by the Super Administrator (<code>${approvedBy || 'maxismad63@gmail.com'}</code>).
+      </p>
+      <p style="margin-bottom:18px;color:#334155;">
+        The changes have been applied to the system and are now active.
+      </p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;">
+      <p style="color:#94a3b8;font-size:11px;margin:0;">
+        Barangay Health Information System &mdash; Automated Notification
+      </p>
+    </div>
+  `;
+
+  return transport.sendMail({
+    from: config.from || `"BHIS System" <${config.user}>`,
+    to: cleanTo,
+    replyTo: config.user,
+    subject,
+    text,
+    html,
+  });
+}
+
 module.exports = {
   getMailer,
   maskEmail,
   sendOtpEmail,
   sendNewAccountEmail,
   testSmtpConnection,
+  sendSuperAdminEnvOtp,
+  sendSuperAdminApprovalRequest,
+  sendAdminApprovalNotification,
 };

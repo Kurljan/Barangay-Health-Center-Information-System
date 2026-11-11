@@ -53,4 +53,7 @@ childSchema.virtual('fullName').get(function() {
 childSchema.set('toJSON', { virtuals: true });
 childSchema.set('toObject', { virtuals: true });
 
+childSchema.index({ archived: 1, createdAt: -1 });
+childSchema.index({ name: 1 });
+
 module.exports = mongoose.model('Child', childSchema);

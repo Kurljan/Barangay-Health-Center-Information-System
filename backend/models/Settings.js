@@ -34,6 +34,14 @@ const settingsSchema = new mongoose.Schema({
   reCaptchaEnabled:   { type: Boolean, default: false },
   reCaptchaSiteKey:   { type: String, default: '' },
   reCaptchaSecretKey: { type: String, default: '' },
+
+  // Google Calendar & Tasks Automated Sync Integration
+  googleCalendarEnabled:      { type: Boolean, default: true },
+  googleCalendarId:           { type: String, default: 'primary' },
+  googleCalendarClientId:     { type: String, default: '' },
+  googleCalendarClientSecret: { type: String, default: '' },
+  googleCalendarRefreshToken: { type: String, default: '' },
+  googleCalendarAccessToken:  { type: String, default: '' },
 }, { timestamps: true });
 
 // Only ever one settings document in the collection (singleton pattern)

@@ -8,8 +8,10 @@
 // ── Global API feature flags (loaded on page init) ──────────────
 window.BHIS_API_FLAGS = {
   emailEnabled: true,   // default optimistic; overwritten by applyApiFlags()
+  smsEnabled: true,
   googleEnabled: true,
   reCaptchaEnabled: false,
+  googleCalendarEnabled: true,
 };
 
 const Auth = {
@@ -47,18 +49,23 @@ const Auth = {
       }
 
       const emailEnabled     = s ? (s.emailEnabled !== false) : true;
+      const smsEnabled       = s ? (s.smsEnabled !== false) : true;
       const googleEnabled    = s ? (s.googleAuthEnabled !== false) : true;
       const reCaptchaEnabled = Boolean(s && s.reCaptchaEnabled && s.reCaptchaSiteKey);
+      const googleCalendarEnabled = s ? (s.googleCalendarEnabled !== false) : true;
 
       window.BHIS_API_FLAGS.emailEnabled     = emailEnabled;
+      window.BHIS_API_FLAGS.smsEnabled       = smsEnabled;
       window.BHIS_API_FLAGS.googleEnabled    = googleEnabled;
       window.BHIS_API_FLAGS.reCaptchaEnabled = reCaptchaEnabled;
+      window.BHIS_API_FLAGS.googleCalendarEnabled = googleCalendarEnabled;
 
       // ── Forgot Password link ─────────────────────────────────
       const forgotLink = document.getElementById('forgot-pw-link');
+      const canResetPw = emailEnabled || smsEnabled;
       if (forgotLink) {
-        forgotLink.style.display       = emailEnabled ? '' : 'none';
-        forgotLink.style.pointerEvents = emailEnabled ? '' : 'none';
+        forgotLink.style.display       = canResetPw ? '' : 'none';
+        forgotLink.style.pointerEvents = canResetPw ? '' : 'none';
       }
 
       // ── Google Sign-In button + separator ────────────────────
@@ -383,11 +390,17 @@ const Auth = {
         return;
       }
 
-      await Promise.all([
-        Pages.getSettings ? Pages.getSettings().catch(e => console.warn(e)) : Promise.resolve(),
-        Router.reloadVaccines().catch(e => console.warn(e))
-      ]);
-      Router.navigate(Auth.defaultRoute(data.user.role));
+      // Refresh settings & vaccines non-blocking in background so dashboard opens immediately
+      if (Pages.getSettings) Pages.getSettings().catch(e => console.warn(e));
+      Router.reloadVaccines().catch(e => console.warn(e));
+
+      const redirectUrl = sessionStorage.getItem('bhis_redirect_after_login');
+      if (redirectUrl) {
+        sessionStorage.removeItem('bhis_redirect_after_login');
+        Router.navigate(redirectUrl.replace(/^\/+/, ''));
+      } else {
+        Router.navigate(Auth.defaultRoute(data.user.role));
+      }
     } catch (err) {
       // Reset reCAPTCHA challenge on failed login attempt
       if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
@@ -695,11 +708,16 @@ const Auth = {
   showForgotPasswordModal(e) {
     if (e) e.preventDefault();
 
-    // Guard: block if email API is disabled by admin
-    if (window.BHIS_API_FLAGS && !window.BHIS_API_FLAGS.emailEnabled) {
-      UI.toast('Forgot Password is unavailable — email notifications are currently disabled by the administrator.', 'error');
+    const emailEnabled = window.BHIS_API_FLAGS ? (window.BHIS_API_FLAGS.emailEnabled !== false) : true;
+    const smsEnabled = window.BHIS_API_FLAGS ? (window.BHIS_API_FLAGS.smsEnabled !== false) : true;
+
+    // Guard: block only if both email and SMS APIs are disabled by admin
+    if (!emailEnabled && !smsEnabled) {
+      UI.toast('Forgot Password is unavailable — both Email and SMS notifications are currently disabled by the administrator.', 'error');
       return;
     }
+
+    const defaultChannel = smsEnabled ? 'sms' : 'email';
 
     document.getElementById('forgot-pw-overlay')?.remove();
 
@@ -709,27 +727,60 @@ const Auth = {
 
     overlay.innerHTML = `
       <div class="forgot-pw-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
           <h3 style="font-size:1.25rem; font-weight:800; color:#0f172a; margin:0;">Reset Your Password</h3>
           <button type="button" onclick="document.getElementById('forgot-pw-overlay').remove()" style="background:none; border:none; font-size:1.4rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
         </div>
 
-        <!-- STEP 1: Enter Username or Email -->
+        <!-- STEP 1: Choose SMS or Email & Enter Account Info -->
         <div id="fp-step-1">
-          <p style="font-size:0.85rem; color:#64748b; line-height:1.5; margin-bottom:18px;">
-            Enter your username or registered Gmail address. We will send a 6-digit One-Time Password (OTP) to reset your password.
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#f1f5f9; padding:5px; border-radius:10px; margin-bottom:16px;">
+            <button
+              type="button"
+              id="fp-tab-sms"
+              onclick="Auth.switchForgotChannel('sms')"
+              ${!smsEnabled ? 'disabled title="SMS API is disabled in Settings"' : ''}
+              style="border:none; border-radius:8px; padding:9px 10px; font-size:0.82rem; font-weight:700; cursor:${smsEnabled ? 'pointer' : 'not-allowed'}; display:flex; align-items:center; justify-content:center; gap:6px; transition:all 0.18s; ${defaultChannel === 'sms' ? 'background:#0e382c; color:#ffffff; box-shadow:0 2px 6px rgba(14,56,44,0.18);' : 'background:transparent; color:#475569;'}"
+            >
+              <i class="ph-bold ph-device-mobile"></i> Via SMS (Mobile)
+            </button>
+            <button
+              type="button"
+              id="fp-tab-email"
+              onclick="Auth.switchForgotChannel('email')"
+              ${!emailEnabled ? 'disabled title="Email API is disabled in Settings"' : ''}
+              style="border:none; border-radius:8px; padding:9px 10px; font-size:0.82rem; font-weight:700; cursor:${emailEnabled ? 'pointer' : 'not-allowed'}; display:flex; align-items:center; justify-content:center; gap:6px; transition:all 0.18s; ${defaultChannel === 'email' ? 'background:#0e382c; color:#ffffff; box-shadow:0 2px 6px rgba(14,56,44,0.18);' : 'background:transparent; color:#475569;'}"
+            >
+              <i class="ph-bold ph-envelope-simple"></i> Via Gmail OTP
+            </button>
+          </div>
+
+          <input type="hidden" id="fp-channel" value="${defaultChannel}">
+
+          <p id="fp-step1-desc" style="font-size:0.84rem; color:#64748b; line-height:1.5; margin-bottom:16px;">
+            ${defaultChannel === 'sms'
+              ? 'Enter your username and mobile number. We will text a 6-digit One-Time Password (OTP) via SMS to reset your password.'
+              : 'Enter your username or registered Gmail address. We will send a 6-digit One-Time Password (OTP) to reset your password.'}
           </p>
 
           <form onsubmit="Auth.sendForgotPasswordOtp(event)" novalidate>
             <div class="form-group">
-              <label for="fp-identifier">Username or Gmail</label>
-              <input type="text" id="fp-identifier" class="form-control" placeholder="e.g. username or user@gmail.com" required>
+              <label id="fp-identifier-label" for="fp-identifier">${defaultChannel === 'sms' ? 'Username (or Registered Email)' : 'Username or Gmail'}</label>
+              <input type="text" id="fp-identifier" class="form-control" placeholder="${defaultChannel === 'sms' ? 'e.g. admin or midwife' : 'e.g. username or user@gmail.com'}" required>
+            </div>
+
+            <div class="form-group" id="fp-phone-group" style="display:${defaultChannel === 'sms' ? 'block' : 'none'};">
+              <label for="fp-phone">Mobile Number (for SMS OTP)</label>
+              <input type="tel" id="fp-phone" class="form-control" placeholder="e.g. 09972839222" inputmode="tel">
+              <small style="display:block; margin-top:4px; font-size:0.75rem; color:#64748b;">
+                Enter your 11-digit Philippine mobile number (Smart / Globe / DITO).
+              </small>
             </div>
 
             <div id="fp-err-1" class="alert alert-danger" style="display:none; font-size:0.82rem; padding:8px 12px; margin-bottom:14px;"></div>
 
             <button type="submit" class="btn btn-dark btn-full" id="fp-btn-1" style="padding:10px 16px;">
-              Send Verification OTP
+              ${defaultChannel === 'sms' ? 'Send SMS Verification OTP' : 'Send Email Verification OTP'}
             </button>
           </form>
         </div>
@@ -737,9 +788,9 @@ const Auth = {
         <!-- STEP 2: Enter OTP only -->
         <div id="fp-step-2" style="display:none;">
           <p style="font-size:0.85rem; color:#64748b; line-height:1.5; margin-bottom:8px;">
-            We sent a 6-digit OTP code to <strong id="fp-masked-email" style="color:#0f172a;"></strong>.
+            We sent a 6-digit OTP code via <span id="fp-sent-via-label" style="font-weight:700; color:#0e382c;">SMS</span> to <strong id="fp-masked-email" style="color:#0f172a;"></strong>.
           </p>
-          <p style="font-size:0.82rem; color:#64748b; margin-bottom:18px;">Enter the code below to verify your identity first.</p>
+          <p style="font-size:0.82rem; color:#64748b; margin-bottom:18px;">Enter the 6-digit code below to verify your identity first.</p>
 
           <form onsubmit="Auth.submitVerifyOtp(event)" novalidate>
             <input type="hidden" id="fp-user-id">
@@ -813,52 +864,117 @@ const Auth = {
     document.body.appendChild(overlay);
   },
 
+  switchForgotChannel(channel) {
+    const chInput = document.getElementById('fp-channel');
+    if (chInput) chInput.value = channel;
+
+    const tabSms = document.getElementById('fp-tab-sms');
+    const tabEmail = document.getElementById('fp-tab-email');
+    const descEl = document.getElementById('fp-step1-desc');
+    const labelEl = document.getElementById('fp-identifier-label');
+    const idInput = document.getElementById('fp-identifier');
+    const phoneGroup = document.getElementById('fp-phone-group');
+    const btn1 = document.getElementById('fp-btn-1');
+    const errEl = document.getElementById('fp-err-1');
+
+    if (errEl) errEl.style.display = 'none';
+
+    if (channel === 'sms') {
+      if (tabSms) {
+        tabSms.style.background = '#0e382c';
+        tabSms.style.color = '#ffffff';
+        tabSms.style.boxShadow = '0 2px 6px rgba(14,56,44,0.18)';
+      }
+      if (tabEmail) {
+        tabEmail.style.background = 'transparent';
+        tabEmail.style.color = '#475569';
+        tabEmail.style.boxShadow = 'none';
+      }
+      if (descEl) descEl.textContent = 'Enter your username and mobile number. We will text a 6-digit One-Time Password (OTP) via SMS to reset your password.';
+      if (labelEl) labelEl.textContent = 'Username (or Registered Email)';
+      if (idInput) idInput.placeholder = 'e.g. admin or midwife';
+      if (phoneGroup) phoneGroup.style.display = 'block';
+      if (btn1) btn1.textContent = 'Send SMS Verification OTP';
+    } else {
+      if (tabEmail) {
+        tabEmail.style.background = '#0e382c';
+        tabEmail.style.color = '#ffffff';
+        tabEmail.style.boxShadow = '0 2px 6px rgba(14,56,44,0.18)';
+      }
+      if (tabSms) {
+        tabSms.style.background = 'transparent';
+        tabSms.style.color = '#475569';
+        tabSms.style.boxShadow = 'none';
+      }
+      if (descEl) descEl.textContent = 'Enter your username or registered Gmail address. We will send a 6-digit One-Time Password (OTP) to reset your password.';
+      if (labelEl) labelEl.textContent = 'Username or Gmail';
+      if (idInput) idInput.placeholder = 'e.g. username or user@gmail.com';
+      if (phoneGroup) phoneGroup.style.display = 'none';
+      if (btn1) btn1.textContent = 'Send Email Verification OTP';
+    }
+  },
+
   async sendForgotPasswordOtp(e) {
     e.preventDefault();
+    const channel = document.getElementById('fp-channel')?.value || 'email';
     const identifier = document.getElementById('fp-identifier')?.value.trim();
+    const phone = document.getElementById('fp-phone')?.value.trim() || '';
     const errEl = document.getElementById('fp-err-1');
     const btn = document.getElementById('fp-btn-1');
 
     if (errEl) errEl.style.display = 'none';
 
-    if (!identifier) {
+    if (!identifier && !phone) {
       if (errEl) {
-        errEl.textContent = 'Please enter your username or Gmail.';
+        errEl.textContent = channel === 'sms'
+          ? 'Please enter your username and mobile number.'
+          : 'Please enter your username or Gmail.';
         errEl.style.display = 'block';
       }
       return;
     }
 
-    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Sending OTP...'; }
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> ${channel === 'sms' ? 'Sending SMS OTP...' : 'Sending Email OTP...'}`;
+    }
 
     try {
-      const res = await API.post('/auth/forgot-password-otp/send', { identifier });
+      const res = await API.post('/auth/forgot-password-otp/send', { identifier, channel, phone });
 
       document.getElementById('fp-step-1').style.display = 'none';
       document.getElementById('fp-step-2').style.display = 'block';
-      document.getElementById('fp-user-id').value = res.userId;      const maskEl = document.getElementById('fp-masked-email');
-      if (maskEl) maskEl.textContent = res.email;
+      document.getElementById('fp-user-id').value = res.userId;
+      const maskEl = document.getElementById('fp-masked-email');
+      if (maskEl) maskEl.textContent = res.target || res.email;
+      const viaEl = document.getElementById('fp-sent-via-label');
+      if (viaEl) viaEl.textContent = (res.channel === 'sms' || channel === 'sms') ? 'SMS' : 'Gmail';
 
-      UI.toast(res.message || 'OTP sent to your Gmail!', 'success');
+      UI.toast(res.message || (channel === 'sms' ? 'OTP sent via SMS!' : 'OTP sent to your Gmail!'), 'success');
     } catch (err) {
       if (errEl) {
         errEl.textContent = err.message || 'Failed to send reset OTP.';
         errEl.style.display = 'block';
       }
-      if (btn) { btn.disabled = false; btn.textContent = 'Send Verification OTP'; }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = channel === 'sms' ? 'Send SMS Verification OTP' : 'Send Email Verification OTP';
+      }
     }
   },
 
   async resendForgotPasswordOtp() {
+    const channel = document.getElementById('fp-channel')?.value || 'email';
     const identifier = document.getElementById('fp-identifier')?.value.trim();
+    const phone = document.getElementById('fp-phone')?.value.trim() || '';
     const btn = document.getElementById('fp-resend-btn');
 
-    if (!identifier) return;
+    if (!identifier && !phone) return;
     if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
 
     try {
-      await API.post('/auth/forgot-password-otp/send', { identifier });
-      UI.toast('New OTP sent to your Gmail!', 'success');
+      await API.post('/auth/forgot-password-otp/send', { identifier, channel, phone });
+      UI.toast(channel === 'sms' ? 'New OTP sent via SMS!' : 'New OTP sent to your Gmail!', 'success');
       let countdown = 60;
       if (btn) {
         btn.textContent = `Wait ${countdown}s`;
@@ -884,6 +1000,7 @@ const Auth = {
     e.preventDefault();
     const userId = document.getElementById('fp-user-id')?.value;
     const otp = document.getElementById('fp-otp-code')?.value.trim();
+    const channel = document.getElementById('fp-channel')?.value || 'email';
     const errEl = document.getElementById('fp-err-2');
     const btn = document.getElementById('fp-btn-2');
 
@@ -897,7 +1014,7 @@ const Auth = {
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Verifying...'; }
 
     try {
-      const res = await API.post('/auth/forgot-password-otp/verify-otp', { userId, otp });
+      const res = await API.post('/auth/forgot-password-otp/verify-otp', { userId, otp, channel });
 
       // Store the short-lived reset token then advance to Step 3
       document.getElementById('fp-reset-token').value = res.resetToken;
@@ -1013,7 +1130,7 @@ const Auth = {
   cancelForceChange() {
     Auth.clearSession();
     document.getElementById('force-pw-overlay')?.remove();
-    document.getElementById('login-page').style.display = 'flex';
+    Router.navigate('staff/login');
     const btn = document.getElementById('login-btn');
     if (btn) { btn.disabled = false; btn.innerHTML = 'Sign In'; }
   },
@@ -1040,7 +1157,7 @@ const Auth = {
         btn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
       }
 
-      window.location.hash = '';
+      Router.navigate('staff/login');
 
       // Refresh public API flags and ensure reCAPTCHA widget is ready on login card
       Auth.applyApiFlags(true).catch(() => {});
@@ -1063,7 +1180,7 @@ const Auth = {
 
     if (!token || !uid) {
       UI.toast('Invalid password reset link.', 'error');
-      window.location.hash = '';
+      Router.navigate('staff/login');
       return;
     }
 
@@ -1092,7 +1209,7 @@ const Auth = {
           <div id="reset-error" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
           <button type="submit" class="btn btn-dark" id="reset-btn" style="width:100%;padding:11px;">Update Password</button>
         </form>
-        <button type="button" class="btn btn-outline" style="width:100%;margin-top:10px;" onclick="window.location.hash='';document.getElementById('force-pw-overlay').remove()">Cancel</button>
+        <button type="button" class="btn btn-outline" style="width:100%;margin-top:10px;" onclick="Router.navigate('staff/login');document.getElementById('force-pw-overlay').remove()">Cancel</button>
       </div>
     `;
     document.body.appendChild(overlay);
@@ -1114,7 +1231,7 @@ const Auth = {
 
       document.getElementById('force-pw-overlay')?.remove();
       UI.toast('Password reset successfully! You can now sign in.', 'success');
-      window.location.hash = ''; // Back to login page
+      Router.navigate('staff/login');
     } catch (err) {
       errEl.textContent = err.message || 'Error saving password. Link may have expired.';
       errEl.style.display = 'block';

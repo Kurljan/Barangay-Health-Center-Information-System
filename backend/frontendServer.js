@@ -47,6 +47,14 @@ function createFrontendApp(apiPort = 5001) {
     req.pipe(proxyReq, { end: true });
   });
 
+  // Normalize double/multiple slashes at the start of paths, e.g. //admin-reports -> /admin-reports
+  app.use((req, res, next) => {
+    if (req.url && req.url.startsWith('//')) {
+      req.url = req.url.replace(/^\/+/, '/');
+    }
+    next();
+  });
+
   // Explicit route for Citizen Landing Page
   app.get('/', (req, res) => {
     res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
@@ -55,7 +63,17 @@ function createFrontendApp(apiPort = 5001) {
     res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
   });
 
-  // Explicit route for Health Staff Portal
+  // Explicit route for Health Staff Homepage / Landing Page
+  app.get(['/staff', '/staff/', '/staff/index.html'], (req, res) => {
+    res.sendFile(path.join(FRONTEND_DIR, 'staff.html'));
+  });
+
+  // Explicit route for Health Staff Sign-in / Login Page
+  app.get(['/staff/login', '/login'], (req, res) => {
+    res.sendFile(path.join(FRONTEND_DIR, 'app.html'));
+  });
+
+  // Explicit route for Health Staff Portal (legacy compatibility)
   app.get('/app.html', (req, res) => {
     res.sendFile(path.join(FRONTEND_DIR, 'app.html'));
   });
@@ -83,7 +101,8 @@ if (require.main === module) {
   const server = frontendApp.listen(FRONTEND_PORT, () => {
     console.log(`   💻 Frontend static server running at: http://localhost:${FRONTEND_PORT}`);
     console.log(`   🚀 Citizen portal:                   http://localhost:${FRONTEND_PORT}`);
-    console.log(`   🩺 Staff portal:                     http://localhost:${FRONTEND_PORT}/app.html`);
+    console.log(`   🩺 Staff landing page:               http://localhost:${FRONTEND_PORT}/staff`);
+    console.log(`   🔐 Staff sign-in:                    http://localhost:${FRONTEND_PORT}/staff/login`);
     console.log(`   🔗 Forwarding API calls to:          http://127.0.0.1:${API_PORT}/api`);
   });
 

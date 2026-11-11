@@ -268,7 +268,7 @@ body {
 
 .med-row-top {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-columns: minmax(310px, 340px) minmax(0, 1fr);
   gap: 14px;
   margin-bottom: 20px;
   align-items: stretch;
@@ -806,13 +806,14 @@ body {
 }
 
 .med-billing-bottom-row {
-  display: grid;
-  grid-template-columns: 1fr 140px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: 16px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid rgba(220, 235, 226, 0.7);
-  align-items: center;
+  flex-wrap: wrap;
 }
 
 .med-billing-avatar-row {
@@ -2500,3 +2501,635 @@ body {
   display: flex;
   gap: 8px;
 }
+
+/* ==========================================================================
+   MATERNAL HEALTH CARE FORMS & AUTO-CATEGORIZATION (DONEZO CLINICAL SYSTEM)
+   ========================================================================== */
+
+.maternal-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 16px;
+  gap: 14px;
+}
+
+.maternal-modal-header-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.maternal-modal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #0e382c;
+  background: #dcf2e6;
+  border: 1px solid #bbf7d0;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  margin-bottom: 6px;
+}
+
+.maternal-modal-pill i {
+  font-size: 0.9rem;
+  color: #10b981;
+}
+
+.maternal-modal-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0e382c;
+  margin: 0 0 4px 0;
+  line-height: 1.25;
+  letter-spacing: -0.2px;
+}
+
+.maternal-modal-sub {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.maternal-form-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.maternal-form-card:focus-within {
+  border-color: #cbd5e1;
+  box-shadow: 0 3px 12px rgba(14, 56, 44, 0.06);
+}
+
+.maternal-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.maternal-card-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.maternal-card-title i {
+  font-size: 1.05rem;
+  color: #0e382c;
+}
+
+.maternal-card-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.maternal-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #475569;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.maternal-label span.req {
+  color: #ef4444;
+  margin-left: 2px;
+}
+
+.maternal-label-wrapper {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  margin-bottom: 6px;
+}
+
+.maternal-name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .maternal-name-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Remove spinner arrows from number inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.maternal-input {
+  width: 100%;
+  height: 42px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #0f172a;
+  background: #f8fafc;
+  transition: all 0.18s ease;
+  box-sizing: border-box;
+}
+
+.maternal-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #0e382c;
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.12);
+}
+
+.maternal-input::placeholder {
+  color: #94a3b8;
+}
+
+.maternal-select {
+  width: 100%;
+  height: 42px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0 36px 0 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #0f172a;
+  background: #f8fafc url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 12px center/16px;
+  appearance: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-sizing: border-box;
+}
+
+.maternal-select:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: #0e382c;
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.12);
+}
+
+.maternal-textarea {
+  width: 100%;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #0f172a;
+  background: #f8fafc;
+  transition: all 0.18s ease;
+  box-sizing: border-box;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.maternal-textarea:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #0e382c;
+  box-shadow: 0 0 0 3px rgba(14, 56, 44, 0.12);
+}
+
+.maternal-na-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 1px 7px;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.2;
+  transition: all 0.15s ease;
+}
+
+.maternal-na-pill:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.maternal-na-pill input[type="checkbox"] {
+  width: 12px;
+  height: 12px;
+  accent-color: #0e382c;
+  margin: 0;
+  cursor: pointer;
+}
+
+.maternal-age-sort-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-top: 10px;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  line-height: 1.35;
+}
+
+.maternal-age-sort-pill i {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.maternal-sort-neutral {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+}
+
+.maternal-sort-neutral i {
+  color: #94a3b8;
+}
+
+.maternal-sort-warning {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.12);
+}
+
+.maternal-sort-warning i {
+  color: #f59e0b;
+}
+
+.maternal-sort-caution {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.12);
+}
+
+.maternal-sort-caution i {
+  color: #3b82f6;
+}
+
+.maternal-sort-success {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.12);
+}
+
+.maternal-sort-success i {
+  color: #10b981;
+}
+
+.btn-maternal-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #0e382c;
+  color: #ffffff !important;
+  border: 1px solid #0e382c;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(14, 56, 44, 0.18);
+  text-decoration: none;
+}
+
+.btn-maternal-primary:hover {
+  background: #185241;
+  border-color: #185241;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(14, 56, 44, 0.26);
+}
+
+.btn-maternal-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-decoration: none;
+}
+
+.btn-maternal-cancel:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* ==========================================================================
+   CHILD IMMUNIZATION & REGISTRATION CLINICAL DESIGN
+   ========================================================================== */
+
+/* Child 4-column name row */
+.child-name-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1.15fr 0.7fr;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+@media (max-width: 768px) {
+  .child-name-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .child-name-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Clinical Sex Toggle Group */
+.clinical-sex-toggle-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.clinical-sex-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  margin: 0;
+  padding: 0 14px;
+}
+
+.clinical-sex-card input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+
+.clinical-sex-card .sex-icon {
+  font-size: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.clinical-sex-card .sex-label-text {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.01em;
+}
+
+.clinical-sex-card:hover {
+  border-color: #94a3b8;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+/* Male Selected */
+.clinical-sex-card.male-card.selected,
+.clinical-sex-card#rc-sex-male-label.selected,
+.clinical-sex-card#ec-sex-male-label.selected {
+  background: #eff6ff !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 1px #3b82f6, 0 2px 8px rgba(59, 130, 246, 0.15) !important;
+}
+.clinical-sex-card.male-card.selected .sex-icon,
+.clinical-sex-card#rc-sex-male-label.selected .sex-icon,
+.clinical-sex-card#ec-sex-male-label.selected .sex-icon {
+  color: #2563eb !important;
+  transform: scale(1.15);
+}
+.clinical-sex-card.male-card.selected .sex-label-text,
+.clinical-sex-card#rc-sex-male-label.selected .sex-label-text,
+.clinical-sex-card#ec-sex-male-label.selected .sex-label-text {
+  color: #1d4ed8 !important;
+  font-weight: 700 !important;
+}
+
+/* Female Selected */
+.clinical-sex-card.female-card.selected,
+.clinical-sex-card#rc-sex-female-label.selected,
+.clinical-sex-card#ec-sex-female-label.selected {
+  background: #fdf2f8 !important;
+  border-color: #ec4899 !important;
+  box-shadow: 0 0 0 1px #ec4899, 0 2px 8px rgba(236, 72, 153, 0.15) !important;
+}
+.clinical-sex-card.female-card.selected .sex-icon,
+.clinical-sex-card#rc-sex-female-label.selected .sex-icon,
+.clinical-sex-card#ec-sex-female-label.selected .sex-icon {
+  color: #db2777 !important;
+  transform: scale(1.15);
+}
+.clinical-sex-card.female-card.selected .sex-label-text,
+.clinical-sex-card#rc-sex-female-label.selected .sex-label-text,
+.clinical-sex-card#ec-sex-female-label.selected .sex-label-text {
+  color: #be185d !important;
+  font-weight: 700 !important;
+}
+
+/* Mother Source Switcher */
+.child-source-switcher {
+  display: inline-flex;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.child-source-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.child-source-tab:hover {
+  color: #0e382c;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.child-source-tab.active {
+  background: #0e382c !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(14, 56, 44, 0.2);
+}
+
+/* Search Bar Wrapper */
+.child-search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.child-search-wrapper .search-leading-icon {
+  position: absolute;
+  left: 14px;
+  font-size: 1.05rem;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.child-search-wrapper .child-search-input {
+  width: 100%;
+  height: 42px;
+  padding-left: 40px;
+  padding-right: 38px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: #0f172a;
+  transition: all 0.15s ease;
+}
+
+.child-search-wrapper .child-search-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.child-search-wrapper .child-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.child-search-wrapper .search-clear-btn {
+  position: absolute;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.child-search-wrapper .search-clear-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Full Name Preview Banner */
+.child-name-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f0fdf4;
+  border: 1.5px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.83rem;
+  color: #166534;
+  margin-top: 10px;
+}
+
+/* Linked Mother Info Card */
+.child-linked-mother-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f0fdf4;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  margin-bottom: 4px;
+  font-size: 0.84rem;
+  color: #065f46;
+}
+
+/* Manual Mode Info Banner */
+.child-manual-mode-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #eff6ff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+  color: #1e40af;
+  line-height: 1.45;
+}
+
+.child-manual-mode-banner i {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+

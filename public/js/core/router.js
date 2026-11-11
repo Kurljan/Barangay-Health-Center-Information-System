@@ -1,14 +1,16 @@
 'use strict';
 /* ================================================================
    BHIS — Barangay Health Information System
-   router.js — Hash-based SPA Router & Route Dispatcher
+   router.js — Clean Path & SPA Route Dispatcher
    ================================================================ */
 
 const Router = {
   currentRoute: null,
+  pendingExport: null,
 
   init() {
-    // 1. Immediately bind routing & render initial view with zero blocking wait
+    // 1. Immediately bind HTML5 history and legacy hash listeners
+    window.addEventListener('popstate', () => this.resolve());
     window.addEventListener('hashchange', () => this.resolve());
     this.resolve();
 
@@ -57,31 +59,98 @@ const Router = {
     }
   },
 
-  navigate(route) {
-    const target = '#/' + route;
-    if (window.location.hash === target) {
+  navigate(route, query = '') {
+    if (!route) route = '';
+    let cleanRoute = String(route).replace(/^[#/]+/, '');
+    if (cleanRoute === 'login') {
+      cleanRoute = 'staff/login';
+    }
+    const qStr = query ? (query.startsWith('?') ? query : '?' + query) : '';
+    const targetPath = '/' + cleanRoute + qStr;
+
+    // Use HTML5 pushState to update URL cleanly without hash
+    if ((window.location.pathname + window.location.search) === targetPath && !window.location.hash) {
       this.resolve();
     } else {
-      window.location.hash = target;
+      if (window.history && window.history.pushState) {
+        window.history.pushState(null, '', targetPath);
+      } else {
+        window.location.hash = '#/' + cleanRoute;
+      }
+      this.resolve();
     }
   },
 
   resolve() {
-    const hashParts = (window.location.hash.replace('#/', '') || '').split('?');
-    const route = hashParts[0];
-    const qs = hashParts[1] || '';
+    // 1. Check for legacy hash routes (e.g. #/admin-dashboard or #admin-dashboard)
+    let hashRoute = '';
+    let hashQs = '';
+    if (window.location.hash) {
+      const hashClean = window.location.hash.replace(/^#\/?/, '');
+      const hParts = hashClean.split('?');
+      hashRoute = hParts[0] || '';
+      hashQs = hParts[1] || '';
+    }
 
-    // Allow unauthenticated reset password page
-    if (route === 'reset-password') {
+    // 2. Parse current pathname
+    let rawPath = window.location.pathname || '';
+    // Strip leading multiple slashes (e.g. //admin-reports/generate/pdf) and trailing slashes
+    let path = rawPath.replace(/^\/+/, '').replace(/\/+$/, '');
+
+    // Allow typo alias from prompt: "dmin-reports" -> "admin-reports"
+    if (path.startsWith('dmin-reports')) {
+      path = 'admin-reports' + path.slice('dmin-reports'.length);
+    }
+
+    // If legacy hash was present and on /app.html or /, modernize address bar
+    if (hashRoute && (path === '' || path === 'app.html')) {
+      path = hashRoute;
+      if (window.history && window.history.replaceState) {
+        const newSearch = window.location.search
+          ? window.location.search + (hashQs ? '&' + hashQs : '')
+          : (hashQs ? '?' + hashQs : '');
+        window.history.replaceState(null, '', '/' + path + newSearch);
+      }
+    }
+
+    const searchParams = window.location.search
+      ? window.location.search.substring(1)
+      : (hashQs || '');
+
+    // 3. Check direct report generation pattern:
+    // e.g. admin-reports/generate/pdf, admin-reports/generate/excel, admin-reports/generate/exel, admin-reports/generate/csv
+    const genMatch = path.match(/^(admin-reports|midwife-reports)\/generate\/(pdf|excel|exel|csv)$/i);
+    if (genMatch) {
+      path = genMatch[1].toLowerCase();
+      let fmt = genMatch[2].toLowerCase();
+      if (fmt === 'exel') fmt = 'excel';
+      this.pendingExport = { route: path, format: fmt };
+    }
+
+    // 4. Allow unauthenticated reset password page
+    if (path === 'reset-password' || hashRoute === 'reset-password') {
       document.getElementById('app-shell').style.display = 'none';
       document.getElementById('login-page').style.display = 'none';
-      Auth.renderResetPasswordPage(qs);
+      Auth.renderResetPasswordPage(searchParams);
+      return;
+    }
+
+    // 5. Redirect /staff or /staff/ to staff.html if currently in app.html
+    if (path === 'staff' || path === 'staff/index.html') {
+      window.location.href = '/staff';
       return;
     }
 
     const session = Auth.getSession();
+    const isLoginRoute = (path === 'staff/login' || path === 'login');
 
     if (!session) {
+      // Remember where the user was trying to navigate
+      if (path && !isLoginRoute && path !== 'app.html') {
+        try {
+          sessionStorage.setItem('bhis_redirect_after_login', window.location.pathname + window.location.search);
+        } catch (e) {}
+      }
       document.getElementById('app-shell').style.display = 'none';
       document.getElementById('login-page').style.display = 'flex';
       if (window.Auth && window.Auth.applyApiFlags) {
@@ -90,10 +159,19 @@ const Router = {
       return;
     }
 
+    // If already logged in and visiting login route, redirect to default dashboard
+    if (isLoginRoute) {
+      const def = Auth.defaultRoute(session.role);
+      this.navigate(def);
+      return;
+    }
+
     Auth.touch();
 
-    const target = route || Auth.defaultRoute(session.role);
+    // Resolve target route
+    const target = (path && path !== 'app.html') ? path : Auth.defaultRoute(session.role);
     const allowed = ROUTES[target];
+
     if (!allowed || !allowed.includes(session.role)) {
       this.navigate(Auth.defaultRoute(session.role));
       return;
@@ -105,6 +183,17 @@ const Router = {
 
     UI.renderSidebar(session);
     this._render(target, session);
+
+    // Auto-trigger export if requested via /generate/:format route
+    if (this.pendingExport && this.pendingExport.route === target) {
+      const exportInfo = this.pendingExport;
+      this.pendingExport = null;
+      setTimeout(() => {
+        if (window.Pages && window.Pages.autoGenerateAndExport) {
+          window.Pages.autoGenerateAndExport(exportInfo.format, target);
+        }
+      }, 350);
+    }
   },
 
   _render(route, session) {

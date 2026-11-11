@@ -4,6 +4,7 @@ const User = require('../models/User');
 const OtpToken = require('../models/OtpToken');
 const { sendNewAccountEmail } = require('../utils/mailer');
 const { createAuditLog } = require('../middleware/audit');
+const { invalidateUserAuthCache } = require('../middleware/auth');
 const { escapeRegex } = require('../utils/regexHelper');
 
 /**
@@ -21,12 +22,15 @@ async function getUsers(req, res) {
       filter.$or = [{ name: re }, { username: re }, { email: re }];
     }
 
-    const total = await User.countDocuments(filter);
-    const users = await User.find(filter)
-      .select('-passwordHash')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const [total, users] = await Promise.all([
+      User.countDocuments(filter),
+      User.find(filter)
+        .select('-passwordHash')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean()
+    ]);
 
     res.json({ users, total, page: Number(page), pages: Math.ceil(total / limit) });
   } catch (err) {
@@ -111,8 +115,9 @@ async function updateUser(req, res) {
       { new: true, runValidators: true, select: '-passwordHash' }
     );
     if (!user) return res.status(404).json({ error: 'User not found.' });
+    invalidateUserAuthCache(user._id);
 
-    await createAuditLog({
+    createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,
@@ -141,8 +146,9 @@ async function toggleUserStatus(req, res) {
 
     user.status = user.status === 'Active' ? 'Archived' : 'Active';
     await user.save({ validateBeforeSave: false });
+    invalidateUserAuthCache(user._id);
 
-    await createAuditLog({
+    createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,
@@ -244,8 +250,9 @@ async function deleteUser(req, res) {
     }
 
     await user.deleteOne();
+    invalidateUserAuthCache(user._id);
 
-    await createAuditLog({
+    createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,

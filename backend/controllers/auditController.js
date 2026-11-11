@@ -29,13 +29,40 @@ async function getAuditLogs(req, res) {
       }
     }
 
-    const total = await AuditLog.countDocuments(filter);
-    const logs = await AuditLog.find(filter)
-      .sort({ timestamp: -1 })
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const [total, logs, summaryFacet] = await Promise.all([
+      AuditLog.countDocuments(filter),
+      AuditLog.find(filter)
+        .sort({ timestamp: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean(),
+      AuditLog.aggregate([
+        {
+          $group: {
+            _id: null,
+            totalAll: { $sum: 1 },
+            loginCount: {
+              $sum: { $cond: [{ $in: ['$action', ['login', 'logout']] }, 1, 0] }
+            },
+            clinicalCount: {
+              $sum: { $cond: [{ $in: ['$action', ['create', 'edit', 'update']] }, 1, 0] }
+            },
+            systemCount: {
+              $sum: { $cond: [{ $in: ['$action', ['delete', 'archive', 'export', 'view']] }, 1, 0] }
+            }
+          }
+        }
+      ]).catch(() => [])
+    ]);
 
-    res.json({ logs, total, page: Number(page), pages: Math.ceil(total / limit) });
+    const summary = (summaryFacet && summaryFacet[0]) || {
+      totalAll: total,
+      loginCount: 0,
+      clinicalCount: 0,
+      systemCount: 0
+    };
+
+    res.json({ logs, total, page: Number(page), pages: Math.ceil(total / limit), summary });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

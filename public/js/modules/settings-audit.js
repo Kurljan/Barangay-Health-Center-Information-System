@@ -113,30 +113,19 @@ Object.assign(window.Pages, {
     State.audit._seq = (State.audit._seq || 0) + 1;
     const currentSeq = State.audit._seq;
 
-    // Load full summary counts in parallel if needed
-    let allLogsPromise;
-    if (!State.cache.allAuditLogs) {
-      allLogsPromise = API.get('/audit?limit=300').then(res => {
-        State.cache.allAuditLogs = res.logs || [];
-        return State.cache.allAuditLogs;
-      }).catch(() => []);
-    } else {
-      allLogsPromise = Promise.resolve(State.cache.allAuditLogs);
-    }
-
     let items = [], total = 0, pg = page, totalPages = 1;
-    let allLogs = [];
+    let summary = null;
     try {
-      const [data, allData] = await Promise.all([
-        API.get('/audit?' + params),
-        allLogsPromise
-      ]);
+      const data = await API.get('/audit?' + params);
       if (currentSeq !== State.audit._seq) return;
       items = data.logs || [];
       total = data.total || 0;
       pg = data.page || page;
       totalPages = data.pages || 1;
-      allLogs = allData || [];
+      summary = data.summary || null;
+      if (pg === 1 && (!State.audit.search || !State.audit.search.trim()) && (!State.audit.filterAction || State.audit.filterAction === 'all')) {
+        State.cache.logs = items;
+      }
     } catch (err) {
       if (currentSeq !== State.audit._seq) return;
       el.innerHTML = `
@@ -154,28 +143,11 @@ Object.assign(window.Pages, {
       return;
     }
 
-    // KPI Metrics calculation
-    const totalLogs = total || allLogs.length;
-    const loginCount = allLogs.filter(l => {
-      const a = (l.action || '').toLowerCase();
-      return a === 'login' || a === 'logout';
-    }).length;
-    const clinicalCount = allLogs.filter(l => {
-      const a = (l.action || '').toLowerCase();
-      return ['create', 'edit', 'update'].includes(a);
-    }).length;
-    const systemCount = allLogs.filter(l => {
-      const a = (l.action || '').toLowerCase();
-      return ['delete', 'archive', 'export', 'view'].includes(a);
-    }).length;
-
-    function getInitials(name) {
-      if (!name) return '??';
-      const clean = name.replace(/^@/, '').trim();
-      const parts = clean.split(/\s+/);
-      if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
+    // KPI Metrics calculation (uses fast server-side aggregation summary)
+    const totalLogs = summary ? summary.totalAll : total;
+    const loginCount = summary ? summary.loginCount : items.filter(l => ['login', 'logout'].includes((l.action || '').toLowerCase())).length;
+    const clinicalCount = summary ? summary.clinicalCount : items.filter(l => ['create', 'edit', 'update'].includes((l.action || '').toLowerCase())).length;
+    const systemCount = summary ? summary.systemCount : items.filter(l => ['delete', 'archive', 'export', 'view'].includes((l.action || '').toLowerCase())).length;
 
     const rowsHtml = items.length ? items.map(l => {
       const actionLower = (l.action || '').toLowerCase();
@@ -264,14 +236,9 @@ Object.assign(window.Pages, {
             </div>
           </td>
           <td>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <div style="width:32px;height:32px;border-radius:8px;background:${userTheme.bg};border:1.5px solid ${userTheme.border};color:${userTheme.text};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.78rem;letter-spacing:0.3px;flex-shrink:0;">
-                ${getInitials(l.username)}
-              </div>
-              <span style="font-weight:700;color:#0f172a;font-size:0.86rem;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
-                @${esc(l.username)}
-              </span>
-            </div>
+            <span style="font-weight:700;color:#0f172a;font-size:0.86rem;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
+              @${esc(l.username)}
+            </span>
           </td>
           <td>
             <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;font-size:0.74rem;font-weight:600;background:${userTheme.bg};color:${userTheme.text};border:1px solid ${userTheme.border};">
@@ -873,6 +840,42 @@ Object.assign(window.Pages, {
     }
   },
   async adminSettings(el, session, activeTab = 'general') {
+    // Check if redirected from email approval link (?envApproved=1 or ?confirmEnv=...)
+    const currentParams = (window.location.search || '') + (window.location.hash || '');
+    if (currentParams.includes('envApproved=1')) {
+      UI.toast('Environment change request approved and applied successfully!', 'success');
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    } else if (currentParams.includes('confirmEnv=')) {
+      const matchReq = currentParams.match(/confirmEnv=([^&]+)/);
+      const matchCode = currentParams.match(/code=([^&]+)/);
+      if (matchReq && matchCode) {
+        const reqId = matchReq[1];
+        const confCode = matchCode[1];
+        setTimeout(() => {
+          UI.confirm(
+            'Approve Environment Changes',
+            `Administrator request pending approval with confirmation code: ${confCode}. Do you wish to confirm and apply these changes now?`,
+            async () => {
+              try {
+                const res = await API.post('/settings/confirm-env-request', { requestId: reqId, code: confCode });
+                UI.toast(res.message || 'Environment changes approved and applied!', 'success');
+                if (window.Auth && window.Auth.applyApiFlags) await window.Auth.applyApiFlags(true);
+                if (window.history && window.history.replaceState) {
+                  window.history.replaceState(null, '', window.location.pathname);
+                }
+                Pages.adminSettings(el, session, 'api');
+              } catch (e) {
+                UI.toast('Approval failed: ' + e.message, 'error');
+              }
+            },
+            'warning'
+          );
+        }, 300);
+      }
+    }
+
     let s = {}, cfg = {};
     try {
       const res = await API.get('/settings');
@@ -890,6 +893,7 @@ Object.assign(window.Pages, {
     const isEmailActive = s.emailEnabled !== false;
     const isSmsActive = !!s.smsEnabled;
     const isReCaptchaActive = !!s.reCaptchaEnabled;
+    const isGoogleCalendarActive = s.googleCalendarEnabled !== false;
 
     el.innerHTML = `
       <div class="prenatal-header-wrap">
@@ -1167,9 +1171,175 @@ Object.assign(window.Pages, {
                   </span>
                 </div>
               </div>
+
+              <!-- Quick Google Calendar & Tasks On/Off Integration Row inside Google OAuth Card -->
+              <div style="margin-top:18px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:34px; height:34px; border-radius:8px; background:rgba(13, 148, 136, 0.12); color:#0d9488; display:flex; align-items:center; justify-content:center; font-size:1.1rem;">
+                    <i class="ph-bold ph-calendar-check"></i>
+                  </div>
+                  <div>
+                    <div style="font-size:0.9rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+                      Google Calendar &amp; Tasks Auto-Sync Integration
+                      <span id="badge-gcal-inline-status" class="${isGoogleCalendarActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isGoogleCalendarActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </div>
+                    <div style="font-size:0.77rem; color:var(--text-muted);">
+                      Automatically adds booked Prenatal &amp; Child Immunization schedules to Google Calendar Events and Google Tasks.
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Google Calendar</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-gcal-inline-enabled" ${isGoogleCalendarActive ? 'checked' : ''} onchange="Pages.toggleGoogleCalendarSwitch(this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
             </div>
 
-            <!-- 2. EMAIL & SMTP SERVICE -->
+            <!-- 2. GOOGLE CALENDAR & GOOGLE TASKS AUTOMATED SCHEDULE SYNC API -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(13, 148, 136, 0.12); color:#0d9488;">
+                    <i class="ph-bold ph-calendar-check"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      Google Calendar &amp; Tasks Automated Sync API
+                      <span id="badge-gcal-status" class="${isGoogleCalendarActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isGoogleCalendarActive ? '● Active' : '● Disabled'}
+                      </span>
+                      <span id="badge-gcal-token-status" class="${cfg.googleCalendar?.hasToken ? 'api-badge-active' : 'api-badge-disabled'}" style="font-size:0.72rem;">
+                        ${cfg.googleCalendar?.hasToken ? '✓ OAuth Connected' : '○ Awaiting 1-Click OAuth'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Automatically adds booked Prenatal Check-ups and Child Immunization Schedules directly into Google Calendar Events &amp; Google Tasks.
+                    </p>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Google Calendar</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-gcal-enabled" ${isGoogleCalendarActive ? 'checked' : ''} onchange="Pages.toggleGoogleCalendarSwitch(this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Target Google Calendar ID
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-gcal-id"
+                    value="${esc(s.googleCalendarId || cfg.googleCalendar?.calendarId || 'primary')}"
+                    placeholder="primary or clinic@gmail.com"
+                  >
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Use <code>primary</code> for the connected account's main calendar &amp; default Tasks list.
+                  </span>
+                </div>
+
+                <div class="col-md-8">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Google Calendar &amp; Tasks OAuth Client ID
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-gcal-client-id"
+                    value="${esc(s.googleCalendarClientId || '')}"
+                    placeholder="e.g. 900334273513-xxx.apps.googleusercontent.com"
+                    oninput="Pages.updateEnvPill('pill-gcal-env', this.value, '${esc(cfg.googleCalendar?.envClientIdMasked || cfg.google?.envClientIdMasked || '')}')"
+                  >
+                  <div id="pill-gcal-env" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
+                    <div>
+                      ${cfg.googleCalendar?.isOverridden
+                        ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Google Calendar Credential Active (Overriding .env)</span>`
+                        : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using default from .env: <code>${esc(cfg.googleCalendar?.envClientIdMasked || cfg.google?.envClientIdMasked || 'Configured in .env')}</code></span>`}
+                    </div>
+                    ${cfg.googleCalendar?.isOverridden ? `
+                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreServiceEnv('googleCalendar')" style="padding:3px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#475569;" title="Revert to developer .env default credentials">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Revert to Default .env
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    OAuth 2.0 Access Token (Auto-Filled by 1-Click Connect or Manual)
+                  </label>
+                  <div style="position:relative;">
+                    <input
+                      type="password"
+                      class="form-control"
+                      id="s-gcal-access-token"
+                      value="${esc(s.googleCalendarAccessToken || '')}"
+                      placeholder="${cfg.googleCalendar?.hasAccessToken ? '•••••••••••••••• (Connected — leave blank or click 1-Click OAuth to refresh)' : 'Click 1-Click Connect below or paste OAuth Access Token'}"
+                      style="padding-right:40px;"
+                    >
+                    <button
+                      type="button"
+                      onclick="const p = document.getElementById('s-gcal-access-token'); const i = this.querySelector('i'); if (p.type==='password'){ p.type='text'; i.classList.replace('ph-eye-slash','ph-eye'); }else{ p.type='password'; i.classList.replace('ph-eye','ph-eye-slash'); }"
+                      style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer;"
+                    >
+                      <i class="ph-bold ph-eye-slash"></i>
+                    </button>
+                  </div>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Scopes: <code>calendar.events</code> &amp; <code>tasks</code> for automatic schedule &amp; task creation.
+                  </span>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    OAuth 2.0 Refresh Token / Client Secret (Optional)
+                  </label>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <input
+                      type="password"
+                      class="form-control"
+                      id="s-gcal-refresh-token"
+                      value="${esc(s.googleCalendarRefreshToken || '')}"
+                      placeholder="${cfg.googleCalendar?.hasRefreshToken ? '•••••••• (Refresh Token Set)' : 'Optional Refresh Token'}"
+                    >
+                    <input
+                      type="password"
+                      class="form-control"
+                      id="s-gcal-client-secret"
+                      value="${esc(s.googleCalendarClientSecret || '')}"
+                      placeholder="${cfg.googleCalendar?.hasClientSecret ? '•••••••• (Client Secret Set)' : 'Optional Client Secret'}"
+                    >
+                  </div>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Optional long-lived OAuth2 refresh token &amp; client secret for headless token renewal.
+                  </span>
+                </div>
+              </div>
+
+              <!-- 1-Click Connect & Test Google Calendar + Tasks Action -->
+              <div style="margin-top:20px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
+                <button type="button" class="btn btn-dark" id="btn-connect-gcal" onclick="Pages.connectGoogleCalendarOAuth(event)" style="background:#0d9488; border-color:#0d9488; color:#fff; display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                  <i class="ph-bold ph-google-logo"></i> Connect Google Calendar &amp; Tasks (1-Click OAuth)
+                </button>
+                <button type="button" class="btn btn-outline" id="btn-test-gcal" onclick="Pages.testGoogleCalendarConnection(event)" style="display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-calendar-plus"></i> Send Test Schedule &amp; Task
+                </button>
+                <span id="gcal-test-result" style="font-size:0.84rem;"></span>
+              </div>
+            </div>
+
+            <!-- 3. EMAIL & SMTP SERVICE -->
             <div class="api-section-card">
               <div class="api-section-header">
                 <div class="api-title-group">
@@ -1370,13 +1540,28 @@ Object.assign(window.Pages, {
 
                 <div class="col-md-4">
                   <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
-                    Sender Name
+                    Device ID / Sender Name
                   </label>
-                  <input type="text" class="form-control" id="s-sms-sender" value="${esc(s.smsSenderName || '')}" placeholder="BHIS">
+                  <input type="text" class="form-control" id="s-sms-sender" value="${esc(s.smsSenderName || '')}" placeholder="e.g. 6af286411d68a35498679acf or BHIS">
                   <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
-                    Registered alphanumeric sender identifier.
+                    TextBee Device ID (Smart/Globe/DITO) or Sender ID.
                   </span>
                 </div>
+              </div>
+
+              <!-- Test SMS Delivery Action -->
+              <div style="margin-top:20px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
+                <input
+                  type="text"
+                  class="form-control"
+                  id="s-sms-test-phone"
+                  placeholder="Enter mobile number to test (e.g. 09171234567)"
+                  style="max-width:280px; font-size:0.85rem;"
+                >
+                <button type="button" class="btn btn-outline" id="btn-test-sms" onclick="Pages.testSmsConnection(event)" style="display:inline-flex;align-items:center;gap:6px;">
+                  <i class="ph-bold ph-paper-plane-tilt"></i> Send Test SMS
+                </button>
+                <span id="sms-test-result" style="font-size:0.84rem;"></span>
               </div>
             </div>
 
@@ -1615,6 +1800,15 @@ Object.assign(window.Pages, {
     badge.textContent = isChecked ? '● Active' : '● Disabled';
   },
 
+  toggleGoogleCalendarSwitch(isChecked) {
+    const mainChk = document.getElementById('s-gcal-enabled');
+    const inlineChk = document.getElementById('s-gcal-inline-enabled');
+    if (mainChk) mainChk.checked = isChecked;
+    if (inlineChk) inlineChk.checked = isChecked;
+    Pages.toggleApiBadge('badge-gcal-status', isChecked);
+    Pages.toggleApiBadge('badge-gcal-inline-status', isChecked);
+  },
+
   updateEnvPill(pillId, currentVal, envMasked) {
     const el = document.getElementById(pillId);
     if (!el) return;
@@ -1653,6 +1847,140 @@ Object.assign(window.Pages, {
         resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'SMTP Connection Failed')}</span>`;
       }
       UI.toast('SMTP Test Failed: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async testSmsConnection(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-test-sms');
+    const resultEl = document.getElementById('sms-test-result');
+    const to = document.getElementById('s-sms-test-phone')?.value.trim();
+    const apiKey = document.getElementById('s-sms-apikey')?.value.trim();
+    const senderName = document.getElementById('s-sms-sender')?.value.trim();
+
+    if (!to) {
+      UI.toast('Please enter a recipient mobile number (e.g. 09171234567).', 'warning');
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (resultEl) {
+      resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Sending test SMS...</span>';
+    }
+
+    try {
+      const res = await API.post('/settings/test-sms', { to, apiKey, senderName });
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> ${esc(res.message || 'SMS Sent Successfully!')}</span>`;
+      }
+      UI.toast(res.message || 'Test SMS sent successfully!', 'success');
+    } catch (err) {
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'SMS Test Failed')}</span>`;
+      }
+      UI.toast('SMS Test Failed: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async connectGoogleCalendarOAuth(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-connect-gcal');
+    const resultEl = document.getElementById('gcal-test-result');
+    const customClientId = document.getElementById('s-gcal-client-id')?.value.trim() || document.getElementById('s-google-client-id')?.value.trim() || null;
+
+    if (btn) btn.disabled = true;
+    if (resultEl) {
+      resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Opening Google OAuth authorization...</span>';
+    }
+
+    try {
+      const token = await GoogleCalendar.requestOAuthToken(customClientId);
+      const tokenInput = document.getElementById('s-gcal-access-token');
+      if (tokenInput) tokenInput.value = token;
+      const badge = document.getElementById('badge-gcal-token-status');
+      if (badge) {
+        badge.className = 'api-badge-active';
+        badge.textContent = '✓ OAuth Connected';
+      }
+      if (resultEl) {
+        resultEl.innerHTML = '<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> Connected! All booked schedules will now automatically add to Google Calendar &amp; Tasks.</span>';
+      }
+      UI.toast('Google Calendar & Tasks OAuth connected and saved!', 'success');
+    } catch (err) {
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'OAuth Connection Failed')}</span>`;
+      }
+      UI.toast('Google Calendar OAuth failed: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async testGoogleCalendarConnection(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-test-gcal');
+    const resultEl = document.getElementById('gcal-test-result');
+
+    const calendarId = document.getElementById('s-gcal-id')?.value.trim() || 'primary';
+    const clientId = document.getElementById('s-gcal-client-id')?.value.trim();
+    const clientSecret = document.getElementById('s-gcal-client-secret')?.value.trim();
+    const refreshToken = document.getElementById('s-gcal-refresh-token')?.value.trim();
+    let accessToken = document.getElementById('s-gcal-access-token')?.value.trim() || sessionStorage.getItem('bhis_gcal_access_token') || '';
+
+    if (btn) btn.disabled = true;
+    if (resultEl) {
+      resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Creating test Event &amp; Task in Google Calendar...</span>';
+    }
+
+    try {
+      let res;
+      try {
+        res = await API.post('/settings/test-google-calendar', {
+          calendarId,
+          clientId,
+          clientSecret,
+          refreshToken,
+          accessToken
+        });
+      } catch (firstErr) {
+        // If no token is stored yet, automatically trigger 1-Click OAuth and retry
+        if (firstErr.message && (firstErr.message.includes('OAuth') || firstErr.message.includes('token') || firstErr.message.includes('authorize'))) {
+          const freshToken = await GoogleCalendar.requestOAuthToken(clientId || null);
+          const tokenInput = document.getElementById('s-gcal-access-token');
+          if (tokenInput) tokenInput.value = freshToken;
+          res = await API.post('/settings/test-google-calendar', {
+            calendarId,
+            clientId,
+            clientSecret,
+            refreshToken,
+            accessToken: freshToken
+          });
+        } else {
+          throw firstErr;
+        }
+      }
+
+      const linkHtml = res.eventLink
+        ? ` <a href="${res.eventLink}" target="_blank" rel="noopener noreferrer" style="color:#0d9488;text-decoration:underline;margin-left:6px;">Open Event ↗</a>`
+        : '';
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> ${esc(res.message || 'Test Event & Task created!')}${linkHtml}</span>`;
+      }
+      const badge = document.getElementById('badge-gcal-token-status');
+      if (badge) {
+        badge.className = 'api-badge-active';
+        badge.textContent = '✓ OAuth Connected';
+      }
+      UI.toast(res.message || 'Google Calendar & Tasks test succeeded!', 'success');
+    } catch (err) {
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'Google Calendar Test Failed')}</span>`;
+      }
+      UI.toast('Google Calendar Test Failed: ' + err.message, 'error');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -1722,8 +2050,34 @@ Object.assign(window.Pages, {
       if (rcSiteKey) settings.reCaptchaSiteKey = rcSiteKey.value.trim();
       if (rcSecretKey && rcSecretKey.value.trim()) settings.reCaptchaSecretKey = rcSecretKey.value.trim();
 
+      // Google Calendar & Tasks fields
+      const gcEnabled = document.getElementById('s-gcal-enabled');
+      const gcId = document.getElementById('s-gcal-id');
+      const gcClientId = document.getElementById('s-gcal-client-id');
+      const gcClientSecret = document.getElementById('s-gcal-client-secret');
+      const gcRefreshToken = document.getElementById('s-gcal-refresh-token');
+      const gcAccessToken = document.getElementById('s-gcal-access-token');
+
+      if (gcEnabled) settings.googleCalendarEnabled = gcEnabled.checked;
+      if (gcId) settings.googleCalendarId = gcId.value.trim() || 'primary';
+      if (gcClientId) settings.googleCalendarClientId = gcClientId.value.trim();
+      if (gcClientSecret && gcClientSecret.value.trim()) settings.googleCalendarClientSecret = gcClientSecret.value.trim();
+      if (gcRefreshToken && gcRefreshToken.value.trim()) settings.googleCalendarRefreshToken = gcRefreshToken.value.trim();
+      if (gcAccessToken && gcAccessToken.value.trim()) settings.googleCalendarAccessToken = gcAccessToken.value.trim();
+
       try {
         const res = await API.put('/settings', settings);
+
+        if (res.requiresOtp) {
+          Pages.showEnvOtpModal(settings, '/settings', 'PUT', tabSource);
+          return;
+        }
+
+        if (res.pendingApproval) {
+          Pages.showEnvPendingApprovalModal(res.requestId, res.targetEmail || 'maxismad63@gmail.com');
+          return;
+        }
+
         const saved = res.settings || settings;
         State.cache.settings = saved;
         Store.set(STORAGE.SETTINGS, saved);
@@ -1752,6 +2106,7 @@ Object.assign(window.Pages, {
       email: 'Email & SMTP Service',
       sms: 'SMS Gateway API',
       recaptcha: 'Google reCAPTCHA v2 API',
+      googleCalendar: 'Google Calendar & Tasks Sync API',
       all: 'all API configurations'
     };
     const sName = labels[service] || service;
@@ -1762,6 +2117,17 @@ Object.assign(window.Pages, {
       async () => {
         try {
           const res = await API.post('/settings/restore-env', { service });
+
+          if (res.requiresOtp) {
+            Pages.showEnvOtpModal({ service }, '/settings/restore-env', 'POST', 'api');
+            return;
+          }
+
+          if (res.pendingApproval) {
+            Pages.showEnvPendingApprovalModal(res.requestId, res.targetEmail || 'maxismad63@gmail.com');
+            return;
+          }
+
           UI.toast(res.message || 'System .env default credentials restored!', 'success');
           if (window.Auth && window.Auth.applyApiFlags) {
             await window.Auth.applyApiFlags(true);
@@ -1774,6 +2140,219 @@ Object.assign(window.Pages, {
       },
       'warning'
     );
+  },
+
+  /**
+   * Super Admin OTP Verification Modal for Environment Changes
+   */
+  showEnvOtpModal(payload, endpoint = '/settings', method = 'PUT', tabSource = 'api') {
+    UI.showModal(`
+      <div style="padding:10px 4px;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:64px;height:64px;border-radius:50%;background:#f0fdf4;color:#0e382c;display:inline-flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:12px;border:2px solid #bbf7d0;">
+            <i class="ph-bold ph-shield-check"></i>
+          </div>
+          <h2 style="font-family:'Outfit',sans-serif;font-size:1.35rem;font-weight:800;color:#0f172a;margin:0 0 6px;">Super Admin OTP Verification</h2>
+          <p style="font-size:0.84rem;color:#64748b;margin:0;line-height:1.5;">
+            An environment variable update was initiated. A 6-digit verification code (OTP) was sent to <strong style="color:#0e382c;">maxismad63@gmail.com</strong>.
+          </p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:18px 20px;margin-bottom:20px;">
+          <label style="font-size:0.8rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:8px;">
+            Enter 6-Digit OTP / Security PIN:
+          </label>
+          <input
+            type="text"
+            id="env-otp-input"
+            class="form-control"
+            maxlength="6"
+            placeholder="e.g. 123456"
+            style="font-family:monospace;font-size:1.6rem;font-weight:800;letter-spacing:8px;text-align:center;padding:12px;border-color:#86efac;"
+            autofocus
+            onkeydown="if(event.key==='Enter') Pages.submitEnvOtp()"
+          >
+          <div id="env-otp-error" style="display:none;color:#dc2626;font-size:0.8rem;font-weight:600;margin-top:8px;text-align:center;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="Pages.resendEnvOtp()" style="font-weight:600;color:#475569;">
+            <i class="ph-bold ph-arrow-counter-clockwise"></i> Resend Code
+          </button>
+          <div style="display:flex;gap:10px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="UI.closeModal()" style="font-weight:600;">
+              Cancel
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-env-otp-submit" onclick="Pages.submitEnvOtp()" style="background:#0e382c;border-color:#0e382c;font-weight:700;padding:8px 20px;">
+              <i class="ph-bold ph-check"></i> Verify &amp; Apply
+            </button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    window._pendingEnvChange = { payload, endpoint, method, tabSource };
+    setTimeout(() => {
+      const inp = document.getElementById('env-otp-input');
+      if (inp) inp.focus();
+    }, 150);
+  },
+
+  async resendEnvOtp() {
+    try {
+      const res = await API.post('/settings/request-env-otp');
+      UI.toast(res.message || 'New OTP sent to maxismad63@gmail.com', 'info');
+    } catch (e) {
+      UI.toast('Failed to resend OTP: ' + e.message, 'error');
+    }
+  },
+
+  async submitEnvOtp() {
+    const inp = document.getElementById('env-otp-input');
+    const errEl = document.getElementById('env-otp-error');
+    const btn = document.getElementById('btn-env-otp-submit');
+    const otp = inp ? inp.value.trim() : '';
+    if (!otp) {
+      if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Please enter the 6-digit OTP code.'; }
+      return;
+    }
+    if (btn) btn.disabled = true;
+
+    try {
+      const pending = window._pendingEnvChange || {};
+      const payload = { ...(pending.payload || {}), otp };
+      let res;
+      if (pending.method === 'POST') {
+        res = await API.post(pending.endpoint, payload);
+      } else {
+        res = await API.put(pending.endpoint, payload);
+      }
+
+      UI.closeModal();
+      UI.toast(res.message || 'Environment configuration updated successfully!', 'success');
+      if (window.Auth && window.Auth.applyApiFlags) {
+        await window.Auth.applyApiFlags(true);
+      }
+      const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
+      if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), pending.tabSource || 'api');
+    } catch (err) {
+      if (errEl) { errEl.style.display = 'block'; errEl.textContent = err.message || 'Invalid OTP code.'; }
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  /**
+   * Pending Super Admin Approval Modal for Non-Superadmin changes
+   */
+  showEnvPendingApprovalModal(requestId, targetEmail = 'maxismad63@gmail.com') {
+    UI.showModal(`
+      <div style="padding:10px 4px;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:64px;height:64px;border-radius:50%;background:#eff6ff;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:12px;border:2px solid #bfdbfe;">
+            <i class="ph-bold ph-paper-plane-tilt"></i>
+          </div>
+          <h2 style="font-family:'Outfit',sans-serif;font-size:1.35rem;font-weight:800;color:#0f172a;margin:0 0 6px;">Super Admin Approval Required</h2>
+          <p style="font-size:0.84rem;color:#64748b;margin:0;line-height:1.5;">
+            Only the Super Administrator (<strong style="color:#0f172a;">${targetEmail}</strong>) can authorize changes to system environment variables and API credentials.
+          </p>
+        </div>
+
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:16px 18px;margin-bottom:18px;">
+          <div style="font-size:0.82rem;font-weight:700;color:#1e40af;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+            <i class="ph-bold ph-envelope"></i> Alert Dispatched to ${targetEmail}
+          </div>
+          <p style="font-size:0.77rem;color:#1e3a8a;margin:0;line-height:1.45;">
+            An email containing the confirmation code and one-click authorization link was sent to <strong>${targetEmail}</strong>. Once approved, the changes will apply automatically and you will receive an email notification.
+          </p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 18px;margin-bottom:20px;">
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:8px;">
+            Enter Confirmation Code (if provided by Super Admin):
+          </label>
+          <div style="display:flex;gap:10px;">
+            <input
+              type="text"
+              id="env-confirm-code-input"
+              class="form-control"
+              placeholder="Enter 6-digit confirmation code..."
+              style="font-family:monospace;font-size:1rem;font-weight:700;letter-spacing:2px;text-align:center;"
+              onkeydown="if(event.key==='Enter') Pages.submitEnvConfirmation('${requestId}')"
+            >
+            <button type="button" class="btn btn-primary" onclick="Pages.submitEnvConfirmation('${requestId}')" style="background:#0e382c;border-color:#0e382c;font-weight:700;white-space:nowrap;padding:8px 18px;">
+              <i class="ph-bold ph-check"></i> Confirm
+            </button>
+          </div>
+          <div id="env-confirm-error" style="display:none;color:#dc2626;font-size:0.8rem;font-weight:600;margin-top:8px;"></div>
+        </div>
+
+        <div id="env-pending-status-bar" style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:0.8rem;color:#64748b;padding:8px 0;">
+          <i class="ph-bold ph-spinner spin" style="color:#2563eb;"></i> Waiting for confirmation from ${targetEmail}…
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:14px;border-top:1px solid #e2e8f0;padding-top:14px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="Pages.stopEnvPolling(); UI.closeModal();" style="font-weight:600;">
+            Close &amp; Await Email
+          </button>
+        </div>
+      </div>
+    `);
+
+    Pages.startEnvPolling(requestId);
+  },
+
+  async submitEnvConfirmation(requestId) {
+    const inp = document.getElementById('env-confirm-code-input');
+    const errEl = document.getElementById('env-confirm-error');
+    const code = inp ? inp.value.trim() : '';
+    if (!code) {
+      if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Please enter the confirmation code.'; }
+      return;
+    }
+
+    try {
+      const res = await API.post('/settings/confirm-env-request', { requestId, code });
+      Pages.stopEnvPolling();
+      UI.closeModal();
+      UI.toast(res.message || 'Environment change confirmed and applied!', 'success');
+      if (window.Auth && window.Auth.applyApiFlags) {
+        await window.Auth.applyApiFlags(true);
+      }
+      const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
+      if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), 'api');
+    } catch (err) {
+      if (errEl) { errEl.style.display = 'block'; errEl.textContent = err.message || 'Invalid confirmation code.'; }
+    }
+  },
+
+  startEnvPolling(requestId) {
+    Pages.stopEnvPolling();
+    window._envPollTimer = setInterval(async () => {
+      try {
+        const res = await API.get(`/settings/pending-env-request?requestId=${requestId}`);
+        if (res.status === 'approved') {
+          Pages.stopEnvPolling();
+          const bar = document.getElementById('env-pending-status-bar');
+          if (bar) {
+            bar.innerHTML = '<span style="color:#15803d;font-weight:700;"><i class="ph-bold ph-check-circle" style="font-size:1.1rem;color:#16a34a;"></i> Approved by Super Admin! Changes are active.</span>';
+          }
+          setTimeout(() => {
+            UI.closeModal();
+            UI.toast('Environment changes have been approved and applied!', 'success');
+            if (window.Auth && window.Auth.applyApiFlags) window.Auth.applyApiFlags(true);
+            const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
+            if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), 'api');
+          }, 1500);
+        }
+      } catch (e) {}
+    }, 4000);
+  },
+
+  stopEnvPolling() {
+    if (window._envPollTimer) {
+      clearInterval(window._envPollTimer);
+      window._envPollTimer = null;
+    }
   },
 
   saveDashPrefs(e) {
@@ -1805,13 +2384,16 @@ Object.assign(window.Pages, {
     let roleBadgeClass = 'badge-scheduled';
     let roleIcon = 'ph-first-aid';
     let roleDesc = 'Clinical Midwife · Maternal & EPI Immunization';
+    const isSuperAdmin = (s.role || '').toLowerCase() === 'admin' && (s.email || '').toLowerCase().trim() === 'maxismad63@gmail.com';
     const adminSuffix = (s.id || s._id || s.username || 'ADMIN').toString().replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '7729';
     const adminMasterCode = `BHIS-MASTER-${adminSuffix}-SA01`;
 
     if (s.role === 'Admin') {
       roleBadgeClass = 'badge-high-risk';
       roleIcon = 'ph-shield-star';
-      roleDesc = 'System Administrator · Full System & User Management';
+      roleDesc = isSuperAdmin
+        ? 'Super Administrator · Root Authority & Full System Management'
+        : 'System Administrator · Full System & User Management';
     } else if (s.role === 'BHW') {
       roleBadgeClass = 'badge-administered';
       roleIcon = 'ph-users';
@@ -1925,8 +2507,8 @@ Object.assign(window.Pages, {
           <!-- RIGHT COLUMN: Security & Account Management Cards -->
           <div style="display:flex;flex-direction:column;gap:20px;">
 
-            ${s.role === 'Admin' ? `
-            <!-- SUPER ADMIN MASTER CONTROL CODE & VERIFICATION KEY -->
+            ${isSuperAdmin ? `
+            <!-- SUPER ADMIN MASTER CONTROL CODE & VERIFICATION KEY (EXCLUSIVELY FOR maxismad63@gmail.com) -->
             <div class="config-card" style="margin-bottom:0;border:2px solid #0e382c;background:linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);box-shadow:0 6px 20px rgba(14,56,44,0.08);">
               <div class="config-card-header" style="border-bottom:1px solid #dcfce7;padding-bottom:12px;">
                 <div class="config-header-left">
@@ -2186,6 +2768,14 @@ Object.assign(window.Pages, {
   },
 
   copyMasterCode(code) {
+    const s = (typeof Auth !== 'undefined' && Auth.getSession()) || {};
+    const isSuperAdmin = (s.role || '').toLowerCase() === 'admin' && (s.email || '').toLowerCase().trim() === 'maxismad63@gmail.com';
+    if (!isSuperAdmin) {
+      if (typeof UI !== 'undefined' && UI.toast) {
+        UI.toast('Access Denied: Only the Super Administrator (maxismad63@gmail.com) can obtain or copy this master control code.', 'danger');
+      }
+      return;
+    }
     const c = code || 'BHIS-MASTER-7729-SA01';
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(c).then(() => {

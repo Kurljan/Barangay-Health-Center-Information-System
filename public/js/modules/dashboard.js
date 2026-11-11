@@ -10,31 +10,59 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   // ADMIN DASHBOARD — System & Security Operations with Clinical Services Handoff
   // ──────────────────────────────────────────────────────────────
-  async adminDashboard(el, session) {
-    el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:60px;color:var(--med-text-muted);"><i data-lucide="loader" class="spin"></i> Loading Dashboard…</div></div>';
-    if (window.lucide) lucide.createIcons();
+  async adminDashboard(el, session, _fromCacheRefresh = false) {
+    const hasCachedData = Array.isArray(State.cache.users) && State.cache.users.length > 0 && Array.isArray(State.cache.prenatal);
 
-    let users = [], prenatal = [], children = [], logs = [], settingsData = null;
-    try {
-      const [uRes, pRes, cRes, lRes, sRes] = await Promise.all([
-        API.get('/users?limit=1000').catch(() => ({ users: [] })),
-        API.get('/prenatal?limit=1000').catch(() => ({ records: [] })),
-        API.get('/children?limit=1000').catch(() => ({ records: [] })),
-        API.get('/audit?limit=50').catch(() => ({ logs: [] })),
-        API.get('/settings').catch(() => ({}))
-      ]);
-      users = uRes.users || [];
-      prenatal = (pRes.records || []).filter(p => !p.archived);
-      children = (cRes.records || []).filter(c => !c.archived);
-      logs = lRes.logs || [];
-      settingsData = sRes || {};
+    let users = State.cache.users || [];
+    let prenatal = State.cache.prenatal || [];
+    let children = State.cache.children || [];
+    let logs = State.cache.logs || [];
+    let settingsData = State.cache.fullSettingsResp || { settings: State.cache.settings || {} };
 
-      State.cache.users = users;
-      State.cache.prenatal = prenatal;
-      State.cache.children = children;
-      State.cache.logs = logs;
-    } catch (err) {
-      console.warn('Dashboard data fetch fallback:', err);
+    if (!hasCachedData && !_fromCacheRefresh) {
+      el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:60px;color:var(--med-text-muted);"><i data-lucide="loader" class="spin"></i> Loading Dashboard…</div></div>';
+      if (window.lucide) lucide.createIcons();
+
+      try {
+        const [uRes, pRes, cRes, lRes, sRes] = await Promise.all([
+          API.get('/users?limit=250').catch(() => ({ users: [] })),
+          API.get('/prenatal?limit=250').catch(() => ({ records: [] })),
+          API.get('/children?limit=250').catch(() => ({ records: [] })),
+          API.get('/audit?limit=25').catch(() => ({ logs: [] })),
+          API.get('/settings').catch(() => ({}))
+        ]);
+        users = uRes.users || [];
+        prenatal = (pRes.records || []).filter(p => !p.archived);
+        children = (cRes.records || []).filter(c => !c.archived);
+        logs = lRes.logs || [];
+        settingsData = sRes || {};
+
+        State.cache.users = users;
+        State.cache.prenatal = prenatal;
+        State.cache.children = children;
+        State.cache.logs = logs;
+        State.cache.fullSettingsResp = settingsData;
+      } catch (err) {
+        console.warn('Dashboard data fetch fallback:', err);
+      }
+    } else if (!_fromCacheRefresh) {
+      // Stale-while-revalidate: render cached dashboard immediately, refresh silently in background
+      Promise.all([
+        API.get('/users?limit=250').catch(() => null),
+        API.get('/prenatal?limit=250').catch(() => null),
+        API.get('/children?limit=250').catch(() => null),
+        API.get('/audit?limit=25').catch(() => null),
+        API.get('/settings').catch(() => null)
+      ]).then(([uRes, pRes, cRes, lRes, sRes]) => {
+        if (uRes && uRes.users) State.cache.users = uRes.users;
+        if (pRes && pRes.records) State.cache.prenatal = pRes.records.filter(p => !p.archived);
+        if (cRes && cRes.records) State.cache.children = cRes.records.filter(c => !c.archived);
+        if (lRes && lRes.logs) State.cache.logs = lRes.logs;
+        if (sRes && sRes.settings) State.cache.fullSettingsResp = sRes;
+        if (Router.currentRoute === 'admin-dashboard' && !document.activeElement?.matches('input, select, textarea')) {
+          Pages.adminDashboard(el, session, true);
+        }
+      }).catch(() => {});
     }
 
     // Helper: Relative time formatter
@@ -509,8 +537,8 @@ Object.assign(window.Pages, {
                   <i class="ph-bold ph-first-aid"></i>
                 </div>
                 <div class="med-demo-info">
-                  <div class="med-demo-title">Maternal &amp; Child Health Care Registry</div>
-                  <div class="med-demo-subtitle">${totalPatients} Active Barangay Patients • San Jose Health Center</div>
+                  <div class="med-demo-title">Maternal &amp; Child Health</div>
+                  <div class="med-demo-subtitle">${totalPatients} Active Barangay Patients &bull; San Jose BHS</div>
                 </div>
               </div>
               <button class="med-demo-arrow-btn" aria-label="View Clinical Records">
@@ -579,16 +607,28 @@ Object.assign(window.Pages, {
                 <span class="med-tag-dot"><i class="ph-bold ph-heartbeat"></i></span>
                 <span>Maternal &amp; Child Care</span>
               </div>
-              <div class="med-patient-stat-section">
+              <div class="med-patient-stat-section" style="margin: 10px 0 6px;">
                 <div class="med-patient-label">Barangay Patients</div>
                 <div class="med-patient-val-row">
                   <span class="med-patient-num">${totalPatients}</span>
                   <span class="med-patient-sub">Active Health Registry</span>
                 </div>
               </div>
-              <div class="med-medication-stat-box">
-                <div class="med-stat-label">Immunization Coverage Rate</div>
-                <div class="med-stat-val">${ficRate}% - DOH Benchmark Target</div>
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px;">
+                <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:6px 10px; cursor:pointer;" onclick="Router.navigate('admin-prenatal')">
+                  <div style="font-size:0.68rem; color:#15803d; font-weight:600;">Mothers</div>
+                  <div style="font-size:1.1rem; font-weight:800; color:#0e382c;">${prenatal.length}</div>
+                  <div style="font-size:0.64rem; color:#16a34a;">${highRiskList.length} High-Risk</div>
+                </div>
+                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:6px 10px; cursor:pointer;" onclick="Router.navigate('admin-immunization')">
+                  <div style="font-size:0.68rem; color:#1d4ed8; font-weight:600;">Infants</div>
+                  <div style="font-size:1.1rem; font-weight:800; color:#1e40af;">${children.length}</div>
+                  <div style="font-size:0.64rem; color:#2563eb;">${ficRate}% FIC Rate</div>
+                </div>
+              </div>
+              <div class="med-medication-stat-box" style="margin-top:auto;">
+                <div class="med-stat-label">Immunization Coverage Benchmark</div>
+                <div class="med-stat-val">${ficRate}% Coverage <span style="font-size:0.7rem;font-weight:600;color:#64748b;">(Target: 95%)</span></div>
               </div>
             </div>
 
@@ -600,7 +640,7 @@ Object.assign(window.Pages, {
                   <div class="med-stat-box-left">
                     <div class="med-stat-box-icon"><i class="ph-bold ph-heartbeat"></i></div>
                     <div>
-                      <div class="med-stat-box-title">Blood Pressure Monitoring</div>
+                      <div class="med-stat-box-title">Blood Pressure &amp; Maternal</div>
                       <div class="med-stat-box-val">${prenatal.length} Expecting Mothers</div>
                       <div class="med-stat-box-sub">${highRiskList.length} high-risk flagged for triage</div>
                     </div>
@@ -617,6 +657,17 @@ Object.assign(window.Pages, {
                     </div>
                   </div>
                   <div class="med-stat-box-dot"></div>
+                </div>
+                <div class="med-mint-stat-box" onclick="Router.navigate('admin-scheduler')" style="cursor:pointer;" title="View Clinic Appointments">
+                  <div class="med-stat-box-left">
+                    <div class="med-stat-box-icon" style="color:#7e22ce;"><i class="ph-bold ph-calendar-check"></i></div>
+                    <div>
+                      <div class="med-stat-box-title">Consultation Cadence</div>
+                      <div class="med-stat-box-val">Weekly Check-up Schedule</div>
+                      <div class="med-stat-box-sub">${overdueList.length + highRiskList.length} active follow-up priorities</div>
+                    </div>
+                  </div>
+                  <div class="med-stat-box-dot" style="background:#a855f7;"></div>
                 </div>
               </div>
             </div>
@@ -650,9 +701,51 @@ Object.assign(window.Pages, {
             </div>
           </div>
 
-          <!-- ROW 3: PUROK CENSUS & DONUT COVERAGE -->
+          <!-- ROW 3: PRIORITY CLINICAL PROGRAMS (COL 1), PUROK CENSUS (COL 2), BENCHMARKS & STANDARDS (COL 3) -->
           <div class="med-row-bottom">
-            <!-- Column 1: Purok Field Census -->
+            <!-- Column 1: Priority Maternal & Infant Care -->
+            <div class="med-card med-card-diagnosis">
+              <div class="med-card-title" style="margin-bottom: 4px;">Priority Clinical Programs</div>
+
+              <!-- Primary Care: High-Risk Maternal -->
+              <div class="med-diag-box med-diag-primary" onclick="Router.navigate('admin-prenatal')" style="cursor:pointer;" title="View High-Risk Mothers">
+                <div class="med-diag-icon-circle" style="background:#e11d48;">
+                  <i class="ph-bold ph-heartbeat"></i>
+                </div>
+                <div class="med-diag-meta" style="flex:1;">
+                  <div class="med-diag-title">High-Risk Maternal Monitoring</div>
+                  <div class="med-diag-val">${highRiskList.length ? highRiskList[0].name : 'All Expecting Mothers Stable'}</div>
+                  <div class="med-diag-sub">${highRiskList.length} flagged high-risk mothers &middot; Triaged for care</div>
+                </div>
+                <div class="med-diag-badge-square" style="background:${highRiskList.length ? '#e11d48' : 'var(--med-green)'};"></div>
+              </div>
+
+              <!-- Secondary Care: Infant Defaulters -->
+              <div class="med-diag-box med-diag-secondary" onclick="Router.navigate('admin-immunization')" style="cursor:pointer;" title="View Defaulters">
+                <div class="med-diag-meta" style="flex:1;">
+                  <div class="med-diag-title">Infant Immunization Defaulters</div>
+                  <div class="med-diag-val">${overdueList.length ? overdueList[0].name + ' (Overdue)' : 'All Antigens on Track'}</div>
+                  <div class="med-diag-sub">${overdueList.length} infants require scheduled vaccines</div>
+                </div>
+                <div class="med-diag-badge-circle" style="background:#0284c7;">
+                  <i class="ph-bold ph-syringe"></i>
+                </div>
+              </div>
+
+              <!-- Bottom Action Navigation Pills -->
+              <div class="med-diag-actions-row">
+                <div class="med-diag-action-pill" onclick="Router.navigate('admin-immunization')">
+                  <div class="med-diag-action-icon"><i class="ph-bold ph-syringe"></i></div>
+                  <span>Vaccine Registry</span>
+                </div>
+                <div class="med-diag-action-pill" onclick="Router.navigate('admin-prenatal')">
+                  <div class="med-diag-action-icon"><i class="ph-bold ph-heartbeat"></i></div>
+                  <span>Maternal Registry</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Column 2: Barangay Purok Field Census (Wide Column) -->
             <div class="med-card med-card-billing">
               <div class="med-card-header-row">
                 <div class="med-card-title">Barangay Purok Field Census</div>
@@ -666,8 +759,8 @@ Object.assign(window.Pages, {
                   <div class="med-billing-avatar-row">
                     <div class="med-billing-avatar-initials">BHS</div>
                     <div>
-                      <div class="med-billing-name">${session.name || 'Barangay Health Center'}</div>
-                      <div class="med-billing-sub">San Jose Health Station • Open 8AM–5PM</div>
+                      <div class="med-billing-name">${esc(adminName)}</div>
+                      <div class="med-billing-sub">San Jose Health Station &bull; Open 8AM–5PM</div>
                     </div>
                   </div>
                   <div class="med-billing-tests-row">
@@ -692,8 +785,9 @@ Object.assign(window.Pages, {
               </div>
             </div>
 
-            <!-- Column 2: Immunization & Maternal Care Donut Benchmarks -->
+            <!-- Column 3: Stacked Benchmarks & Standards (Right Column) -->
             <div class="med-col-stacked">
+              <!-- Immunization & Maternal Care Donut Benchmarks -->
               <div class="med-card med-card-workout">
                 <div class="med-card-header-row">
                   <div class="med-card-title">Immunization Coverage</div>
@@ -704,47 +798,60 @@ Object.assign(window.Pages, {
                 <div class="med-workout-donuts-row">
                   <!-- Donut 1: FIC Rate -->
                   <div class="med-donut-col">
-                    <div class="med-donut-wrap">
-                      <canvas id="chart-workout-1"></canvas>
-                      <div class="med-donut-center-text">${ficRate}%</div>
+                    <div class="med-donut-wrapper">
+                      <canvas id="chart-workout-1" width="86" height="86"></canvas>
+                      <div class="med-donut-center-text">
+                        <div class="med-donut-pct">${ficRate}%</div>
+                        <div class="med-donut-sub">FIC Rate</div>
+                      </div>
                     </div>
-                    <div class="med-donut-label">Fully Immunized Child</div>
+                    <div class="med-donut-label">Fully Immunized</div>
+                  </div>
+
+                  <!-- Connector Line -->
+                  <div class="med-workout-connector">
+                    <div class="med-connector-val-top">${ficChildrenList.length} Doses</div>
+                    <div class="med-connector-line"></div>
+                    <div class="med-connector-val-bottom">${children.length} Enrolled</div>
                   </div>
 
                   <!-- Donut 2: Maternal Care -->
                   <div class="med-donut-col">
-                    <div class="med-donut-wrap">
-                      <canvas id="chart-workout-2"></canvas>
-                      <div class="med-donut-center-text">82%</div>
+                    <div class="med-donut-wrapper">
+                      <canvas id="chart-workout-2" width="86" height="86"></canvas>
+                      <div class="med-donut-center-text">
+                        <div class="med-donut-pct">82%</div>
+                        <div class="med-donut-sub">Maternal</div>
+                      </div>
                     </div>
-                    <div class="med-donut-label">Maternal Care Goal</div>
+                    <div class="med-donut-label">Care Goal</div>
                   </div>
                 </div>
               </div>
 
               <!-- Patient Satisfaction & Standards -->
-              <div class="med-card med-card-sleep">
+              <div class="med-card med-card-satisfaction">
                 <div class="med-card-header-row">
                   <div class="med-card-title">Patient Satisfaction &amp; Standards</div>
                   <span class="med-cost-badge">94% Rating</span>
                 </div>
-                <div class="med-sleep-bars-container">
+                <div class="med-sleep-bars-container" style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
                   <div class="med-sleep-item">
-                    <div class="med-sleep-label-row">
+                    <div class="med-sleep-label-row" style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:600; color:var(--med-text-main); margin-bottom:4px;">
                       <span>Prenatal Patient Care</span>
-                      <span class="med-sleep-pct">96%</span>
+                      <span class="med-sleep-pct" style="color:var(--med-forest); font-weight:700;">96%</span>
                     </div>
-                    <div class="med-progress-track">
-                      <div class="med-progress-bar" style="width: 96%;"></div>
+                    <div class="med-progress-track" style="height:6px; background:#e2e8f0; border-radius:10px; overflow:hidden;">
+                      <div class="med-progress-bar" style="width: 96%; height:100%; background:linear-gradient(90deg, #10b981, #059669); border-radius:10px;"></div>
                     </div>
                   </div>
                   <div class="med-sleep-item">
-                    <div class="med-sleep-label-row">
+                    <div class="med-sleep-label-row" style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:600; color:var(--med-text-main); margin-bottom:4px;">
                       <span>Immunization Follow-up Rate</span>
-                      <span class="med-sleep-pct">92%</span>
+                      <span class="med-sleep-pct" style="color:var(--med-forest); font-weight:700;">92%</span>
                     </div>
-                    <div class="med-progress-track">
-                      <div class="med-progress-bar" style="width: 92%;"></div>
+                    <div class="med-progress-track" style="height:6px; background:#e2e8f0; border-radius:10px; overflow:hidden;">
+                      <div class="med-progress-bar" style="width: 92%; height:100%; background:linear-gradient(90deg, #10b981, #059669); border-radius:10px;"></div>
                     </div>
                   </div>
                 </div>
@@ -869,15 +976,14 @@ Object.assign(window.Pages, {
           type: 'doughnut',
           data: {
             datasets: [{
-              data: [ficRate, 100 - ficRate],
-              backgroundColor: ['#22c55e', '#dcf2e6'],
+              data: [ficRate, Math.max(0, 100 - ficRate)],
+              backgroundColor: ['#10b981', '#dcf2e6'],
               borderWidth: 0
             }]
           },
           options: {
-            cutout: '76%',
-            responsive: true,
-            maintainAspectRatio: false,
+            responsive: false,
+            cutout: '72%',
             plugins: { legend: { display: false }, tooltip: { enabled: false } }
           }
         });
@@ -897,9 +1003,8 @@ Object.assign(window.Pages, {
             }]
           },
           options: {
-            cutout: '76%',
-            responsive: true,
-            maintainAspectRatio: false,
+            responsive: false,
+            cutout: '72%',
             plugins: { legend: { display: false }, tooltip: { enabled: false } }
           }
         });
@@ -979,12 +1084,13 @@ Object.assign(window.Pages, {
       return;
     }
 
-    const mainAdmin = staff.find(u => u.role === 'Admin') || {
-      name: 'Alan Reye',
+    const mainAdmin = staff.find(u => (u.email || '').toLowerCase().trim() === 'maxismad63@gmail.com') || staff.find(u => u.role === 'Admin') || {
+      name: 'Super Administrator',
       username: 'admin',
-      email: 'xsjdkh@gmail.com',
-      contact: '029838713'
+      email: 'maxismad63@gmail.com',
+      contact: '0917-000-0000'
     };
+    const isSuperAdmin = (session?.role || '').toLowerCase() === 'admin' && (session?.email || '').toLowerCase().trim() === 'maxismad63@gmail.com';
     const adminSuffix = (mainAdmin.id || mainAdmin._id || mainAdmin.username || 'ADMIN').toString().replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '7729';
     const expectedMasterCode = `BHIS-MASTER-${adminSuffix}-SA01`;
 
@@ -1628,7 +1734,7 @@ Object.assign(window.Pages, {
                 </div>
 
                 <!-- Super Admin Master Control Code Requirement Notice -->
-                ${session.role !== 'Admin' ? `
+                ${!isSuperAdmin ? `
                 <div style="margin-top:14px; padding:12px 16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; display:flex; align-items:flex-start; gap:12px;">
                   <div style="width:32px; height:32px; border-radius:8px; background:#dbeafe; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:1.15rem; flex-shrink:0; margin-top:2px;">
                     <i class="ph-bold ph-lock-key"></i>
@@ -1638,7 +1744,7 @@ Object.assign(window.Pages, {
                       Super Admin Master Control Key Restricted
                     </div>
                     <p style="font-size:0.75rem; color:#1e3a8a; margin:0; line-height:1.45;">
-                      Master control code entry is <strong>strictly restricted to the Main Administrator</strong>. Clinical personnel (Midwives and BHWs) are not permitted to input or execute master control codes. If you require record overrides, patient record deletions, or security adjustments, the Administrator must authenticate in person.
+                      Master control code entry is <strong>strictly restricted to the Super Administrator (${esc(mainAdmin.name || 'maxismad63@gmail.com')})</strong>. Clinical personnel and standard accounts are not permitted to input or execute master control codes. If you require record overrides, patient record deletions, or security adjustments, the Super Administrator must authenticate in person.
                     </p>
                   </div>
                 </div>
@@ -1647,7 +1753,7 @@ Object.assign(window.Pages, {
                   <div class="med-verify-header">
                     <i class="ph-bold ph-shield-check" style="font-size:1.15rem;color:#0e382c;"></i>
                     <strong>Super Admin Master Control Authorization</strong>
-                    <span class="badge badge-high-risk" style="font-size:0.68rem;font-weight:800;margin-left:auto;">Administrator Access</span>
+                    <span class="badge badge-high-risk" style="font-size:0.68rem;font-weight:800;margin-left:auto;">Super Admin Only</span>
                   </div>
                   <p class="med-verify-desc">
                     Enter your Super Admin Master Control Code (found in your Profile) to authorize emergency overrides and administrative modifications:
@@ -1918,9 +2024,10 @@ Object.assign(window.Pages, {
     const fb = document.getElementById(feedbackId);
     if (!inp || !fb) return;
 
-    // Strict access control: Only Admin can enter or authorize the Master Control Code!
+    // Strict access control: Only the Super Admin (maxismad63@gmail.com) can enter or authorize the Master Control Code!
     const curSession = (typeof Auth !== 'undefined' && Auth.getSession()) || {};
-    if (curSession.role !== 'Admin') {
+    const isSuperAdmin = (curSession.role || '').toLowerCase() === 'admin' && (curSession.email || '').toLowerCase().trim() === 'maxismad63@gmail.com';
+    if (!isSuperAdmin) {
       fb.style.display = 'block';
       fb.innerHTML = `
         <div style="background:#fef2f2;border:1px solid #fecaca;padding:10px 14px;border-radius:10px;color:#dc2626;margin-top:8px;">
@@ -1928,7 +2035,7 @@ Object.assign(window.Pages, {
             <i class="ph-bold ph-prohibit" style="font-size:1.15rem;"></i> Unauthorized Access
           </div>
           <div style="margin-top:3px;font-size:0.77rem;color:#991b1b;line-height:1.4;">
-            Clinical personnel (Midwives and BHWs) are not authorized to input the master control code. Only the Main Administrator may authorize administrative controls.
+            Super Admin Master Control code authorization is strictly restricted to the Super Administrator (maxismad63@gmail.com). Other accounts cannot execute root control authorization.
           </div>
         </div>
       `;
@@ -1954,7 +2061,7 @@ Object.assign(window.Pages, {
             <i class="ph-bold ph-shield-check" style="font-size:1.15rem;"></i> Master Control Authenticated
           </div>
           <div style="margin-top:3px;font-size:0.77rem;color:#166534;line-height:1.4;">
-            Super Admin clearance verified. Root administrative authority confirmed for Barangay Kibalabag Health System.
+            Super Admin clearance verified for maxismad63@gmail.com. Root administrative authority confirmed for Barangay Kibalabag Health System.
           </div>
         </div>
       `;

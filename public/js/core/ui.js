@@ -553,19 +553,21 @@ const UI = {
 
     // Fetch staff if available to get Main Administrator info
     let mainAdmin = {
-      name: 'Alan Reye',
+      name: 'Super Administrator',
       username: 'admin',
-      email: 'xsjdkh@gmail.com',
-      contact: '029838713'
+      email: 'maxismad63@gmail.com',
+      contact: '0917-000-0000'
     };
     try {
       if (typeof API !== 'undefined' && API.get) {
         const staffRes = await API.get('/users/staff').catch(() => ({ staff: [] }));
-        const found = (staffRes.staff || []).find(u => u.role === 'Admin');
+        const staffList = staffRes.staff || [];
+        const found = staffList.find(u => (u.email || '').toLowerCase().trim() === 'maxismad63@gmail.com') || staffList.find(u => u.role === 'Admin');
         if (found) mainAdmin = found;
       }
     } catch (e) {}
 
+    const isSuperAdmin = (session.role || '').toLowerCase() === 'admin' && (session.email || '').toLowerCase().trim() === 'maxismad63@gmail.com';
     const adminSuffix = (mainAdmin.id || mainAdmin._id || mainAdmin.username || 'ADMIN').toString().replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '7729';
     const expectedMasterCode = `BHIS-MASTER-${adminSuffix}-SA01`;
 
@@ -757,8 +759,8 @@ const UI = {
               </div>
             </div>
 
-            <!-- RESTRICTED NOTICE FOR MIDWIFE / BHW (NO INPUT ALLOWED) -->
-            ${!isAdmin ? `
+            <!-- RESTRICTED NOTICE FOR NON-SUPERADMIN (NO INPUT ALLOWED) -->
+            ${!isSuperAdmin ? `
             <div style="margin-top:16px; padding:14px 18px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; display:flex; align-items:flex-start; gap:14px;">
               <div style="width:36px; height:36px; border-radius:10px; background:#dbeafe; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:1.25rem; flex-shrink:0;">
                 <i class="ph-bold ph-lock-key"></i>
@@ -766,21 +768,21 @@ const UI = {
               <div>
                 <div style="font-size:0.85rem; font-weight:800; color:#1e40af; margin-bottom:3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                   <span>Super Admin Master Control Key Restricted</span>
-                  <span class="badge" style="background:#dbeafe; color:#1e40af; font-size:0.68rem; font-weight:800; padding:2px 8px;">Main Admin Only</span>
+                  <span class="badge" style="background:#dbeafe; color:#1e40af; font-size:0.68rem; font-weight:800; padding:2px 8px;">Super Admin Only</span>
                 </div>
                 <p style="font-size:0.77rem; color:#1e3a8a; margin:0; line-height:1.5;">
-                  Master control code entry is <strong>strictly restricted to the Main Administrator</strong> (${esc(mainAdmin.name || 'Alan Reye')}). Clinical personnel (Midwives and BHWs) are not permitted to input or execute master control codes. If you require record overrides, patient record deletions, or security adjustments, the Administrator must authenticate in person.
+                  Master control code entry is <strong>strictly restricted to the Super Administrator</strong> (${esc(mainAdmin.name || 'maxismad63@gmail.com')}). Clinical personnel and other staff are not permitted to input or execute master control codes. If you require record overrides, patient record deletions, or security adjustments, the Super Administrator must authenticate in person.
                 </p>
               </div>
             </div>
             ` : `
-            <!-- FOR ADMIN ONLY: Master control input! -->
+            <!-- FOR SUPER ADMIN (maxismad63@gmail.com) ONLY: Master control input! -->
             <div style="margin-top:16px; padding:16px 18px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
                 <div style="font-size:0.85rem; font-weight:800; color:#166534; display:flex; align-items:center; gap:8px;">
                   <i class="ph-bold ph-shield-check" style="font-size:1.15rem; color:#15803d;"></i> Super Admin Master Control Authorization
                 </div>
-                <span class="badge badge-high-risk" style="font-size:0.68rem; font-weight:800;">Administrator Input Only</span>
+                <span class="badge badge-high-risk" style="font-size:0.68rem; font-weight:800;">Super Administrator (maxismad63@gmail.com)</span>
               </div>
               <p style="font-size:0.77rem; color:#15803d; margin:0 0 12px; line-height:1.45;">
                 Enter your Super Admin Master Control Code (found in your Profile) to authorize emergency overrides and administrative modifications:

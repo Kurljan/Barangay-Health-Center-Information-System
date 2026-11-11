@@ -164,7 +164,7 @@ Object.assign(window.Pages, {
     dateInput.value = target.toISOString().split('T')[0];
   },
 
-  addToGoogleCalendarPrenatal(patientId) {
+  async addToGoogleCalendarPrenatal(patientId, existingSyncResult = null) {
     const patients = State.cache.allPrenatal || State.cache.prenatal || [];
     const p = patients.find(x => x.id === patientId || String(x._id) === patientId);
     if (!p) {
@@ -220,6 +220,16 @@ Object.assign(window.Pages, {
 
     const gCalUrl = GoogleCalendar.createUrl(opts);
 
+    const syncResult = await GoogleCalendar.autoSyncSchedule({
+      title,
+      description,
+      location,
+      date: nextDate,
+      startHour: 8,
+      durationMinutes: 180,
+      existingSyncResult
+    });
+
     GoogleCalendar.showNotificationModal({
       title,
       dateFormatted: fmtMDY(nextDate),
@@ -227,7 +237,8 @@ Object.assign(window.Pages, {
       location,
       gCalUrl,
       icsOpts: opts,
-      patientName
+      patientName,
+      syncResult
     });
   },
 
@@ -242,73 +253,104 @@ Object.assign(window.Pages, {
     const defaultDate = selectedPatient && selectedPatient.nextVisitDate ? selectedPatient.nextVisitDate : todayStr();
 
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Schedule Prenatal Check-up Visit</h3>
-          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Book upcoming checkup appointment &amp; clinical milestone</p>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-calendar-plus"></i> CLINICAL SCHEDULING DESK
+          </div>
+          <h3 class="maternal-modal-title">Schedule Prenatal Check-up Visit</h3>
+          <p class="maternal-modal-sub">Book upcoming consultation appointment, AOG tracking &amp; Google Calendar sync</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
 
       <form onsubmit="Pages.saveScheduledPrenatalVisit(event, '${routeKey}')" novalidate>
-        <div class="form-group">
-          <label>Select Prenatal Patient *</label>
-          <select class="form-control" id="spv-patient" required onchange="Pages.onSchedulePatientChange(this.value)">
-            ${patients.map(p => {
-              const name = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim();
-              const aog = p.lmp ? calcAOG(p.lmp) + ' wks' : 'Pending Info';
-              return `<option value="${p.id}" ${selectedPatient && selectedPatient.id === p.id ? 'selected' : ''}>${esc(name)} (AOG: ${aog} · FSN: ${esc(p.familySerialNo || '—')})</option>`;
-            }).join('')}
-          </select>
-        </div>
-
-        <div id="spv-patient-info" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:14px;font-size:0.83rem;">
-          <!-- dynamically populated -->
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Next Scheduled Check-up Date *</label>
-            <input type="date" class="form-control" id="spv-date" required value="${defaultDate}" min="${todayStr()}">
+        <!-- Patient Selector Card -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-user-circle"></i> Expecting Mother
+            </div>
+            <span class="maternal-card-badge">Patient Selection</span>
           </div>
-          <div class="form-group">
-            <label>Target Visit Milestone *</label>
-            <select class="form-control" id="spv-label" required>
-              <option value="Visit 1 (<14 wks Baseline)">Visit 1 (&lt;14 weeks Baseline &amp; Labs)</option>
-              <option value="Visit 2 (14–27 wks Anatomy)">Visit 2 (14–27 weeks Growth &amp; Anatomy)</option>
-              <option value="Visit 3 (28–36 wks Monitoring)">Visit 3 (28–36 weeks Late Monitoring)</option>
-              <option value="Visit 4+ (36+ wks Pre-delivery)">Visit 4+ (36+ weeks Pre-Delivery Readiness)</option>
-              <option value="High-Risk Urgent Follow-up">High-Risk Urgent Follow-up</option>
-              <option value="Routine Follow-up">Routine Follow-up</option>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="maternal-label">Select Prenatal Patient <span class="req">*</span></label>
+            <select class="maternal-select" id="spv-patient" required onchange="Pages.onSchedulePatientChange(this.value)">
+              ${patients.map(p => {
+                const name = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim();
+                const aog = p.lmp ? calcAOG(p.lmp) + ' wks' : 'Pending Info';
+                return `<option value="${p.id}" ${selectedPatient && selectedPatient.id === p.id ? 'selected' : ''}>${esc(name)} (AOG: ${aog} · FSN: ${esc(p.familySerialNo || '—')})</option>`;
+              }).join('')}
             </select>
           </div>
+          <div id="spv-patient-info" style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;font-size:0.83rem;line-height:1.45;">
+            <!-- dynamically populated -->
+          </div>
         </div>
 
-        <div style="display:flex;gap:6px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
-          <span style="font-size:0.75rem;color:var(--text-muted);">Quick Presets:</span>
-          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:2px 8px;" onclick="Pages.setSchedulePresetDays(7)">+1 Week</button>
-          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:2px 8px;" onclick="Pages.setSchedulePresetDays(14)">+2 Weeks</button>
-          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:2px 8px;" onclick="Pages.setSchedulePresetDays(28)">+4 Weeks (1 Month)</button>
+        <!-- Date & Milestone Card -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-calendar-check"></i> Appointment Timeline &amp; Milestone
+            </div>
+            <span class="maternal-card-badge">Consultation Target</span>
+          </div>
+          <div class="form-row" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Next Scheduled Check-up Date <span class="req">*</span></label>
+              <input type="date" class="maternal-input" id="spv-date" required value="${defaultDate}" min="${todayStr()}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Target Visit Milestone <span class="req">*</span></label>
+              <select class="maternal-select" id="spv-label" required>
+                <option value="Visit 1 (<14 wks Baseline)">Visit 1 (&lt;14 weeks Baseline &amp; Labs)</option>
+                <option value="Visit 2 (14–27 wks Anatomy)">Visit 2 (14–27 weeks Growth &amp; Anatomy)</option>
+                <option value="Visit 3 (28–36 wks Monitoring)">Visit 3 (28–36 weeks Late Monitoring)</option>
+                <option value="Visit 4+ (36+ wks Pre-delivery)">Visit 4+ (36+ weeks Pre-Delivery Readiness)</option>
+                <option value="High-Risk Urgent Follow-up">High-Risk Urgent Follow-up</option>
+                <option value="Routine Follow-up">Routine Follow-up</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="font-size:0.75rem;font-weight:700;color:#64748b;text-transform:uppercase;">Quick Presets:</span>
+            <button type="button" class="btn btn-outline btn-sm" style="font-size:0.76rem;font-weight:600;padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0e382c;" onclick="Pages.setSchedulePresetDays(7)">+1 Week</button>
+            <button type="button" class="btn btn-outline btn-sm" style="font-size:0.76rem;font-weight:600;padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0e382c;" onclick="Pages.setSchedulePresetDays(14)">+2 Weeks</button>
+            <button type="button" class="btn btn-outline btn-sm" style="font-size:0.76rem;font-weight:600;padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0e382c;" onclick="Pages.setSchedulePresetDays(28)">+4 Weeks (1 Month)</button>
+          </div>
         </div>
 
-        <div class="form-group">
-          <label>Clinical Directives / Notes for Mother</label>
-          <textarea class="form-control" id="spv-notes" rows="2" placeholder="e.g., Bring urinalysis result, fasting blood sugar, ultrasound evaluation…">${selectedPatient ? esc(selectedPatient.scheduledVisitNotes || '') : ''}</textarea>
+        <!-- Directives & Google Calendar Card -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-bell-ringing"></i> Directives &amp; Automated Push Reminders
+            </div>
+            <span class="maternal-card-badge">Sync</span>
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="maternal-label">Clinical Directives / Notes for Mother</label>
+            <textarea class="maternal-textarea" id="spv-notes" rows="2" placeholder="e.g., Bring urinalysis result, fasting blood sugar, ultrasound evaluation…">${selectedPatient ? esc(selectedPatient.scheduledVisitNotes || '') : ''}</textarea>
+          </div>
+
+          <div style="background:${GoogleCalendar.isEnabled() ? '#ecfdf5' : '#f8fafc'};padding:12px 14px;border-radius:10px;border:1px solid ${GoogleCalendar.isEnabled() ? '#a7f3d0' : '#e2e8f0'};display:flex;align-items:center;gap:10px;">
+            <input type="checkbox" id="spv-open-gcal" ${GoogleCalendar.isEnabled() ? 'checked' : 'disabled'} style="width:16px;height:16px;accent-color:#0e382c;cursor:pointer;">
+            <label for="spv-open-gcal" style="font-size:0.83rem;font-weight:600;color:${GoogleCalendar.isEnabled() ? '#065f46' : '#64748b'};margin:0;cursor:pointer;">
+              ${GoogleCalendar.isEnabled()
+                ? 'Automatically add to Google Calendar &amp; Tasks (Sets phone push alert &amp; calendar notification)'
+                : 'Google Calendar &amp; Tasks API is currently turned OFF in Settings → API &amp; Cloud Integrations'}
+            </label>
+          </div>
         </div>
 
-        <div style="margin-bottom:14px;background:#f0fdf4;padding:8px 12px;border-radius:6px;border:1px solid #bbf7d0;">
-          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;cursor:pointer;font-weight:600;color:#15803d;margin:0;">
-            <input type="checkbox" id="spv-open-gcal" checked>
-            Prompt to add to Google Calendar (Sets phone push alert &amp; email reminder)
-          </label>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark"><i data-lucide="calendar-check"></i> Confirm &amp; Save Schedule</button>
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+          <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-calendar-check"></i> Confirm &amp; Save Schedule</button>
         </div>
       </form>
-    `);
+    `, { size: 'lg' });
     Pages.onSchedulePatientChange(selectedPatient ? selectedPatient.id : patients[0].id);
     if (window.lucide) lucide.createIcons();
   },
@@ -331,12 +373,18 @@ Object.assign(window.Pages, {
         scheduledVisitNotes
       });
       UI.closeModal();
-      UI.toast(`Prenatal check-up scheduled for ${fmtMDY(nextVisitDate)}!`, 'success');
+      const synced = !!(res && res.calendarSync && res.calendarSync.synced);
+      UI.toast(
+        synced
+          ? `Prenatal check-up scheduled for ${fmtMDY(nextVisitDate)} & automatically added to Google Calendar & Tasks!`
+          : `Prenatal check-up scheduled for ${fmtMDY(nextVisitDate)}!`,
+        'success'
+      );
       const el = document.getElementById('main-content');
       const session = Auth.getSession();
       await Pages.prenatalPage(el, session, routeKey);
       if (openGcal) {
-        setTimeout(() => Pages.addToGoogleCalendarPrenatal(patientId), 250);
+        setTimeout(() => Pages.addToGoogleCalendarPrenatal(patientId, res?.calendarSync || null), 250);
       }
     } catch (err) {
       UI.toast('Error saving schedule: ' + err.message, 'error');
@@ -1592,89 +1640,140 @@ Object.assign(window.Pages, {
   },
 
   // ──────────────────────────────────────────────────────────────
+  // AGE AUTO-CATEGORIZATION & DOH COHORT CLASSIFIER
+  // ──────────────────────────────────────────────────────────────
+  calcAgeCategory(age) {
+    const a = parseInt(age, 10);
+    if (!a || isNaN(a) || a <= 0) {
+      return { category: '' };
+    }
+    if (a < 15) return { category: '10-14 y/o' };
+    if (a <= 19) return { category: '15-19 y/o' };
+    return { category: '20-49 y/o' };
+  },
+
+  handleAgeInput(val, pfx) {
+    const res = Pages.calcAgeCategory(val);
+    const catInput = document.getElementById(`${pfx}-age-cat`);
+    if (catInput) {
+      catInput.value = res.category || '';
+    }
+  },
+
+  // ──────────────────────────────────────────────────────────────
   // REGISTER PRENATAL PATIENT / MATERNAL CARE
   // ──────────────────────────────────────────────────────────────
   showAddPrenatalModal(routeKey) {
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Register Patient — Client Information</h3>
-          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Step 1: Patient Details &amp; Registration (Maternal Care record can be added immediately after)</p>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-heartbeat"></i> MATERNAL HEALTH REGISTRY &middot; STEP 1
+          </div>
+          <h3 class="maternal-modal-title">Register Patient &mdash; Client Information</h3>
+          <p class="maternal-modal-sub">Enroll expecting mother into DOH FHSIS Registry &middot; Detailed obstetric records can be entered immediately after</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
 
       <form onsubmit="Pages.addPrenatal(event,'${routeKey}')" novalidate>
         
-        <!-- SECTION 1: Client Information & Registration -->
-        <div class="form-section-header">
-          <span class="badge badge-admin" style="font-size:0.75rem;">Section 1</span> Client Information &amp; Registration
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Date of Registration (Format: mm/dd/yy) *</label>
-            <input type="date" class="form-control" id="ap-reg-date" value="${todayStr()}" required>
-          </div>
-          <div class="form-group">
-            <label>Family Serial No.</label>
-            <input type="text" class="form-control" id="ap-family-no" placeholder="e.g., FSN-2026-001">
-          </div>
-        </div>
-
-        <div class="form-row-name">
-          <div class="form-group">
-            <label>First Name *</label>
-            <input type="text" class="form-control" id="ap-fname" required placeholder="e.g., Maria">
-          </div>
-          <div class="form-group">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <label style="margin:0;">Middle Initial</label>
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;cursor:pointer;margin:0;color:var(--text-secondary);user-select:none;font-weight:500;">
-                <input type="checkbox" id="ap-mi-na" onchange="Pages.toggleMiddleInitialNA(this, 'ap-mi')"> N/A
-              </label>
+        <!-- SECTION 1A: Registration Details -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-identification-card"></i> Section 1A &middot; Registration Details
             </div>
-            <input type="text" class="form-control" id="ap-mi" maxlength="4" placeholder="e.g., A">
+            <span class="maternal-card-badge">Record Header</span>
           </div>
-          <div class="form-group">
-            <label>Last Name *</label>
-            <input type="text" class="form-control" id="ap-lname" required placeholder="e.g., Dela Cruz">
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Date of Registration (Format: mm/dd/yy) <span class="req">*</span></label>
+              <input type="date" class="maternal-input" id="ap-reg-date" value="${todayStr()}" max="${todayStr()}" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Family Serial No. (FSN)</label>
+              <input type="text" class="maternal-input" id="ap-family-no" placeholder="e.g., FSN-2026-001">
+            </div>
           </div>
         </div>
 
-        <div class="form-group">
-          <label>Address / Purok *</label>
-          <input type="text" class="form-control" id="ap-address" required placeholder="e.g., Purok 1, Purok 2">
+        <!-- SECTION 1B: Patient Identity & Residence -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-user-circle"></i> Section 1B &middot; Patient Identity &amp; Residence
+            </div>
+            <span class="maternal-card-badge">Demographics</span>
+          </div>
+          <div class="maternal-name-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" style="margin:0;">First Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="ap-fname" required placeholder="e.g., Maria">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper" style="justify-content:space-between;">
+                <label class="maternal-label" style="margin:0;white-space:nowrap;">Middle Initial</label>
+                <label class="maternal-na-pill" style="margin:0;">
+                  <input type="checkbox" id="ap-mi-na" onchange="Pages.toggleMiddleInitialNA(this, 'ap-mi')"> N/A
+                </label>
+              </div>
+              <input type="text" class="maternal-input" id="ap-mi" maxlength="4" placeholder="e.g., A">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" style="margin:0;">Last Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="ap-lname" required placeholder="e.g., Dela Cruz">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="maternal-label">Address / Purok <span class="req">*</span></label>
+            <input type="text" class="maternal-input" id="ap-address" required placeholder="e.g., Purok 1, Purok 2, Sitio Proper">
+          </div>
         </div>
 
-        <div class="form-row-3">
-          <div class="form-group">
-            <label>Socio-Economic Status</label>
-            <select class="form-control" id="ap-ses">
-              <option value="">Select Socio-Economic Status…</option>
-              <option value="NHTS">NHTS</option>
-              <option value="Non-NHTS">Non-NHTS</option>
-            </select>
+        <!-- SECTION 1C: Age & Classification -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-calendar"></i> Section 1C &middot; Age &amp; Classification
+            </div>
+            <span class="maternal-card-badge">Demographics</span>
           </div>
-          <div class="form-group">
-            <label>Age Category *</label>
-            <select class="form-control" id="ap-age-cat" required>
-              <option value="">Select Age Category…</option>
-              <option value="10-14 y/o">10-14 y/o</option>
-              <option value="15-19 y/o">15-19 y/o</option>
-              <option value="20-49 y/o" selected>20-49 y/o</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Age (years)</label>
-            <input type="number" class="form-control" id="ap-age" min="10" max="65" placeholder="e.g., 25">
+
+          <div class="form-row-3" style="align-items:flex-start;">
+            <!-- AGE INPUT FIRST (NUMERIC TEXT, NO SPINNER/DROPDOWN ARROWS) -->
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Age (years) <span class="req">*</span></label>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" class="maternal-input" id="ap-age" maxlength="3" placeholder="e.g., 25" required oninput="this.value=this.value.replace(/[^0-9]/g,'');Pages.handleAgeInput(this.value, 'ap')">
+            </div>
+
+            <!-- AGE CATEGORY (AUTO-SORTED & LOCKED) -->
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Age Category (DOH) <span class="req">*</span></label>
+              <input type="text" class="maternal-input" id="ap-age-cat" readonly tabindex="-1" placeholder="Determined by age" style="background:#f8fafc;cursor:not-allowed;font-weight:600;color:#0f172a;" title="Determined automatically by age">
+            </div>
+
+            <!-- SOCIO-ECONOMIC STATUS -->
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Socio-Economic Status</label>
+              <select class="maternal-select" id="ap-ses">
+                <option value="">Select Socio-Economic Status…</option>
+                <option value="NHTS">NHTS</option>
+                <option value="Non-NHTS">Non-NHTS</option>
+              </select>
+            </div>
           </div>
         </div>
 
         <!-- Modal Footer -->
-        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark"><i data-lucide="check"></i> Register Patient</button>
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+          <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-user-plus"></i> Register Patient &amp; Continue</button>
         </div>
       </form>`, { size: 'lg' });
   },
@@ -1715,16 +1814,26 @@ Object.assign(window.Pages, {
       return;
     }
 
-    const ageCat = document.getElementById('ap-age-cat')?.value || '';
     let age = parseInt(document.getElementById('ap-age')?.value) || 0;
-    if (!age) {
+    let ageCat = document.getElementById('ap-age-cat')?.value || '';
+    if (age && !ageCat) {
+      ageCat = Pages.calcAgeCategory(age).category;
+    } else if (!age && ageCat) {
       if (ageCat === '10-14 y/o') age = 14;
       else if (ageCat === '15-19 y/o') age = 18;
       else if (ageCat === '20-49 y/o') age = 28;
     }
 
+    const regDate = document.getElementById('ap-reg-date')?.value || todayStr();
+    if (regDate > todayStr()) {
+      UI.toast('Date of registration cannot be tomorrow or in the future.', 'error');
+      document.getElementById('ap-reg-date')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Register Patient & Continue'; }
+      return;
+    }
+
     const data = {
-      dateOfRegistration: document.getElementById('ap-reg-date')?.value || todayStr(),
+      dateOfRegistration: regDate,
       familySerialNo: document.getElementById('ap-family-no')?.value.trim() || '',
       firstName,
       middleInitial: mi,
@@ -1758,39 +1867,50 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   showPostRegistrationPrompt(patientId, patientName, routeKey) {
     UI.showModal(`
-      <div class="modal-header">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:34px;height:34px;border-radius:50%;background:rgba(16,185,129,0.15);color:#059669;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:bold;">
-            ✓
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-check-circle"></i> REGISTRATION COMPLETED
           </div>
-          <div>
-            <h3 style="margin:0;">Patient Registered</h3>
-            <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Client information saved successfully</p>
-          </div>
+          <h3 class="maternal-modal-title">Patient Successfully Enrolled</h3>
+          <p class="maternal-modal-sub">Client demographic profile has been recorded in the barangay registry</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
 
-      <div style="padding:14px 0 8px;">
-        <p style="font-size:0.92rem;margin-bottom:12px;color:var(--text-primary);">
-          <strong>${esc(patientName)}</strong> is now registered in the system.
-        </p>
-        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px;">
-          <div style="font-weight:600;font-size:0.86rem;margin-bottom:4px;color:var(--text-primary);display:flex;align-items:center;gap:6px;">
-            <span>🤰</span> Would you like to add Maternal Clinical Details now?
+      <div style="padding:4px 0 10px;">
+        <div class="maternal-form-card" style="margin-bottom:14px;border-left:4px solid #10b981;background:#f0fdf4;">
+          <div style="font-weight:700;font-size:0.95rem;color:#065f46;margin-bottom:4px;display:flex;align-items:center;gap:8px;">
+            <i class="ph-bold ph-user-check" style="font-size:1.2rem;"></i>
+            <span>${esc(patientName)}</span>
           </div>
-          <p style="font-size:0.82rem;color:var(--text-secondary);margin:0;line-height:1.5;">
-            You can enter Obstetric History (LMP, EDC, Gravida/Para), Prenatal Care &amp; Micronutrients, Immunizations, and Laboratory screening now, or complete them later at any time from the patient list.
+          <p style="font-size:0.83rem;color:#047857;margin:0;">
+            Patient is now active in the system with an assigned Family Serial Number and demographic profile.
           </p>
+        </div>
+
+        <div class="maternal-form-card" style="margin-bottom:14px;">
+          <div class="maternal-card-head" style="margin-bottom:10px;padding-bottom:8px;">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-baby"></i> Step 2: Maternal Clinical Record
+            </div>
+            <span class="maternal-card-badge" style="background:#e0f2fe;color:#0369a1;border-color:#bae6fd;">Recommended Next Step</span>
+          </div>
+          <p style="font-size:0.84rem;color:#475569;margin:0 0 10px 0;line-height:1.5;">
+            Would you like to complete the maternal clinical details now? You can log <strong>Obstetric History</strong> (LMP, EDC, Gravida/Para), <strong>Prenatal Visits</strong>, <strong>Micronutrient Supplements</strong>, <strong>Immunizations</strong>, and <strong>Laboratory Screenings</strong>.
+          </p>
+          <div style="font-size:0.78rem;color:#64748b;display:flex;align-items:center;gap:6px;">
+            <i class="ph-bold ph-info"></i> You can also update these records at any time from the patient registry table.
+          </div>
         </div>
       </div>
 
-      <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
-        <button type="button" class="btn btn-outline" onclick="UI.closeModal()">
-          Do Later / Return to List
+      <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:16px;border-top:1px solid #f1f5f9;">
+        <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()">
+          <i class="ph-bold ph-arrow-left"></i> Return to List
         </button>
-        <button type="button" class="btn btn-dark" onclick="UI.closeModal(); setTimeout(()=>Pages.showEditPrenatalModal('${patientId}','${routeKey}', 2), 150);">
-          Complete Maternal Record Now →
+        <button type="button" class="btn-maternal-primary" onclick="UI.closeModal(); setTimeout(()=>Pages.showEditPrenatalModal('${patientId}','${routeKey}', 2), 150);">
+          <i class="ph-bold ph-file-plus"></i> Complete Maternal Record Now &rarr;
         </button>
       </div>
     `, { size: 'md' });
@@ -1814,9 +1934,11 @@ Object.assign(window.Pages, {
     const midText = mi && mi !== 'N/A' ? ` ${mi}.` : '';
     const fullName = `${firstName}${midText} ${lastName}`.trim();
 
-    const ageCat = document.getElementById(`${pfx}-age-cat`)?.value || '';
     let age = parseInt(document.getElementById(`${pfx}-age`)?.value) || 0;
-    if (!age) {
+    let ageCat = document.getElementById(`${pfx}-age-cat`)?.value || '';
+    if (age && !ageCat) {
+      ageCat = Pages.calcAgeCategory(age).category;
+    } else if (!age && ageCat) {
       if (ageCat === '10-14 y/o') age = 14;
       else if (ageCat === '15-19 y/o') age = 18;
       else if (ageCat === '20-49 y/o') age = 28;
@@ -2221,14 +2343,14 @@ Object.assign(window.Pages, {
           <div class="form-section-header"><span class="badge badge-admin">6</span> Delivery &amp; Pregnancy Outcome</div>
           ${p.delivery ? `
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:8px;font-size:0.83rem;">
-              <div>Date Terminated: <strong>${fmtMDY(p.delivery.dateTerminated || p.delivery.date)}</strong></div>
+              <div>Date Concluded / Delivered: <strong>${fmtMDY(p.delivery.deliveryDate || p.delivery.dateTerminated || p.delivery.date)}</strong></div>
               <div>Outcome: <strong>${esc(p.delivery.outcome || '—')}</strong></div>
               <div>Sex: <strong>${esc(p.delivery.sex || '—')}</strong></div>
               <div>Type of Delivery: <strong>${esc(p.delivery.deliveryType || p.delivery.type || '—')}</strong></div>
               <div>Birth Weight: <strong>${esc(p.delivery.birthWeight || '—')}</strong></div>
               <div>Delivery Date &amp; Time: <strong>${fmtMDY(p.delivery.deliveryDate || p.delivery.date)} ${p.delivery.deliveryTime || ''}</strong></div>
             </div>
-          ` : '<p class="text-muted" style="font-size:0.8rem;">No delivery or termination recorded yet.</p>'}
+          ` : '<p class="text-muted" style="font-size:0.8rem;">No delivery or pregnancy conclusion recorded yet.</p>'}
         </div>
 
         <!-- 7. Postpartum Care -->
@@ -2270,168 +2392,271 @@ Object.assign(window.Pages, {
     const isMiNA = !p.middleInitial || p.middleInitial === 'N/A';
 
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Edit Maternal Record — ${esc(p.name)}</h3>
-          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Update any of the 7 sections of the patient's record</p>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-stethoscope"></i> MATERNAL CLINICAL RECORD &middot; DOH FORM 1
+          </div>
+          <h3 class="maternal-modal-title">Edit Maternal Record &mdash; ${esc(p.name)}</h3>
+          <p class="maternal-modal-sub">Comprehensive clinical record across all 7 stages of pregnancy, delivery, and postpartum monitoring</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
 
       <!-- Navigation Tabs -->
       <div class="maternal-tabs-bar">
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 1 ? 'active' : ''}" data-tab="1" onclick="Pages.switchMaternalTab(1, this, 'ep')">1. Client Info</button>
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 2 ? 'active' : ''}" data-tab="2" onclick="Pages.switchMaternalTab(2, this, 'ep')">2. Obstetric History</button>
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 3 ? 'active' : ''}" data-tab="3" onclick="Pages.switchMaternalTab(3, this, 'ep')">3. Prenatal Care</button>
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 4 ? 'active' : ''}" data-tab="4" onclick="Pages.switchMaternalTab(4, this, 'ep')">4. Immunization &amp; Surveillance</button>
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 5 ? 'active' : ''}" data-tab="5" onclick="Pages.switchMaternalTab(5, this, 'ep')">5. Lab Screening</button>
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 6 ? 'active' : ''}" data-tab="6" onclick="Pages.switchMaternalTab(6, this, 'ep')">6. Delivery Outcome</button>
-        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 7 ? 'active' : ''}" data-tab="7" onclick="Pages.switchMaternalTab(7, this, 'ep')">7. Postpartum Care</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 1 ? 'active' : ''}" data-tab="1" onclick="Pages.switchMaternalTab(1, this, 'ep')"><i class="ph-bold ph-user"></i> 1. Client Info</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 2 ? 'active' : ''}" data-tab="2" onclick="Pages.switchMaternalTab(2, this, 'ep')"><i class="ph-bold ph-baby"></i> 2. Obstetric History</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 3 ? 'active' : ''}" data-tab="3" onclick="Pages.switchMaternalTab(3, this, 'ep')"><i class="ph-bold ph-pill"></i> 3. Prenatal Care</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 4 ? 'active' : ''}" data-tab="4" onclick="Pages.switchMaternalTab(4, this, 'ep')"><i class="ph-bold ph-shield-check"></i> 4. Immunization &amp; Surveillance</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 5 ? 'active' : ''}" data-tab="5" onclick="Pages.switchMaternalTab(5, this, 'ep')"><i class="ph-bold ph-flask"></i> 5. Lab Screening</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 6 ? 'active' : ''}" data-tab="6" onclick="Pages.switchMaternalTab(6, this, 'ep')"><i class="ph-bold ph-sparkle"></i> 6. Delivery Outcome</button>
+        <button type="button" class="maternal-tab-btn ep-tab-btn ${startTab === 7 ? 'active' : ''}" data-tab="7" onclick="Pages.switchMaternalTab(7, this, 'ep')"><i class="ph-bold ph-heart"></i> 7. Postpartum Care</button>
       </div>
 
       <form onsubmit="Pages.updatePrenatal(event,'${p.id}','${routeKey}')" novalidate>
         
         <!-- SECTION 1 -->
         <div id="ep-tab-1" class="ep-tab-pane" style="${startTab === 1 ? '' : 'display:none;'}">
-          <div class="form-section-header"><span class="badge badge-admin">Section 1</span> Client Information &amp; Registration</div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Date of Registration (Format: mm/dd/yy)</label>
-              <input type="date" class="form-control" id="ep-reg-date" value="${p.dateOfRegistration || (p.createdAt ? p.createdAt.split('T')[0] : '')}">
-            </div>
-            <div class="form-group">
-              <label>Family Serial No.</label>
-              <input type="text" class="form-control" id="ep-family-no" value="${esc(p.familySerialNo || '')}" placeholder="e.g., FSN-2026-001">
-            </div>
-          </div>
-          <div class="form-row-name">
-            <div class="form-group">
-              <label>First Name *</label>
-              <input type="text" class="form-control" id="ep-fname" value="${esc(p.firstName || p.name || '')}" required placeholder="e.g., Maria">
-            </div>
-            <div class="form-group">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <label style="margin:0;">Middle Initial</label>
-                <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;cursor:pointer;margin:0;color:var(--text-secondary);user-select:none;font-weight:500;">
-                  <input type="checkbox" id="ep-mi-na" ${isMiNA ? 'checked' : ''} onchange="Pages.toggleMiddleInitialNA(this, 'ep-mi')"> N/A
-                </label>
+          <!-- 1A: Registration Details -->
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-identification-card"></i> Section 1A &middot; Registration Details
               </div>
-              <input type="text" class="form-control" id="ep-mi" maxlength="4" value="${esc(isMiNA ? 'N/A' : p.middleInitial || '')}" ${isMiNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g., A">
+              <span class="maternal-card-badge">Record Header</span>
             </div>
-            <div class="form-group">
-              <label>Last Name *</label>
-              <input type="text" class="form-control" id="ep-lname" value="${esc(p.lastName || '')}" required placeholder="e.g., Dela Cruz">
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Date of Registration (Format: mm/dd/yy)</label>
+                <input type="date" class="maternal-input" id="ep-reg-date" value="${p.dateOfRegistration || (p.createdAt ? p.createdAt.split('T')[0] : '')}" max="${todayStr()}">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Family Serial No. (FSN)</label>
+                <input type="text" class="maternal-input" id="ep-family-no" value="${esc(p.familySerialNo || '')}" placeholder="e.g., FSN-2026-001">
+              </div>
             </div>
           </div>
-          <div class="form-group">
-            <label>Address / Purok *</label>
-            <input type="text" class="form-control" id="ep-address" value="${esc(p.address || '')}" required placeholder="e.g., Purok 1, Purok 2">
+
+          <!-- 1B: Patient Identity & Demographics -->
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-user-circle"></i> Section 1B &middot; Patient Identity &amp; Residence
+              </div>
+              <span class="maternal-card-badge">Demographics</span>
+            </div>
+            <div class="maternal-name-row">
+              <div class="form-group" style="margin-bottom:0;">
+                <div class="maternal-label-wrapper">
+                  <label class="maternal-label" style="margin:0;">First Name <span class="req">*</span></label>
+                </div>
+                <input type="text" class="maternal-input" id="ep-fname" value="${esc(p.firstName || p.name || '')}" required placeholder="e.g., Maria">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <div class="maternal-label-wrapper" style="justify-content:space-between;">
+                  <label class="maternal-label" style="margin:0;white-space:nowrap;">Middle Initial</label>
+                  <label class="maternal-na-pill" style="margin:0;">
+                    <input type="checkbox" id="ep-mi-na" ${isMiNA ? 'checked' : ''} onchange="Pages.toggleMiddleInitialNA(this, 'ep-mi')"> N/A
+                  </label>
+                </div>
+                <input type="text" class="maternal-input" id="ep-mi" maxlength="4" value="${esc(isMiNA ? 'N/A' : p.middleInitial || '')}" ${isMiNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g., A">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <div class="maternal-label-wrapper">
+                  <label class="maternal-label" style="margin:0;">Last Name <span class="req">*</span></label>
+                </div>
+                <input type="text" class="maternal-input" id="ep-lname" value="${esc(p.lastName || '')}" required placeholder="e.g., Dela Cruz">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Address / Purok <span class="req">*</span></label>
+              <input type="text" class="maternal-input" id="ep-address" value="${esc(p.address || '')}" required placeholder="e.g., Purok 1, Purok 2">
+            </div>
           </div>
-          <div class="form-row-3">
-            <div class="form-group">
-              <label>Socio-Economic Status</label>
-              <select class="form-control" id="ep-ses">
-                <option value="">Select Socio-Economic Status…</option>
-                <option value="NHTS" ${p.socioEconomicStatus === 'NHTS' ? 'selected' : ''}>NHTS</option>
-                <option value="Non-NHTS" ${p.socioEconomicStatus === 'Non-NHTS' ? 'selected' : ''}>Non-NHTS</option>
+
+          <!-- 1C: Age & Classification -->
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-calendar"></i> Section 1C &middot; Age &amp; Classification
+              </div>
+              <span class="maternal-card-badge">Demographics</span>
+            </div>
+
+            <div class="form-row-3" style="align-items:flex-start;margin-bottom:14px;">
+              <!-- AGE INPUT FIRST (NUMERIC TEXT, NO SPINNER/DROPDOWN ARROWS) -->
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Age (years) <span class="req">*</span></label>
+                <input type="text" inputmode="numeric" pattern="[0-9]*" class="maternal-input" id="ep-age" maxlength="3" value="${p.age || ''}" placeholder="e.g., 25" oninput="this.value=this.value.replace(/[^0-9]/g,'');Pages.handleAgeInput(this.value, 'ep')">
+              </div>
+
+              <!-- AGE CATEGORY (AUTO-SORTED & LOCKED) -->
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Age Category (DOH) <span class="req">*</span></label>
+                <input type="text" class="maternal-input" id="ep-age-cat" readonly tabindex="-1" value="${esc(p.ageCategory || (p.age ? Pages.calcAgeCategory(p.age).category : ''))}" placeholder="Determined by age" style="background:#f8fafc;cursor:not-allowed;font-weight:600;color:#0f172a;" title="Determined automatically by age">
+              </div>
+
+              <!-- SOCIO-ECONOMIC STATUS -->
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Socio-Economic Status</label>
+                <select class="maternal-select" id="ep-ses">
+                  <option value="">Select Socio-Economic Status…</option>
+                  <option value="NHTS" ${p.socioEconomicStatus === 'NHTS' ? 'selected' : ''}>NHTS</option>
+                  <option value="Non-NHTS" ${p.socioEconomicStatus === 'Non-NHTS' ? 'selected' : ''}>Non-NHTS</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Patient Clinical Status</label>
+              <select class="maternal-select" id="ep-status">
+                <option value="Active"    ${p.status === 'Active' ? 'selected' : ''}>Active (Ongoing Pregnancy)</option>
+                <option value="High-Risk" ${p.status === 'High-Risk' ? 'selected' : ''}>High-Risk (Requires Close Monitoring)</option>
+                <option value="Delivered" ${p.status === 'Delivered' ? 'selected' : ''}>Delivered (Postpartum Follow-up)</option>
               </select>
             </div>
-            <div class="form-group">
-              <label>Age Category *</label>
-              <select class="form-control" id="ep-age-cat" required>
-                <option value="">Select Age Category…</option>
-                <option value="10-14 y/o" ${p.ageCategory === '10-14 y/o' ? 'selected' : ''}>10-14 y/o</option>
-                <option value="15-19 y/o" ${p.ageCategory === '15-19 y/o' ? 'selected' : ''}>15-19 y/o</option>
-                <option value="20-49 y/o" ${p.ageCategory === '20-49 y/o' || (!p.ageCategory && p.age >= 20) ? 'selected' : ''}>20-49 y/o</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Age (years)</label>
-              <input type="number" class="form-control" id="ep-age" min="10" max="65" value="${p.age || ''}" placeholder="e.g., 25">
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Patient Status</label>
-            <select class="form-control" id="ep-status">
-              <option value="Active"    ${p.status === 'Active' ? 'selected' : ''}>Active</option>
-              <option value="High-Risk" ${p.status === 'High-Risk' ? 'selected' : ''}>High-Risk</option>
-              <option value="Delivered" ${p.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
-            </select>
           </div>
         </div>
 
         <!-- SECTION 2 -->
         <div id="ep-tab-2" class="ep-tab-pane" style="${startTab === 2 ? '' : 'display:none;'}">
-          <div class="form-section-header"><span class="badge badge-admin">Section 2</span> Obstetric History</div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>LMP (Last Menstrual Period)</label>
-              <input type="date" class="form-control" id="ep-lmp" value="${p.lmp || ''}" onchange="Pages._autoEDD('ep')">
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-baby"></i> Section 2 &middot; Obstetric History
+              </div>
+              <span class="maternal-card-badge">Gestational Parameters</span>
             </div>
-            <div class="form-group">
-              <label>EDC (Estimated Date of Confinement)</label>
-              <input type="date" class="form-control" id="ep-edc" value="${p.edc || p.edd || ''}" title="Auto-calculated from LMP (+280 days), can be manually adjusted">
+            <div class="form-row" style="margin-bottom:14px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">LMP (Last Menstrual Period)</label>
+                <input type="date" class="maternal-input" id="ep-lmp" value="${p.lmp || ''}" max="${todayStr()}" onchange="Pages._autoEDD('ep')">
+                <span style="font-size:0.72rem;color:#64748b;margin-top:4px;display:block;">Auto-calculates EDC (+280 days)</span>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">EDC (Estimated Date of Confinement)</label>
+                <input type="date" class="maternal-input" id="ep-edc" value="${p.edc || p.edd || ''}" title="Auto-calculated from LMP (+280 days), can be manually adjusted">
+                <span style="font-size:0.72rem;color:#64748b;margin-top:4px;display:block;">Can be fine-tuned based on ultrasound</span>
+              </div>
             </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Gravida (G) — Pregnancies *</label>
-              <input type="number" class="form-control" id="ep-gravida" value="${p.gravida || 1}" required min="1" max="25">
-            </div>
-            <div class="form-group">
-              <label>Para (P) — Viable Births *</label>
-              <input type="number" class="form-control" id="ep-para" value="${p.para || 0}" required min="0" max="25">
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Gravida (G) &mdash; Total Pregnancies <span class="req">*</span></label>
+                <input type="number" class="maternal-input" id="ep-gravida" value="${p.gravida || 1}" required min="1" max="25">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Para (P) &mdash; Viable Births <span class="req">*</span></label>
+                <input type="number" class="maternal-input" id="ep-para" value="${p.para || 0}" required min="0" max="25">
+              </div>
             </div>
           </div>
         </div>
 
         <!-- SECTION 3 -->
         <div id="ep-tab-3" class="ep-tab-pane" style="display:none;">
-          <div class="form-section-header"><span class="badge badge-admin">Section 3</span> Prenatal Care &amp; Supplementation</div>
-          <div class="form-row-3 mb-16">
-            <div class="form-group">
-              <label>Nutritional Assessment (BMI 1st Trim)</label>
-              <select class="form-control" id="ep-bmi">
-                <option value="">Select BMI Category…</option>
-                <option value="Low <18.5" ${p.nutritionalAssessmentBMI === 'Low <18.5' ? 'selected' : ''}>Low &lt;18.5</option>
-                <option value="Normal 18.5-22.9" ${p.nutritionalAssessmentBMI === 'Normal 18.5-22.9' ? 'selected' : ''}>Normal 18.5-22.9</option>
-                <option value="High ≥23.0" ${p.nutritionalAssessmentBMI === 'High ≥23.0' ? 'selected' : ''}>High &ge;23.0</option>
-              </select>
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-pill"></i> Section 3A &middot; Nutritional Assessment &amp; Directives
+              </div>
+              <span class="maternal-card-badge">Maternal Health</span>
             </div>
-            <div class="form-group">
-              <label>Iodine Capsules (1st Visit Date)</label>
-              <input type="date" class="form-control" id="ep-iodine-date" value="${p.iodineCapsuleDate || ''}">
-            </div>
-            <div class="form-group">
-              <label>Deworming Tablet Date</label>
-              <input type="date" class="form-control" id="ep-deworming-date" value="${p.dewormingTabletDate || ''}">
+            <div class="form-row-3" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Nutritional Assessment (BMI 1st Trim)</label>
+                <select class="maternal-select" id="ep-bmi">
+                  <option value="">Select BMI Category…</option>
+                  <option value="Low <18.5" ${p.nutritionalAssessmentBMI === 'Low <18.5' ? 'selected' : ''}>Low &lt;18.5</option>
+                  <option value="Normal 18.5-22.9" ${p.nutritionalAssessmentBMI === 'Normal 18.5-22.9' ? 'selected' : ''}>Normal 18.5-22.9</option>
+                  <option value="High ≥23.0" ${p.nutritionalAssessmentBMI === 'High ≥23.0' ? 'selected' : ''}>High &ge;23.0</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Iodine Capsules (1st Visit Date)</label>
+                <input type="date" class="maternal-input" id="ep-iodine-date" value="${p.iodineCapsuleDate || ''}" max="${todayStr()}">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Deworming Tablet Date</label>
+                <input type="date" class="maternal-input" id="ep-deworming-date" value="${p.dewormingTabletDate || ''}" max="${todayStr()}">
+              </div>
             </div>
           </div>
 
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Iron sulfate with Folic Acid</div>
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-first-aid"></i> Section 3B &middot; Iron Sulfate with Folic Acid (Visits 1&ndash;4)
+              </div>
+              <span class="maternal-card-badge">Supplementation</span>
+            </div>
             <div style="overflow-x:auto;">
-              <table style="width:100%;font-size:0.82rem;">
-                <thead><tr><th>Visit</th><th>Date Given</th><th>Number of Tablets</th></tr></thead>
+              <table class="table-custom" style="width:100%;font-size:0.83rem;border-collapse:collapse;">
+                <thead>
+                  <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Visit Milestone</th>
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Date Given</th>
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Tablets Dispensed</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  <tr><td>1st Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-iron-d1" value="${getIron('1st').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-iron-t1" value="${getIron('1st').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>2nd Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-iron-d2" value="${getIron('2nd').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-iron-t2" value="${getIron('2nd').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>3rd Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-iron-d3" value="${getIron('3rd').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-iron-t3" value="${getIron('3rd').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>4th Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-iron-d4" value="${getIron('4th').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-iron-t4" value="${getIron('4th').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 1</span> 1st Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-iron-d1" value="${getIron('1st').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-iron-t1" value="${getIron('1st').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 2</span> 2nd Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-iron-d2" value="${getIron('2nd').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-iron-t2" value="${getIron('2nd').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 3</span> 3rd Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-iron-d3" value="${getIron('3rd').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-iron-t3" value="${getIron('3rd').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 4</span> 4th Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-iron-d4" value="${getIron('4th').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-iron-t4" value="${getIron('4th').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Calcium Carbonate</div>
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-shield-plus"></i> Section 3C &middot; Calcium Carbonate (Visits 2&ndash;4)
+              </div>
+              <span class="maternal-card-badge">Bone Health</span>
+            </div>
             <div style="overflow-x:auto;">
-              <table style="width:100%;font-size:0.82rem;">
-                <thead><tr><th>Visit</th><th>Date Given</th><th>Number of Tablets</th></tr></thead>
+              <table class="table-custom" style="width:100%;font-size:0.83rem;border-collapse:collapse;">
+                <thead>
+                  <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Visit Milestone</th>
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Date Given</th>
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Tablets Dispensed</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  <tr><td>2nd Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-calc-d2" value="${getCalc('2nd').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-calc-t2" value="${getCalc('2nd').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>3rd Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-calc-d3" value="${getCalc('3rd').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-calc-t3" value="${getCalc('3rd').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>4th Visit</td><td><input type="date" class="form-control form-control-sm" id="ep-calc-d4" value="${getCalc('4th').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-calc-t4" value="${getCalc('4th').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 2</span> 2nd Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-calc-d2" value="${getCalc('2nd').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-calc-t2" value="${getCalc('2nd').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 3</span> 3rd Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-calc-d3" value="${getCalc('3rd').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-calc-t3" value="${getCalc('3rd').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Visit 4</span> 4th Visit</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-calc-d4" value="${getCalc('4th').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-calc-t4" value="${getCalc('4th').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -2440,20 +2665,24 @@ Object.assign(window.Pages, {
 
         <!-- SECTION 4 -->
         <div id="ep-tab-4" class="ep-tab-pane" style="display:none;">
-          <div class="form-section-header"><span class="badge badge-admin">Section 4</span> Immunization &amp; Infectious Disease Surveillance</div>
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Tetanus Toxoid / Td Immunization Status</div>
-            <div class="form-row-3" style="margin-bottom:12px;">
-              <div class="form-group"><label>Td1 / TT1 Date</label><input type="date" class="form-control" id="ep-imm-td1" value="${getImm('Td1/TT1').dateGiven || ''}"></div>
-              <div class="form-group"><label>Td2 / TT2 Date</label><input type="date" class="form-control" id="ep-imm-td2" value="${getImm('Td2/TT2').dateGiven || ''}"></div>
-              <div class="form-group"><label>Td3 / TT3 Date</label><input type="date" class="form-control" id="ep-imm-td3" value="${getImm('Td3/TT3').dateGiven || ''}"></div>
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-syringe"></i> Section 4A &middot; Tetanus Toxoid / Td Immunization Doses
+              </div>
+              <span class="maternal-card-badge">EPI Vaccine Schedule</span>
             </div>
-            <div class="form-row-3">
-              <div class="form-group"><label>Td4 / TT4 Date</label><input type="date" class="form-control" id="ep-imm-td4" value="${getImm('Td4/TT4').dateGiven || ''}"></div>
-              <div class="form-group"><label>Td5 / TT5 Date</label><input type="date" class="form-control" id="ep-imm-td5" value="${getImm('Td5/TT5').dateGiven || ''}"></div>
-              <div class="form-group">
-                <label>FIM Status (Mother)</label>
-                <select class="form-control" id="ep-fim">
+            <div class="form-row-3" style="margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Td1 / TT1 Date</label><input type="date" class="maternal-input" id="ep-imm-td1" value="${getImm('Td1/TT1').dateGiven || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Td2 / TT2 Date</label><input type="date" class="maternal-input" id="ep-imm-td2" value="${getImm('Td2/TT2').dateGiven || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Td3 / TT3 Date</label><input type="date" class="maternal-input" id="ep-imm-td3" value="${getImm('Td3/TT3').dateGiven || ''}" max="${todayStr()}"></div>
+            </div>
+            <div class="form-row-3" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Td4 / TT4 Date</label><input type="date" class="maternal-input" id="ep-imm-td4" value="${getImm('Td4/TT4').dateGiven || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Td5 / TT5 Date</label><input type="date" class="maternal-input" id="ep-imm-td5" value="${getImm('Td5/TT5').dateGiven || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">FIM Status (Fully Immunized Mother)</label>
+                <select class="maternal-select" id="ep-fim">
                   <option value="">Select FIM Status…</option>
                   <option value="Check" ${p.fimStatus === 'Check' ? 'selected' : ''}>Check (✓ Fully Immunized)</option>
                   <option value="Cross" ${p.fimStatus === 'Cross' ? 'selected' : ''}>Cross (✗ Not Fully Immunized)</option>
@@ -2461,160 +2690,247 @@ Object.assign(window.Pages, {
               </div>
             </div>
           </div>
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Infectious Disease Surveillance</div>
-            <div class="form-row">
-              <div class="form-group"><label>Syphilis Screening Date</label><input type="date" class="form-control" id="ep-syph-d" value="${p.syphilisScreeningDate || ''}"></div>
-              <div class="form-group">
-                <label>Syphilis Result</label>
-                <select class="form-control" id="ep-syph-r">
-                  <option value="">Select…</option>
+
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-shield-warning"></i> Section 4B &middot; Infectious Disease Surveillance
+              </div>
+              <span class="maternal-card-badge">STI &amp; Viral Panel</span>
+            </div>
+            <div class="form-row" style="margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Syphilis Screening Date</label><input type="date" class="maternal-input" id="ep-syph-d" value="${p.syphilisScreeningDate || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Syphilis Result</label>
+                <select class="maternal-select" id="ep-syph-r">
+                  <option value="">Select Result…</option>
                   <option value="Positive" ${p.syphilisResult === 'Positive' ? 'selected' : ''}>Positive</option>
                   <option value="Negative" ${p.syphilisResult === 'Negative' ? 'selected' : ''}>Negative</option>
                 </select>
               </div>
             </div>
-            <div class="form-row">
-              <div class="form-group"><label>Hepatitis B Screening Date</label><input type="date" class="form-control" id="ep-hepb-d" value="${p.hepatitisBScreeningDate || ''}"></div>
-              <div class="form-group">
-                <label>Hepatitis B (HBsAg Test) Result</label>
-                <select class="form-control" id="ep-hepb-r">
-                  <option value="">Select…</option>
+            <div class="form-row" style="margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Hepatitis B Screening Date</label><input type="date" class="maternal-input" id="ep-hepb-d" value="${p.hepatitisBScreeningDate || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Hepatitis B (HBsAg Test) Result</label>
+                <select class="maternal-select" id="ep-hepb-r">
+                  <option value="">Select Result…</option>
                   <option value="Positive" ${p.hepatitisBResult === 'Positive' ? 'selected' : ''}>Positive</option>
                   <option value="Negative" ${p.hepatitisBResult === 'Negative' ? 'selected' : ''}>Negative</option>
                 </select>
               </div>
             </div>
-            <div class="form-group">
-              <label>HIV Screening Date</label>
-              <input type="date" class="form-control" id="ep-hiv-d" value="${p.hivScreeningDate || ''}">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">HIV Screening Date</label>
+              <input type="date" class="maternal-input" id="ep-hiv-d" value="${p.hivScreeningDate || ''}" max="${todayStr()}">
             </div>
           </div>
         </div>
 
         <!-- SECTION 5 -->
         <div id="ep-tab-5" class="ep-tab-pane" style="display:none;">
-          <div class="form-section-header"><span class="badge badge-admin">Section 5</span> Laboratory Screening</div>
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Gestational Diabetes</div>
-            <div class="form-row">
-              <div class="form-group"><label>Date Screened</label><input type="date" class="form-control" id="ep-gdm-d" value="${p.gestationalDiabetesDate || ''}"></div>
-              <div class="form-group">
-                <label>Result</label>
-                <select class="form-control" id="ep-gdm-r">
-                  <option value="">Select…</option>
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-drop"></i> Section 5A &middot; Gestational Diabetes Mellitus (GDM)
+              </div>
+              <span class="maternal-card-badge">Endocrine Diagnostic</span>
+            </div>
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Date Screened</label><input type="date" class="maternal-input" id="ep-gdm-d" value="${p.gestationalDiabetesDate || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Result</label>
+                <select class="maternal-select" id="ep-gdm-r">
+                  <option value="">Select Result…</option>
                   <option value="Positive" ${p.gestationalDiabetesResult === 'Positive' ? 'selected' : ''}>Positive</option>
                   <option value="Negative" ${p.gestationalDiabetesResult === 'Negative' ? 'selected' : ''}>Negative</option>
                 </select>
               </div>
             </div>
           </div>
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">CBC / Hgb &amp; Hct Count</div>
-            <div class="form-row-3">
-              <div class="form-group"><label>Date Screened</label><input type="date" class="form-control" id="ep-cbc-d" value="${p.cbcHgbHctDate || ''}"></div>
-              <div class="form-group">
-                <label>Result</label>
-                <select class="form-control" id="ep-cbc-r">
-                  <option value="">Select…</option>
-                  <option value="w/ anemia" ${p.cbcHgbHctResult === 'w/ anemia' ? 'selected' : ''}>w/ anemia</option>
-                  <option value="w/o anemia" ${p.cbcHgbHctResult === 'w/o anemia' ? 'selected' : ''}>w/o anemia</option>
+
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-test-tube"></i> Section 5B &middot; CBC / Hemoglobin &amp; Hematocrit Count
+              </div>
+              <span class="maternal-card-badge">Hematology Panel</span>
+            </div>
+            <div class="form-row-3" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Date Screened</label><input type="date" class="maternal-input" id="ep-cbc-d" value="${p.cbcHgbHctDate || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Result</label>
+                <select class="maternal-select" id="ep-cbc-r">
+                  <option value="">Select Result…</option>
+                  <option value="w/ anemia" ${p.cbcHgbHctResult === 'w/ anemia' ? 'selected' : ''}>With Anemia</option>
+                  <option value="w/o anemia" ${p.cbcHgbHctResult === 'w/o anemia' ? 'selected' : ''}>Without Anemia</option>
                 </select>
               </div>
-              <div class="form-group"><label>Given Iron</label><input type="text" class="form-control" id="ep-cbc-iron" value="${esc(p.givenIron || '')}" placeholder="e.g., Yes, 60 tabs"></div>
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Given Iron</label><input type="text" class="maternal-input" id="ep-cbc-iron" value="${esc(p.givenIron || '')}" placeholder="e.g., Yes, 60 tabs"></div>
             </div>
           </div>
         </div>
 
         <!-- SECTION 6 -->
         <div id="ep-tab-6" class="ep-tab-pane" style="display:none;">
-          <div class="form-section-header"><span class="badge badge-admin">Section 6</span> Delivery &amp; Pregnancy Outcome</div>
-          <div class="form-row">
-            <div class="form-group"><label>Date Terminated (Format: mm/dd/yy)</label><input type="date" class="form-control" id="ep-del-term-d" value="${del.dateTerminated || ''}"></div>
-            <div class="form-group">
-              <label>Outcome</label>
-              <select class="form-control" id="ep-del-outcome">
-                <option value="">Select…</option>
-                <option value="Full Term" ${del.outcome === 'Full Term' ? 'selected' : ''}>Full Term</option>
-                <option value="Pre-term" ${del.outcome === 'Pre-term' ? 'selected' : ''}>Pre-term</option>
-                <option value="Fetal Death" ${del.outcome === 'Fetal Death' ? 'selected' : ''}>Fetal Death</option>
-                <option value="Abortion/Miscarriage" ${del.outcome === 'Abortion/Miscarriage' ? 'selected' : ''}>Abortion/Miscarriage</option>
-              </select>
+          <!-- 6A: Childbirth & Delivery Record -->
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-baby"></i> Section 6A &middot; Delivery &amp; Childbirth Record
+              </div>
+              <span class="maternal-card-badge">Childbirth Registry</span>
+            </div>
+            <div class="form-row" style="margin-bottom:14px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Date of Delivery</label>
+                <input type="date" class="maternal-input" id="ep-del-date" value="${del.deliveryDate || del.date || ''}" max="${todayStr()}">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Time of Delivery</label>
+                <input type="time" class="maternal-input" id="ep-del-time" value="${del.deliveryTime || ''}">
+              </div>
+            </div>
+            <div class="form-row-3" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Type of Delivery</label>
+                <select class="maternal-select" id="ep-del-type">
+                  <option value="">Select Type…</option>
+                  <option value="Vaginal Delivery" ${del.deliveryType === 'Vaginal Delivery' || del.type === 'Vaginal Delivery' || del.type === 'Normal Spontaneous Delivery' ? 'selected' : ''}>Vaginal Delivery</option>
+                  <option value="Caesarian Section" ${del.deliveryType === 'Caesarian Section' || del.type === 'Cesarean Section' ? 'selected' : ''}>Caesarian Section</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Infant Sex</label>
+                <select class="maternal-select" id="ep-del-sex">
+                  <option value="">Select Sex…</option>
+                  <option value="Male" ${del.sex === 'Male' ? 'selected' : ''}>Male</option>
+                  <option value="Female" ${del.sex === 'Female' ? 'selected' : ''}>Female</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Birth Weight</label>
+                <select class="maternal-select" id="ep-del-bw">
+                  <option value="">Select Weight Category…</option>
+                  <option value="Low <2,500g" ${del.birthWeight === 'Low <2,500g' ? 'selected' : ''}>Low &lt;2,500g</option>
+                  <option value="Normal ≥2,500g" ${del.birthWeight === 'Normal ≥2,500g' ? 'selected' : ''}>Normal &ge;2,500g</option>
+                  <option value="Unknown" ${del.birthWeight === 'Unknown' ? 'selected' : ''}>Unknown</option>
+                </select>
+              </div>
             </div>
           </div>
-          <div class="form-row-3">
-            <div class="form-group">
-              <label>Sex</label>
-              <select class="form-control" id="ep-del-sex">
-                <option value="">Select…</option>
-                <option value="Male" ${del.sex === 'Male' ? 'selected' : ''}>Male</option>
-                <option value="Female" ${del.sex === 'Female' ? 'selected' : ''}>Female</option>
-              </select>
+
+          <!-- 6B: Pregnancy Outcome & Conclusion -->
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-calendar-check"></i> Section 6B &middot; Pregnancy Outcome &amp; Conclusion
+              </div>
+              <span class="maternal-card-badge">Gestational Outcome</span>
             </div>
-            <div class="form-group">
-              <label>Type of Delivery</label>
-              <select class="form-control" id="ep-del-type">
-                <option value="">Select…</option>
-                <option value="Vaginal Delivery" ${del.deliveryType === 'Vaginal Delivery' || del.type === 'Vaginal Delivery' || del.type === 'Normal Spontaneous Delivery' ? 'selected' : ''}>Vaginal Delivery</option>
-                <option value="Caesarian Section" ${del.deliveryType === 'Caesarian Section' || del.type === 'Cesarean Section' ? 'selected' : ''}>Caesarian Section</option>
-              </select>
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Pregnancy Outcome</label>
+                <select class="maternal-select" id="ep-del-outcome">
+                  <option value="">Select Outcome…</option>
+                  <option value="Full Term" ${del.outcome === 'Full Term' ? 'selected' : ''}>Full Term</option>
+                  <option value="Pre-term" ${del.outcome === 'Pre-term' ? 'selected' : ''}>Pre-term</option>
+                  <option value="Fetal Death" ${del.outcome === 'Fetal Death' ? 'selected' : ''}>Fetal Death</option>
+                  <option value="Miscarriage" ${del.outcome === 'Miscarriage' || del.outcome === 'Abortion/Miscarriage' ? 'selected' : ''}>Miscarriage</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="maternal-label">Date Pregnancy Concluded (Format: mm/dd/yy)</label>
+                <input type="date" class="maternal-input" id="ep-del-term-d" value="${del.dateTerminated || ''}" max="${todayStr()}" title="Date pregnancy concluded or ended (e.g., miscarriage or completed delivery)">
+              </div>
             </div>
-            <div class="form-group">
-              <label>Birth Weight</label>
-              <select class="form-control" id="ep-del-bw">
-                <option value="">Select…</option>
-                <option value="Low <2,500g" ${del.birthWeight === 'Low <2,500g' ? 'selected' : ''}>Low &lt;2,500g</option>
-                <option value="Normal ≥2,500g" ${del.birthWeight === 'Normal ≥2,500g' ? 'selected' : ''}>Normal &ge;2,500g</option>
-                <option value="Unknown" ${del.birthWeight === 'Unknown' ? 'selected' : ''}>Unknown</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group"><label>Date of Delivery</label><input type="date" class="form-control" id="ep-del-date" value="${del.deliveryDate || del.date || ''}"></div>
-            <div class="form-group"><label>Time of Delivery</label><input type="time" class="form-control" id="ep-del-time" value="${del.deliveryTime || ''}"></div>
           </div>
         </div>
 
         <!-- SECTION 7 -->
         <div id="ep-tab-7" class="ep-tab-pane" style="display:none;">
-          <div class="form-section-header"><span class="badge badge-admin">Section 7</span> Postpartum Care</div>
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Post-Partum Check-ups</div>
-            <div class="form-row">
-              <div class="form-group"><label>Within 24 hours after delivery (Date)</label><input type="date" class="form-control" id="ep-pp-check-24h" value="${getPpChk('Within 24 hours').date || ''}"></div>
-              <div class="form-group"><label>Within 7 days after delivery (Date)</label><input type="date" class="form-control" id="ep-pp-check-7d" value="${getPpChk('Within 7 days').date || ''}"></div>
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-heart-straight"></i> Section 7A &middot; Postpartum Clinical Check-ups
+              </div>
+              <span class="maternal-card-badge">DOH Postnatal Milestones</span>
+            </div>
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Within 24 hours after delivery (Date)</label><input type="date" class="maternal-input" id="ep-pp-check-24h" value="${getPpChk('Within 24 hours').date || ''}" max="${todayStr()}"></div>
+              <div class="form-group" style="margin-bottom:0;"><label class="maternal-label">Within 7 days after delivery (Date)</label><input type="date" class="maternal-input" id="ep-pp-check-7d" value="${getPpChk('Within 7 days').date || ''}" max="${todayStr()}"></div>
             </div>
           </div>
-          <div class="form-section-card">
-            <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">Postpartum Micronutrient Supplementation</div>
-            <div style="overflow-x:auto;">
-              <table style="width:100%;font-size:0.82rem;margin-bottom:12px;">
-                <thead><tr><th>Month Postpartum</th><th>Date Given</th><th>Number of Tablets</th></tr></thead>
+
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-pill"></i> Section 7B &middot; Postpartum Micronutrient Supplementation
+              </div>
+              <span class="maternal-card-badge">Lactation Nutrition</span>
+            </div>
+            <div style="overflow-x:auto;margin-bottom:14px;">
+              <table class="table-custom" style="width:100%;font-size:0.83rem;border-collapse:collapse;">
+                <thead>
+                  <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Postpartum Milestone</th>
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Date Given</th>
+                    <th style="padding:8px 12px;font-weight:700;color:#475569;">Tablets Dispensed</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  <tr><td>1st Month</td><td><input type="date" class="form-control form-control-sm" id="ep-pp-iron-d1" value="${getPpIron('1st').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-pp-iron-t1" value="${getPpIron('1st').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>2nd Month</td><td><input type="date" class="form-control form-control-sm" id="ep-pp-iron-d2" value="${getPpIron('2nd').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-pp-iron-t2" value="${getPpIron('2nd').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
-                  <tr><td>3rd Month</td><td><input type="date" class="form-control form-control-sm" id="ep-pp-iron-d3" value="${getPpIron('3rd').date || ''}"></td><td><input type="number" class="form-control form-control-sm" id="ep-pp-iron-t3" value="${getPpIron('3rd').tabletsGiven || ''}" min="0" placeholder="Tablets"></td></tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Month 1</span> 1st Month Postpartum</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-pp-iron-d1" value="${getPpIron('1st').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-pp-iron-t1" value="${getPpIron('1st').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Month 2</span> 2nd Month Postpartum</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-pp-iron-d2" value="${getPpIron('2nd').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-pp-iron-t2" value="${getPpIron('2nd').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:8px 12px;font-weight:600;color:#0e382c;"><span class="badge badge-admin" style="font-size:0.7rem;">Month 3</span> 3rd Month Postpartum</td>
+                    <td style="padding:8px 12px;"><input type="date" class="maternal-input" style="height:36px;" id="ep-pp-iron-d3" value="${getPpIron('3rd').date || ''}" max="${todayStr()}"></td>
+                    <td style="padding:8px 12px;"><input type="number" class="maternal-input" style="height:36px;" id="ep-pp-iron-t3" value="${getPpIron('3rd').tabletsGiven || ''}" min="0" placeholder="Number of Tablets"></td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-            <div class="form-group"><label>Vitamin A (Date Given)</label><input type="date" class="form-control" id="ep-pp-vita-d" value="${p.vitaminADate || ''}"></div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Vitamin A (Date Given)</label>
+              <input type="date" class="maternal-input" id="ep-pp-vita-d" value="${p.vitaminADate || ''}" max="${todayStr()}">
+            </div>
           </div>
-          <div class="form-group">
-            <label>Remarks / Notes</label>
-            <textarea class="form-control" id="ep-remarks" rows="3" placeholder="Additional observations or notes…">${esc(p.remarks || '')}</textarea>
+
+          <div class="maternal-form-card">
+            <div class="maternal-card-head">
+              <div class="maternal-card-title">
+                <i class="ph-bold ph-note-pencil"></i> Section 7C &middot; Remarks &amp; Clinical Observations
+              </div>
+              <span class="maternal-card-badge">Notes</span>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <textarea class="maternal-textarea" id="ep-remarks" rows="3" placeholder="Additional observations, clinical concerns, or postpartum follow-up instructions…">${esc(p.remarks || '')}</textarea>
+            </div>
           </div>
         </div>
 
         <!-- Modal Footer -->
-        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-outline" id="ep-prev-btn" style="${startTab > 1 ? 'inline-flex' : 'none'};" onclick="Pages.prevMaternalTab('ep')">← Previous</button>
-            <button type="button" class="btn btn-outline" id="ep-next-btn" style="${startTab < 7 ? 'inline-flex' : 'none'};" onclick="Pages.nextMaternalTab('ep')">Next Section →</button>
-            <button type="submit" class="btn btn-dark"><i data-lucide="check"></i> Save Changes</button>
+            <button type="button" class="btn btn-outline" id="ep-prev-btn" style="${startTab > 1 ? 'inline-flex' : 'none'};align-items:center;gap:6px;border-radius:10px;font-weight:600;" onclick="Pages.prevMaternalTab('ep')"><i class="ph-bold ph-arrow-left"></i> Previous</button>
+            <button type="button" class="btn btn-outline" id="ep-next-btn" style="${startTab < 7 ? 'inline-flex' : 'none'};align-items:center;gap:6px;border-radius:10px;font-weight:600;" onclick="Pages.nextMaternalTab('ep')">Next Section <i class="ph-bold ph-arrow-right"></i></button>
+            <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-check"></i> Save Changes</button>
           </div>
         </div>
       </form>`, { size: 'xl' });
+
+    // Initialize auto-sort feedback pill with current patient age
+    setTimeout(() => {
+      Pages.handleAgeInput(p.age || '', 'ep');
+    }, 50);
 
     if (startTab !== 1) {
       setTimeout(() => {
@@ -2651,6 +2967,35 @@ Object.assign(window.Pages, {
       UI.toast('Please provide Address / Purok.', 'error');
       Pages.switchMaternalTab(1, null, 'ep');
       document.getElementById('ep-address')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+
+    if (data.dateOfRegistration && data.dateOfRegistration > todayStr()) {
+      UI.toast('Date of registration cannot be tomorrow or in the future.', 'error');
+      Pages.switchMaternalTab(1, null, 'ep');
+      document.getElementById('ep-reg-date')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (data.lmp && data.lmp > todayStr()) {
+      UI.toast('Last Menstrual Period (LMP) cannot be in the future.', 'error');
+      Pages.switchMaternalTab(2, null, 'ep');
+      document.getElementById('ep-lmp')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (data.delivery?.deliveryDate && data.delivery.deliveryDate > todayStr()) {
+      UI.toast('Date of delivery cannot be tomorrow or in the future.', 'error');
+      Pages.switchMaternalTab(6, null, 'ep');
+      document.getElementById('ep-del-date')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (data.delivery?.dateTerminated && data.delivery.dateTerminated > todayStr()) {
+      UI.toast('Date pregnancy concluded cannot be tomorrow or in the future.', 'error');
+      Pages.switchMaternalTab(6, null, 'ep');
+      document.getElementById('ep-del-term-d')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
       return;
     }
@@ -2712,69 +3057,77 @@ Object.assign(window.Pages, {
     const suggestedNextDate = new Date(Date.now() + nextWeeks * 7 * 86400000).toISOString().split('T')[0];
 
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Log Prenatal Check-up Visit — ${esc(p.name)}</h3>
-          <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">
-            FSN: <strong>${esc(p.familySerialNo || '—')}</strong> &middot; Current AOG: <strong>${curAog ? curAog + ' wks' : '—'}</strong> &middot; Gravida: <strong>${p.gravida || 1}</strong> &middot; Para: <strong>${p.para || 0}</strong>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-clipboard-text"></i> CLINICAL CONSULTATION ENCOUNTER
           </div>
+          <h3 class="maternal-modal-title">Log Prenatal Check-up Visit &mdash; ${esc(p.name)}</h3>
+          <p class="maternal-modal-sub">FSN: <strong>${esc(p.familySerialNo || '—')}</strong> &middot; Current AOG: <strong>${curAog ? curAog + ' wks' : '—'}</strong> &middot; Gravida: <strong>${p.gravida || 1}</strong> &middot; Para: <strong>${p.para || 0}</strong></p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
+
       <form onsubmit="Pages.addVisit(event,'${p.id || p._id}','${routeKey}')" novalidate style="max-height:75vh;overflow-y:auto;padding-right:4px;">
         
         <!-- SECTION 1: VISIT & MATERNAL VITALS -->
-        <div style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;">
-          <div style="font-weight:600;font-size:0.82rem;color:#0f766e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-            <i data-lucide="activity"></i> 1. Visit Date, Trimester &amp; Maternal Vitals
-          </div>
-          <div class="form-row-3">
-            <div class="form-group mb-8">
-              <label>Visit Date *</label>
-              <input type="date" class="form-control" id="lv-date" value="${todayStr()}" required max="${todayStr()}">
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-activity"></i> 1. Visit Date, Trimester &amp; Maternal Vitals
             </div>
-            <div class="form-group mb-8">
-              <label>Trimester *</label>
-              <select class="form-control" id="lv-trimester" required>
+            <span class="maternal-card-badge">Vitals</span>
+          </div>
+          <div class="form-row-3" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Visit Date <span class="req">*</span></label>
+              <input type="date" class="maternal-input" id="lv-date" value="${todayStr()}" required max="${todayStr()}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Trimester <span class="req">*</span></label>
+              <select class="maternal-select" id="lv-trimester" required>
                 <option value="1st" ${curAog < 14 ? 'selected' : ''}>1st Trimester (&lt; 14 wks)</option>
                 <option value="2nd" ${curAog >= 14 && curAog < 28 ? 'selected' : ''}>2nd Trimester (14–27 wks)</option>
                 <option value="3rd" ${curAog >= 28 ? 'selected' : ''}>3rd Trimester (≥ 28 wks)</option>
               </select>
             </div>
-            <div class="form-group mb-8">
-              <label>AOG (weeks) *</label>
-              <input type="number" class="form-control" id="lv-aog" value="${curAog}" required min="0" max="45" placeholder="e.g. 24">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">AOG (weeks) <span class="req">*</span></label>
+              <input type="number" class="maternal-input" id="lv-aog" value="${curAog}" required min="0" max="45" placeholder="e.g. 24">
             </div>
           </div>
-          <div class="form-row">
-            <div class="form-group mb-8">
-              <label>Blood Pressure (mmHg) *</label>
-              <input type="text" class="form-control" id="lv-bp" required placeholder="120/80">
+          <div class="form-row" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Blood Pressure (mmHg) <span class="req">*</span></label>
+              <input type="text" class="maternal-input" id="lv-bp" required placeholder="120/80">
             </div>
-            <div class="form-group mb-8">
-              <label>Weight (kg) *</label>
-              <input type="number" class="form-control" id="lv-weight" required step="0.1" min="30" max="150" placeholder="55.0">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Weight (kg) <span class="req">*</span></label>
+              <input type="number" class="maternal-input" id="lv-weight" required step="0.1" min="30" max="150" placeholder="55.0">
             </div>
           </div>
         </div>
 
         <!-- SECTION 2: OBSTETRIC & FETAL ASSESSMENT -->
-        <div style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;">
-          <div style="font-weight:600;font-size:0.82rem;color:#0f766e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-            <i data-lucide="heart"></i> 2. Obstetric &amp; Fetal Assessment
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-heart"></i> 2. Obstetric &amp; Fetal Assessment
+            </div>
+            <span class="maternal-card-badge">Fetal Health</span>
           </div>
-          <div class="form-row-3">
-            <div class="form-group mb-8">
-              <label>Fundal Height (cm) *</label>
-              <input type="number" class="form-control" id="lv-fh" required min="0" max="50" placeholder="22">
+          <div class="form-row-3" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Fundal Height (cm) <span class="req">*</span></label>
+              <input type="number" class="maternal-input" id="lv-fh" required min="0" max="50" placeholder="22">
             </div>
-            <div class="form-group mb-8">
-              <label>Fetal Heart Rate (bpm) *</label>
-              <input type="number" class="form-control" id="lv-fhr" required min="60" max="220" placeholder="140">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Fetal Heart Rate (bpm) <span class="req">*</span></label>
+              <input type="number" class="maternal-input" id="lv-fhr" required min="60" max="220" placeholder="140">
             </div>
-            <div class="form-group mb-8">
-              <label>Fetal Presentation</label>
-              <select class="form-control" id="lv-presentation">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Fetal Presentation</label>
+              <select class="maternal-select" id="lv-presentation">
                 <option value="Cephalic" selected>Cephalic / Vertex</option>
                 <option value="Breech">Breech</option>
                 <option value="Transverse">Transverse Lie</option>
@@ -2783,10 +3136,10 @@ Object.assign(window.Pages, {
               </select>
             </div>
           </div>
-          <div class="form-row">
-            <div class="form-group mb-8">
-              <label>Danger Signs &amp; Clinical Alerts</label>
-              <select class="form-control" id="lv-danger-signs">
+          <div class="form-row" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Danger Signs &amp; Clinical Alerts</label>
+              <select class="maternal-select" id="lv-danger-signs">
                 <option value="None" selected>None / Normal</option>
                 <option value="Vaginal bleeding / Spotting">Vaginal bleeding / Spotting</option>
                 <option value="Severe headache / Blurring of vision">Severe headache / Blurring of vision</option>
@@ -2799,30 +3152,33 @@ Object.assign(window.Pages, {
                 <option value="Persistent vomiting / dehydration">Persistent vomiting / dehydration</option>
               </select>
             </div>
-            <div class="form-group mb-8">
-              <label>Attending Examiner / Health Worker *</label>
-              <input type="text" class="form-control" id="lv-given-by" value="${esc(defaultExaminer)}" required placeholder="e.g. Maria Clara, RHM">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Attending Examiner / Health Worker <span class="req">*</span></label>
+              <input type="text" class="maternal-input" id="lv-given-by" value="${esc(defaultExaminer)}" required placeholder="e.g. Maria Clara, RHM">
             </div>
           </div>
         </div>
 
         <!-- SECTION 3: MICRONUTRIENT SUPPLEMENTS & IMMUNIZATION DISPENSED -->
-        <div style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;">
-          <div style="font-weight:600;font-size:0.82rem;color:#0f766e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-            <i data-lucide="pill"></i> 3. Supplements &amp; Vaccines Dispensed During This Visit
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-pill"></i> 3. Supplements &amp; Vaccines Dispensed
+            </div>
+            <span class="maternal-card-badge">Dispensing</span>
           </div>
-          <div class="form-row-3">
-            <div class="form-group mb-8">
-              <label>Iron Folic Acid (tablets)</label>
-              <input type="number" class="form-control" id="lv-ifa-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
+          <div class="form-row-3" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Iron Folic Acid (tablets)</label>
+              <input type="number" class="maternal-input" id="lv-ifa-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
             </div>
-            <div class="form-group mb-8">
-              <label>Calcium Carbonate (tablets)</label>
-              <input type="number" class="form-control" id="lv-calc-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Calcium Carbonate (tablets)</label>
+              <input type="number" class="maternal-input" id="lv-calc-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
             </div>
-            <div class="form-group mb-8">
-              <label>Tetanus Toxoid / Td Dose</label>
-              <select class="form-control" id="lv-td-dose">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Tetanus Toxoid / Td Dose</label>
+              <select class="maternal-select" id="lv-td-dose">
                 <option value="">None Given</option>
                 <option value="Td1/TT1">Td1 / TT1</option>
                 <option value="Td2/TT2">Td2 / TT2</option>
@@ -2832,46 +3188,56 @@ Object.assign(window.Pages, {
               </select>
             </div>
           </div>
-          <div style="display:flex;gap:18px;margin-top:6px;flex-wrap:wrap;font-size:0.83rem;">
-            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="lv-iodine-chk"> <span>Iodine Capsule Dispensed (1st Visit)</span>
+          <div style="display:flex;gap:18px;margin-top:8px;flex-wrap:wrap;font-size:0.83rem;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:#0e382c;">
+              <input type="checkbox" id="lv-iodine-chk" style="width:15px;height:15px;accent-color:#0e382c;"> <span>Iodine Capsule Dispensed (1st Visit)</span>
             </label>
-            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="lv-deworm-chk"> <span>Deworming Tablet Given (2nd / 3rd Trim)</span>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:#0e382c;">
+              <input type="checkbox" id="lv-deworm-chk" style="width:15px;height:15px;accent-color:#0e382c;"> <span>Deworming Tablet Given (2nd / 3rd Trim)</span>
             </label>
           </div>
         </div>
 
         <!-- SECTION 4: CLINICAL FINDINGS & REMARKS -->
-        <div class="form-group mb-12">
-          <label>Clinical Findings, Diagnosis &amp; Management Notes</label>
-          <textarea class="form-control" id="lv-remarks" rows="2" placeholder="e.g. Normal fetal heart rate and growth. Advised on adequate hydration, balanced diet, and danger sign precautions."></textarea>
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-note-pencil"></i> 4. Clinical Findings, Diagnosis &amp; Management Notes
+            </div>
+            <span class="maternal-card-badge">Notes</span>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <textarea class="maternal-textarea" id="lv-remarks" rows="2" placeholder="e.g. Normal fetal heart rate and growth. Advised on adequate hydration, balanced diet, and danger sign precautions."></textarea>
+          </div>
         </div>
 
         <!-- SECTION 5: NEXT CHECK-UP APPOINTMENT SCHEDULING -->
-        <div style="background:#f0fdf4;padding:12px 14px;border-radius:8px;border:1px solid #bbf7d0;margin-bottom:14px;">
-          <div style="font-weight:600;font-size:0.84rem;color:#166534;display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-            <i data-lucide="calendar"></i> Next Check-up Appointment Schedule (Recommended: +${nextWeeks} wks)
-          </div>
-          <div class="form-row">
-            <div class="form-group mb-8">
-              <label style="font-size:0.8rem;">Next Visit Date</label>
-              <input type="date" class="form-control" id="lv-next-date" value="${p.nextVisitDate || suggestedNextDate}" min="${todayStr()}">
+        <div class="maternal-form-card" style="border-left:4px solid #10b981;background:#f0fdf4;">
+          <div class="maternal-card-head" style="border-bottom-color:#bbf7d0;">
+            <div class="maternal-card-title" style="color:#166534;">
+              <i class="ph-bold ph-calendar-plus"></i> 5. Next Check-up Appointment Schedule (Recommended: +${nextWeeks} wks)
             </div>
-            <div class="form-group mb-8">
-              <label style="font-size:0.8rem;">Target Milestone</label>
-              <input type="text" class="form-control" id="lv-next-label" value="${esc(p.targetVisitLabel || targetMilestone)}">
+            <span class="maternal-card-badge" style="background:#dcf2e6;color:#15803d;border-color:#bbf7d0;">Cadence Tracking</span>
+          </div>
+          <div class="form-row" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Next Visit Date</label>
+              <input type="date" class="maternal-input" id="lv-next-date" value="${p.nextVisitDate || suggestedNextDate}" min="${todayStr()}">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Target Milestone</label>
+              <input type="text" class="maternal-input" id="lv-next-label" value="${esc(p.targetVisitLabel || targetMilestone)}">
             </div>
           </div>
-          <div class="form-group mb-0">
-            <label style="font-size:0.8rem;">Directives / Reminders for Next Visit</label>
-            <input type="text" class="form-control" id="lv-next-notes" value="${esc(p.scheduledVisitNotes || '')}" placeholder="e.g. Bring laboratory urinalysis and ultrasound result">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="maternal-label">Directives / Reminders for Next Visit</label>
+            <input type="text" class="maternal-input" id="lv-next-notes" value="${esc(p.scheduledVisitNotes || '')}" placeholder="e.g. Bring laboratory urinalysis and ultrasound result">
           </div>
         </div>
 
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark"><i data-lucide="calendar-check"></i> Save Visit &amp; Schedule</button>
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+          <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-calendar-check"></i> Save Visit &amp; Schedule</button>
         </div>
       </form>`);
     if (window.lucide) lucide.createIcons();
@@ -2881,6 +3247,14 @@ Object.assign(window.Pages, {
     e.preventDefault();
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+
+    const visitDate = document.getElementById('lv-date')?.value || '';
+    if (visitDate && visitDate > todayStr()) {
+      UI.toast('Visit date cannot be tomorrow or in the future.', 'error');
+      document.getElementById('lv-date')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
+      return;
+    }
 
     const session = Auth.getSession() || {};
     const aogVal = parseInt(document.getElementById('lv-aog').value) || 0;
@@ -2969,51 +3343,94 @@ Object.assign(window.Pages, {
     if (!p) return;
     const del = p.delivery || {};
     UI.showModal(`
-      <div class="modal-header"><h3>Record Delivery &amp; Pregnancy Outcome — ${esc(p.name)}</h3><button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button></div>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-baby"></i> DELIVERY &amp; PREGNANCY OUTCOME
+          </div>
+          <h3 class="maternal-modal-title">Record Delivery &amp; Outcome &mdash; ${esc(p.name)}</h3>
+          <p class="maternal-modal-sub">Log childbirth event details, infant parameters, and transition mother to Postpartum Care</p>
+        </div>
+        <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
+      </div>
+
       <form onsubmit="Pages.recordDelivery(event,'${p.id}','${routeKey}')" novalidate>
-        <div class="form-row">
-          <div class="form-group"><label>Date Terminated (Format: mm/dd/yy) *</label><input type="date" class="form-control" id="dl-term-date" value="${del.dateTerminated || todayStr()}" required></div>
-          <div class="form-group"><label>Outcome *</label>
-            <select class="form-control" id="dl-outcome" required>
-              <option value="">Select Outcome…</option>
-              <option value="Full Term" ${del.outcome === 'Full Term' ? 'selected' : ''}>Full Term</option>
-              <option value="Pre-term" ${del.outcome === 'Pre-term' ? 'selected' : ''}>Pre-term</option>
-              <option value="Fetal Death" ${del.outcome === 'Fetal Death' ? 'selected' : ''}>Fetal Death</option>
-              <option value="Abortion/Miscarriage" ${del.outcome === 'Abortion/Miscarriage' ? 'selected' : ''}>Abortion/Miscarriage</option>
-            </select>
+        <!-- Card 1: Childbirth & Delivery Record -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-baby"></i> Childbirth &amp; Delivery Record
+            </div>
+            <span class="maternal-card-badge">Childbirth Registry</span>
+          </div>
+          <div class="form-row" style="margin-bottom:14px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Date of Delivery (Format: mm/dd/yy) <span class="req">*</span></label>
+              <input type="date" class="maternal-input" id="dl-date" value="${del.deliveryDate || del.date || todayStr()}" max="${todayStr()}" required onchange="const tc = document.getElementById('dl-term-date'); if(tc && !tc.value) tc.value = this.value;">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Time of Delivery</label>
+              <input type="time" class="maternal-input" id="dl-time" value="${del.deliveryTime || ''}">
+            </div>
+          </div>
+          <div class="form-row-3" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Type of Delivery <span class="req">*</span></label>
+              <select class="maternal-select" id="dl-type" required>
+                <option value="">Select Type…</option>
+                <option value="Vaginal Delivery" ${del.deliveryType === 'Vaginal Delivery' || del.type === 'Vaginal Delivery' ? 'selected' : ''}>Vaginal Delivery</option>
+                <option value="Caesarian Section" ${del.deliveryType === 'Caesarian Section' || del.type === 'Cesarean Section' ? 'selected' : ''}>Caesarian Section</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Infant Sex <span class="req">*</span></label>
+              <select class="maternal-select" id="dl-sex" required>
+                <option value="">Select Sex…</option>
+                <option value="Male" ${del.sex === 'Male' ? 'selected' : ''}>Male</option>
+                <option value="Female" ${del.sex === 'Female' ? 'selected' : ''}>Female</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Birth Weight <span class="req">*</span></label>
+              <select class="maternal-select" id="dl-bw" required>
+                <option value="">Select Birth Weight…</option>
+                <option value="Low <2,500g" ${del.birthWeight === 'Low <2,500g' ? 'selected' : ''}>Low &lt;2,500g</option>
+                <option value="Normal ≥2,500g" ${del.birthWeight === 'Normal ≥2,500g' ? 'selected' : ''}>Normal &ge;2,500g</option>
+                <option value="Unknown" ${del.birthWeight === 'Unknown' ? 'selected' : ''}>Unknown</option>
+              </select>
+            </div>
           </div>
         </div>
-        <div class="form-row-3">
-          <div class="form-group"><label>Sex *</label>
-            <select class="form-control" id="dl-sex" required>
-              <option value="">Select Sex…</option>
-              <option value="Male" ${del.sex === 'Male' ? 'selected' : ''}>Male</option>
-              <option value="Female" ${del.sex === 'Female' ? 'selected' : ''}>Female</option>
-            </select>
+
+        <!-- Card 2: Pregnancy Outcome & Conclusion -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-calendar-check"></i> Pregnancy Outcome &amp; Conclusion
+            </div>
+            <span class="maternal-card-badge">Gestational Outcome</span>
           </div>
-          <div class="form-group"><label>Type of Delivery *</label>
-            <select class="form-control" id="dl-type" required>
-              <option value="">Select Type…</option>
-              <option value="Vaginal Delivery" ${del.deliveryType === 'Vaginal Delivery' || del.type === 'Vaginal Delivery' ? 'selected' : ''}>Vaginal Delivery</option>
-              <option value="Caesarian Section" ${del.deliveryType === 'Caesarian Section' || del.type === 'Cesarean Section' ? 'selected' : ''}>Caesarian Section</option>
-            </select>
-          </div>
-          <div class="form-group"><label>Birth Weight *</label>
-            <select class="form-control" id="dl-bw" required>
-              <option value="">Select Birth Weight…</option>
-              <option value="Low <2,500g" ${del.birthWeight === 'Low <2,500g' ? 'selected' : ''}>Low &lt;2,500g</option>
-              <option value="Normal ≥2,500g" ${del.birthWeight === 'Normal ≥2,500g' ? 'selected' : ''}>Normal &ge;2,500g</option>
-              <option value="Unknown" ${del.birthWeight === 'Unknown' ? 'selected' : ''}>Unknown</option>
-            </select>
+          <div class="form-row" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Pregnancy Outcome <span class="req">*</span></label>
+              <select class="maternal-select" id="dl-outcome" required>
+                <option value="">Select Outcome…</option>
+                <option value="Full Term" ${del.outcome === 'Full Term' ? 'selected' : ''}>Full Term</option>
+                <option value="Pre-term" ${del.outcome === 'Pre-term' ? 'selected' : ''}>Pre-term</option>
+                <option value="Fetal Death" ${del.outcome === 'Fetal Death' ? 'selected' : ''}>Fetal Death</option>
+                <option value="Miscarriage" ${del.outcome === 'Miscarriage' || del.outcome === 'Abortion/Miscarriage' ? 'selected' : ''}>Miscarriage</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Date Pregnancy Concluded (Format: mm/dd/yy)</label>
+              <input type="date" class="maternal-input" id="dl-term-date" value="${del.dateTerminated || ''}" max="${todayStr()}" title="Date pregnancy concluded or ended (e.g. miscarriage or completed delivery)">
+            </div>
           </div>
         </div>
-        <div class="form-row">
-          <div class="form-group"><label>Date of Delivery (Format: mm/dd/yy) *</label><input type="date" class="form-control" id="dl-date" value="${del.deliveryDate || del.date || todayStr()}" required></div>
-          <div class="form-group"><label>Time of Delivery</label><input type="time" class="form-control" id="dl-time" value="${del.deliveryTime || ''}"></div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark">Record Delivery</button>
+
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+          <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-baby"></i> Record Delivery Outcome</button>
         </div>
       </form>`, { size: 'lg' });
   },
@@ -3023,9 +3440,22 @@ Object.assign(window.Pages, {
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
-    const delDate = document.getElementById('dl-date').value;
-    const termDate = document.getElementById('dl-term-date').value;
-    const delType = document.getElementById('dl-type').value;
+    const delDate = document.getElementById('dl-date')?.value || '';
+    const termDate = document.getElementById('dl-term-date')?.value || delDate;
+    const delType = document.getElementById('dl-type')?.value || '';
+
+    if (delDate && delDate > todayStr()) {
+      UI.toast('Date of delivery cannot be tomorrow or in the future.', 'error');
+      document.getElementById('dl-date')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Record Delivery Outcome'; }
+      return;
+    }
+    if (termDate && termDate > todayStr()) {
+      UI.toast('Date pregnancy concluded cannot be tomorrow or in the future.', 'error');
+      document.getElementById('dl-term-date')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Record Delivery Outcome'; }
+      return;
+    }
 
     const delivery = {
       dateTerminated: termDate,
@@ -3065,16 +3495,39 @@ Object.assign(window.Pages, {
       }, 'warning');
     } else {
       UI.showModal(`
-        <div class="modal-header"><h3>Mark as High-Risk — ${esc(p.name)}</h3><button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button></div>
+        <div class="maternal-modal-header">
+          <div class="maternal-modal-header-left">
+            <div class="maternal-modal-pill" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">
+              <i class="ph-bold ph-warning-circle" style="color:#dc2626;"></i> HIGH-RISK CLINICAL TRIAGE
+            </div>
+            <h3 class="maternal-modal-title">Mark as High-Risk &mdash; ${esc(p.name)}</h3>
+            <p class="maternal-modal-sub">Flag for prioritized follow-up, weekly check-ups, and maternal surveillance</p>
+          </div>
+          <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
+        </div>
+
         <form onsubmit="Pages.saveHighRisk(event,'${p.id}','${routeKey}')" novalidate>
-          <div class="form-group"><label>Reason for High-Risk Classification *</label>
-            <textarea class="form-control" id="hr-note" rows="3" required placeholder="e.g., Hypertension, gestational diabetes, advanced maternal age, previous C-section…"></textarea>
+          <div class="maternal-form-card" style="border-left:4px solid #ef4444;background:#fff5f5;">
+            <div class="maternal-card-head" style="border-bottom-color:#fecaca;">
+              <div class="maternal-card-title" style="color:#991b1b;">
+                <i class="ph-bold ph-warning" style="color:#dc2626;"></i> Clinical Indications &amp; Risk Criteria
+              </div>
+              <span class="maternal-card-badge" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;">DOH Protocol</span>
+            </div>
+            <p style="font-size:0.8rem;color:#7f1d1d;margin:0 0 10px 0;line-height:1.45;">
+              Common high-risk criteria: Gestational hypertension / pre-eclampsia, diabetes, adolescent pregnancy (&lt;15 y/o), advanced maternal age (35+), severe anemia, previous C-section, or multiple gestation.
+            </p>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label" style="color:#991b1b;">Reason for High-Risk Classification <span class="req">*</span></label>
+              <textarea class="maternal-textarea" id="hr-note" rows="3" required placeholder="e.g., Hypertension, gestational diabetes, advanced maternal age, previous C-section…"></textarea>
+            </div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-            <button type="submit" class="btn btn-danger">Mark High-Risk</button>
+
+          <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9;">
+            <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+            <button type="submit" class="btn btn-danger" style="display:inline-flex;align-items:center;gap:6px;border-radius:10px;font-weight:700;padding:10px 20px;"><i class="ph-bold ph-warning-circle"></i> Confirm High-Risk Tag</button>
           </div>
-        </form>`, { size: 'sm' });
+        </form>`, { size: 'md' });
     }
   },
 
@@ -3111,24 +3564,30 @@ Object.assign(window.Pages, {
     }
 
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Maternal Care Reports &amp; Registry Export</h3>
-          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Department of Health · Export clinical records to Excel (.xlsx), CSV, or PDF</p>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-file-text"></i> DOH MATERNAL REGISTRY &amp; REPORTS
+          </div>
+          <h3 class="maternal-modal-title">Maternal Care Reports &amp; Registry Export</h3>
+          <p class="maternal-modal-sub">Department of Health &middot; Export clinical cohorts to Microsoft Excel (.xlsx), CSV, or official PDF</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
 
       <div style="padding:4px 0 12px;">
         <!-- Filter Controls Card -->
-        <div class="form-section-card" style="margin-bottom:14px;">
-          <div style="font-weight:600;font-size:0.85rem;margin-bottom:10px;color:var(--text-primary);display:flex;align-items:center;gap:6px;">
-            <i data-lucide="filter" style="width:16px;height:16px;"></i> Report Parameters &amp; Filter Scope
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-funnel"></i> Report Parameters &amp; Cohort Filter Scope
+            </div>
+            <span class="maternal-card-badge">Data Filter</span>
           </div>
           <div class="form-row-3" style="margin-bottom:8px;">
-            <div class="form-group">
-              <label style="font-size:0.8rem;">Status Cohort</label>
-              <select class="form-control form-control-sm" id="mrpt-status" onchange="Pages.updateMaternalReportPreview()">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Status Cohort</label>
+              <select class="maternal-select" id="mrpt-status" onchange="Pages.updateMaternalReportPreview()">
                 <option value="all">All Patients (Full Registry)</option>
                 <option value="Active">Active Pregnancies Only</option>
                 <option value="High-Risk">High-Risk Cases Only</option>
@@ -3137,9 +3596,9 @@ Object.assign(window.Pages, {
                 <option value="completed">Completed Maternal Record Only</option>
               </select>
             </div>
-            <div class="form-group">
-              <label style="font-size:0.8rem;">Reporting Period</label>
-              <select class="form-control form-control-sm" id="mrpt-period" onchange="Pages.handleMaternalPeriodChange()">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Reporting Period</label>
+              <select class="maternal-select" id="mrpt-period" onchange="Pages.handleMaternalPeriodChange()">
                 <option value="all">All Time (Complete History)</option>
                 <option value="month">This Month (${new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })})</option>
                 <option value="last-month">Last Month</option>
@@ -3147,9 +3606,9 @@ Object.assign(window.Pages, {
                 <option value="custom">Custom Date Range…</option>
               </select>
             </div>
-            <div class="form-group">
-              <label style="font-size:0.8rem;">Socio-Economic (SES)</label>
-              <select class="form-control form-control-sm" id="mrpt-ses" onchange="Pages.updateMaternalReportPreview()">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">Socio-Economic (SES)</label>
+              <select class="maternal-select" id="mrpt-ses" onchange="Pages.updateMaternalReportPreview()">
                 <option value="all">All Socio-Economic Status</option>
                 <option value="NHTS">NHTS Only</option>
                 <option value="Non-NHTS">Non-NHTS Only</option>
@@ -3157,31 +3616,31 @@ Object.assign(window.Pages, {
             </div>
           </div>
 
-          <div id="mrpt-custom-dates" class="form-row" style="display:none;margin-top:8px;">
-            <div class="form-group">
-              <label style="font-size:0.8rem;">From Date</label>
-              <input type="date" class="form-control form-control-sm" id="mrpt-date-from" onchange="Pages.updateMaternalReportPreview()">
+          <div id="mrpt-custom-dates" class="form-row" style="display:none;margin-top:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">From Date</label>
+              <input type="date" class="maternal-input" id="mrpt-date-from" onchange="Pages.updateMaternalReportPreview()">
             </div>
-            <div class="form-group">
-              <label style="font-size:0.8rem;">To Date</label>
-              <input type="date" class="form-control form-control-sm" id="mrpt-date-to" onchange="Pages.updateMaternalReportPreview()">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="maternal-label">To Date</label>
+              <input type="date" class="maternal-input" id="mrpt-date-to" onchange="Pages.updateMaternalReportPreview()">
             </div>
           </div>
         </div>
 
         <!-- Live Preview & Statistics -->
         <div id="mrpt-preview-area">
-          <div style="text-align:center;padding:30px;color:var(--text-secondary);"><i data-lucide="loader"></i> Preparing report preview…</div>
+          <div style="text-align:center;padding:30px;color:var(--text-secondary);"><i class="ph-bold ph-spinner" style="font-size:1.5rem;animation:spin 1s linear infinite;"></i> Preparing report preview…</div>
         </div>
       </div>
 
-      <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Close</button>
+      <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid #f1f5f9;">
+        <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Close</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline" onclick="Pages.saveMaternalReportToArchive()" title="Save official report snapshot to Reports module"><i data-lucide="archive"></i> Save to System Reports</button>
-          <button type="button" class="btn btn-outline" onclick="Pages.runMaternalExport('csv')" title="Download Comma-Separated Values file"><i data-lucide="file-spreadsheet"></i> Export CSV (.csv)</button>
-          <button type="button" class="btn btn-outline" onclick="Pages.runMaternalExport('excel')" title="Download formatted Microsoft Excel spreadsheet"><i data-lucide="sheet"></i> Export Excel (.xlsx)</button>
-          <button type="button" class="btn btn-dark" onclick="Pages.runMaternalExport('pdf')" title="Download official formatted PDF report"><i data-lucide="file-text"></i> Export PDF (.pdf)</button>
+          <button type="button" class="btn btn-outline" style="border-radius:10px;font-weight:600;display:inline-flex;align-items:center;gap:6px;" onclick="Pages.saveMaternalReportToArchive()" title="Save official report snapshot to Reports module"><i class="ph-bold ph-archive"></i> Save to Reports</button>
+          <button type="button" class="btn btn-outline" style="border-radius:10px;font-weight:600;display:inline-flex;align-items:center;gap:6px;" onclick="Pages.runMaternalExport('csv')" title="Download Comma-Separated Values file"><i class="ph-bold ph-file-csv" style="color:#0284c7;"></i> Export CSV (.csv)</button>
+          <button type="button" class="btn btn-outline" style="border-radius:10px;font-weight:600;display:inline-flex;align-items:center;gap:6px;" onclick="Pages.runMaternalExport('excel')" title="Download formatted Microsoft Excel spreadsheet"><i class="ph-bold ph-file-xls" style="color:#16a34a;"></i> Export Excel (.xlsx)</button>
+          <button type="button" class="btn-maternal-primary" onclick="Pages.runMaternalExport('pdf')" title="Download official formatted PDF report"><i class="ph-bold ph-file-pdf"></i> Export PDF (.pdf)</button>
         </div>
       </div>`, { size: 'xl' });
 
@@ -3766,6 +4225,7 @@ Object.assign(window.Pages, {
     const healthCenter = settings.healthCenterName || 'Barangay Health Center';
     const barangay = settings.barangayName || '';
     const municipality = settings.municipality || '';
+
     const session = Auth.getSession() || {};
 
     // Header Branding
@@ -4208,7 +4668,7 @@ Object.assign(window.Pages, {
     const del = p.delivery || {};
     const delData = [
       ['DELIVERY & POSTPARTUM OUTCOME', ''],
-      ['Delivery Date / Terminated', fmtMDY(del.deliveryDate || del.date || del.dateTerminated)],
+      ['Delivery Date / Concluded', fmtMDY(del.deliveryDate || del.date || del.dateTerminated)],
       ['Outcome', del.outcome || '—'],
       ['Sex of Baby', del.sex || '—'],
       ['Birth Weight', del.birthWeight || '—'],
@@ -4474,14 +4934,14 @@ Object.assign(window.Pages, {
           <div class="form-section-header"><span class="badge badge-admin">6</span> Delivery &amp; Pregnancy Outcome</div>
           ${p.delivery ? `
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:8px;font-size:0.83rem;">
-              <div>Date Terminated: <strong>${fmtMDY(p.delivery.dateTerminated || p.delivery.date)}</strong></div>
+              <div>Date Concluded / Delivered: <strong>${fmtMDY(p.delivery.deliveryDate || p.delivery.dateTerminated || p.delivery.date)}</strong></div>
               <div>Outcome: <strong>${esc(p.delivery.outcome || '—')}</strong></div>
               <div>Sex: <strong>${esc(p.delivery.sex || '—')}</strong></div>
               <div>Type of Delivery: <strong>${esc(p.delivery.deliveryType || p.delivery.type || '—')}</strong></div>
               <div>Birth Weight: <strong>${esc(p.delivery.birthWeight || '—')}</strong></div>
               <div>Delivery Date &amp; Time: <strong>${fmtMDY(p.delivery.deliveryDate || p.delivery.date)} ${p.delivery.deliveryTime || ''}</strong></div>
             </div>
-          ` : '<p class="text-muted" style="font-size:0.8rem;">No delivery or termination recorded yet.</p>'}
+          ` : '<p class="text-muted" style="font-size:0.8rem;">No delivery or pregnancy conclusion recorded yet.</p>'}
         </div>
 
         <!-- 7. Postpartum Care -->

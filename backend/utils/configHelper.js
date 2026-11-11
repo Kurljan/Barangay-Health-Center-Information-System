@@ -64,7 +64,9 @@ async function getActiveConfig() {
   const isGoogleOverridden = !!dbGoogleClientId;
 
   // --- Email / SMTP Config ---
-  const emailEnabled = s.emailEnabled !== undefined ? Boolean(s.emailEnabled) : true;
+  const emailEnabled = process.env.EMAIL_ENABLED !== undefined
+    ? (process.env.EMAIL_ENABLED === 'true')
+    : (s.emailEnabled !== undefined ? Boolean(s.emailEnabled) : true);
   const dbEmailHost = (s.emailHost || '').trim();
   const dbEmailPort = s.emailPort ? Number(s.emailPort) : null;
   const dbEmailUser = (s.emailUser || '').trim();
@@ -94,9 +96,13 @@ async function getActiveConfig() {
   const isEmailOverridden = dbEmailFullyConfigured;
 
   // --- SMS Config ---
-  const smsEnabled = Boolean(s.smsEnabled);
-  const smsApiKey = (s.smsApiKey || '').trim() || (process.env.SEMAPHORE_API_KEY || '').trim();
-  const smsSenderName = (s.smsSenderName || '').trim() || (process.env.SEMAPHORE_SENDER_NAME || 'BHIS').trim();
+  const smsEnabled = process.env.SMS_ENABLED !== undefined
+    ? (process.env.SMS_ENABLED === 'true')
+    : Boolean(s.smsEnabled);
+  const envSmsApiKey = (process.env.TEXTBEE_API_KEY || process.env.SEMAPHORE_API_KEY || '').trim();
+  const envSmsSenderName = (process.env.TEXTBEE_DEVICE_ID || process.env.SEMAPHORE_SENDER_NAME || 'BHIS').trim();
+  const smsApiKey = (s.smsApiKey || '').trim() || envSmsApiKey;
+  const smsSenderName = (s.smsSenderName || '').trim() || envSmsSenderName;
   const isSmsOverridden = !!(s.smsApiKey || '').trim();
 
   // --- reCAPTCHA Config ---
@@ -109,6 +115,29 @@ async function getActiveConfig() {
   const reCaptchaSiteKey = dbReCaptchaSiteKey || envReCaptchaSiteKey;
   const reCaptchaSecretKey = dbReCaptchaSecretKey || envReCaptchaSecretKey;
   const isReCaptchaOverridden = !!(dbReCaptchaSiteKey || dbReCaptchaSecretKey);
+
+  // --- Google Calendar & Tasks Config ---
+  const googleCalendarEnabled = process.env.GOOGLE_CALENDAR_ENABLED !== undefined
+    ? (process.env.GOOGLE_CALENDAR_ENABLED === 'true')
+    : (s.googleCalendarEnabled !== undefined ? Boolean(s.googleCalendarEnabled) : true);
+  const dbGcalId = (s.googleCalendarId || '').trim();
+  const dbGcalClientId = (s.googleCalendarClientId || '').trim();
+  const dbGcalClientSecret = (s.googleCalendarClientSecret || '').trim();
+  const dbGcalRefreshToken = (s.googleCalendarRefreshToken || '').trim();
+  const dbGcalAccessToken = (s.googleCalendarAccessToken || '').trim();
+
+  const envGcalId = (process.env.GOOGLE_CALENDAR_ID || 'primary').trim();
+  const envGcalClientId = (process.env.GOOGLE_CALENDAR_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '').trim();
+  const envGcalClientSecret = (process.env.GOOGLE_CALENDAR_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const envGcalRefreshToken = (process.env.GOOGLE_CALENDAR_REFRESH_TOKEN || '').trim();
+  const envGcalAccessToken = (process.env.GOOGLE_CALENDAR_ACCESS_TOKEN || '').trim();
+
+  const googleCalendarId = dbGcalId || envGcalId || 'primary';
+  const googleCalendarClientId = dbGcalClientId || envGcalClientId || googleClientId;
+  const googleCalendarClientSecret = dbGcalClientSecret || envGcalClientSecret;
+  const googleCalendarRefreshToken = dbGcalRefreshToken || envGcalRefreshToken;
+  const googleCalendarAccessToken = dbGcalAccessToken || envGcalAccessToken;
+  const isGoogleCalendarOverridden = !!(dbGcalClientId || dbGcalRefreshToken || dbGcalAccessToken);
 
   // Return cached/merged configuration
 
@@ -138,6 +167,7 @@ async function getActiveConfig() {
       apiKey: smsApiKey,
       senderName: smsSenderName,
       isOverridden: isSmsOverridden,
+      hasEnvFallback: !!envSmsApiKey,
     },
     reCaptcha: {
       enabled: reCaptchaEnabled && !!reCaptchaSiteKey && !!reCaptchaSecretKey,
@@ -146,6 +176,17 @@ async function getActiveConfig() {
       secretKey: reCaptchaSecretKey,
       isOverridden: isReCaptchaOverridden,
       hasEnvFallback: !!envReCaptchaSiteKey,
+    },
+    googleCalendar: {
+      enabled: googleCalendarEnabled,
+      calendarId: googleCalendarId,
+      clientId: googleCalendarClientId,
+      clientSecret: googleCalendarClientSecret,
+      refreshToken: googleCalendarRefreshToken,
+      accessToken: googleCalendarAccessToken,
+      isOverridden: isGoogleCalendarOverridden,
+      hasEnvFallback: !!envGcalClientId,
+      hasToken: !!(googleCalendarAccessToken || googleCalendarRefreshToken),
     }
   };
 }

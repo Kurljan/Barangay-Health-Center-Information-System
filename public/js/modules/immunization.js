@@ -1401,43 +1401,57 @@ Object.assign(window.Pages, {
     });
 
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Register Child</h3>
-          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Add newborn or child to the immunization registry with accurate demographics.</p>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-baby"></i> CHILD IMMUNIZATION REGISTRY &middot; ENROLLMENT
+          </div>
+          <h3 class="maternal-modal-title">Register Child &mdash; Immunization Registry</h3>
+          <p class="maternal-modal-sub">Enroll newborn or child into DOH EPI Registry &middot; Accurate demographic &amp; maternal profile</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
-      <form onsubmit="Pages.registerChild(event,'${routeKey}')" novalidate style="padding-top:4px;">
+
+      <form onsubmit="Pages.registerChild(event,'${routeKey}')" novalidate style="max-height:78vh;overflow-y:auto;padding-right:4px;">
         
         <!-- SECTION 1: Child Identity & Demographics -->
-        <div style="background:var(--bg-card, #ffffff); border:1px solid var(--border, #e2e8f0); border-radius:8px; padding:14px 16px; margin-bottom:14px;">
-          <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
-            <i data-lucide="baby" style="width:16px;height:16px;color:var(--primary, #0f766e);"></i> Child Identification &amp; Demographics
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-identification-card"></i> Section 1 &middot; Child Identification &amp; Demographics
+            </div>
+            <span class="maternal-card-badge">Demographics</span>
           </div>
 
-          <!-- Separate Name Fields -->
-          <div class="form-row-child-name" style="margin-bottom:12px;">
+          <!-- 4-Column Child Name Row -->
+          <div class="child-name-row" style="margin-bottom:12px;">
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-fname" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">First Name *</label>
-              <input type="text" class="form-control" id="rc-fname" required placeholder="e.g. Juan" oninput="Pages.syncChildFullNamePreview()">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-fname">First Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="rc-fname" required placeholder="e.g. Juan" oninput="Pages.syncChildFullNamePreview()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                <label for="rc-mname" style="font-weight:600; font-size:0.82rem; margin:0;">Middle Name</label>
-                <label style="display:inline-flex; align-items:center; gap:3px; font-size:0.72rem; cursor:pointer; margin:0; color:var(--text-secondary); user-select:none;">
-                  <input type="checkbox" id="rc-mname-na" onchange="Pages.toggleChildMiddleNameNA(this)" style="margin:0;"> N/A
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-mname">Middle Name</label>
+                <label class="maternal-na-pill" title="Check if child has no middle name">
+                  <input type="checkbox" id="rc-mname-na" onchange="Pages.toggleChildMiddleNameNA(this)">
+                  <span>N/A</span>
                 </label>
               </div>
-              <input type="text" class="form-control" id="rc-mname" placeholder="e.g. Santos" oninput="Pages.syncChildFullNamePreview()">
+              <input type="text" class="maternal-input" id="rc-mname" placeholder="e.g. Santos" oninput="Pages.syncChildFullNamePreview()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-lname" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Last Name *</label>
-              <input type="text" class="form-control" id="rc-lname" required placeholder="e.g. Dela Cruz" oninput="Pages.syncChildFullNamePreview()">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-lname">Last Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="rc-lname" required placeholder="e.g. Dela Cruz" oninput="Pages.syncChildFullNamePreview()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-suffix" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Suffix</label>
-              <select class="form-control" id="rc-suffix" onchange="Pages.syncChildFullNamePreview()">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-suffix">Suffix</label>
+              </div>
+              <select class="maternal-select" id="rc-suffix" onchange="Pages.syncChildFullNamePreview()">
                 <option value="">None</option>
                 <option value="Jr.">Jr.</option>
                 <option value="Sr.">Sr.</option>
@@ -1448,110 +1462,134 @@ Object.assign(window.Pages, {
             </div>
           </div>
 
-          <div id="rc-fullname-preview" style="display:none; font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px; padding:6px 10px; background:var(--bg-subtle, #f1f5f9); border-radius:6px; border-left:3px solid var(--primary, #0f766e);">
-            Full Registered Name: <strong id="rc-fullname-text" style="color:var(--text-primary);"></strong>
+          <!-- Live Full Name Preview -->
+          <div id="rc-fullname-preview" class="child-name-preview-card" style="display:none;">
+            <i class="ph-bold ph-identification-badge" style="font-size:1.1rem;color:#10b981;"></i>
+            <span>Full Registered Name: <strong id="rc-fullname-text" style="color:#0e382c;"></strong></span>
           </div>
           <input type="hidden" id="rc-name" value="">
 
-          <!-- DOB & Sex aligned in a 2-column grid -->
-          <div class="form-row" style="margin-bottom:0;">
+          <!-- DOB & Sex aligned in 2-column grid -->
+          <div class="form-row" style="margin-top:14px;margin-bottom:0;">
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-dob" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Date of Birth *</label>
-              <input type="date" class="form-control" id="rc-dob" required max="${todayStr()}">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-dob">Date of Birth (Format: mm/dd/yy) <span class="req">*</span></label>
+              </div>
+              <input type="date" class="maternal-input" id="rc-dob" required max="${todayStr()}">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Sex *</label>
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <label class="radio-pill-card" id="rc-sex-male-label" style="margin:0;">
-                  <input type="radio" name="rc-sex-radio" id="rc-sex-male" value="Male" required onchange="Pages.updateSexRadioVisual()" style="margin:0;">
-                  <span>👦 Male</span>
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label">Sex <span class="req">*</span></label>
+              </div>
+              <div class="clinical-sex-toggle-group">
+                <label class="clinical-sex-card male-card" id="rc-sex-male-label">
+                  <input type="radio" name="rc-sex-radio" id="rc-sex-male" value="Male" required onchange="Pages.updateSexRadioVisual()">
+                  <i class="ph-bold ph-gender-male sex-icon" style="color:#3b82f6;"></i>
+                  <span class="sex-label-text">Male</span>
                 </label>
-                <label class="radio-pill-card" id="rc-sex-female-label" style="margin:0;">
-                  <input type="radio" name="rc-sex-radio" id="rc-sex-female" value="Female" onchange="Pages.updateSexRadioVisual()" style="margin:0;">
-                  <span>👧 Female</span>
+                <label class="clinical-sex-card female-card" id="rc-sex-female-label">
+                  <input type="radio" name="rc-sex-radio" id="rc-sex-female" value="Female" onchange="Pages.updateSexRadioVisual()">
+                  <i class="ph-bold ph-gender-female sex-icon" style="color:#ec4899;"></i>
+                  <span class="sex-label-text">Female</span>
                 </label>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- SECTION 2: Mother Information -->
-        <div style="background:var(--bg-subtle, #f8fafc); border:1px solid var(--border, #e2e8f0); border-radius:8px; padding:14px 16px; margin-bottom:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-            <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px;">
-              <i data-lucide="user-check" style="width:16px;height:16px;color:var(--primary, #0f766e);"></i> Mother Information *
+        <!-- SECTION 2: Mother & Household Information -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head" style="flex-wrap:wrap;gap:10px;">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-user-circle"></i> Section 2 &middot; Mother &amp; Household Information
             </div>
-            <div style="display:inline-flex; background:#e2e8f0; border-radius:6px; padding:2px; font-size:0.78rem;">
-              <button type="button" id="rc-tab-maternal" class="btn btn-sm" style="padding:4px 10px; border-radius:4px; font-size:0.78rem; font-weight:600; background:var(--primary, #0f766e); color:#fff; border:none;" onclick="Pages.setChildMotherSource('maternal')">
-                Select from Maternal List
+            <div class="child-source-switcher">
+              <button type="button" id="rc-tab-maternal" class="child-source-tab active" onclick="Pages.setChildMotherSource('maternal')">
+                <i class="ph-bold ph-tree-structure"></i> Select from Maternal Registry
               </button>
-              <button type="button" id="rc-tab-manual" class="btn btn-sm" style="padding:4px 10px; border-radius:4px; font-size:0.78rem; font-weight:500; background:transparent; color:var(--text-secondary, #64748b); border:none;" onclick="Pages.setChildMotherSource('manual')">
-                + New Mother (Manual Entry)
+              <button type="button" id="rc-tab-manual" class="child-source-tab" onclick="Pages.setChildMotherSource('manual')">
+                <i class="ph-bold ph-user-plus"></i> New Mother (Manual Entry)
               </button>
             </div>
           </div>
 
           <!-- Maternal Selection Subpanel -->
           <div id="rc-maternal-panel">
-            <div class="form-group" style="margin-bottom:10px;">
-              <div style="display:flex; gap:6px; margin-bottom:6px;">
-                <input type="text" class="form-control" id="rc-mother-filter" placeholder="🔍 Search maternal records by name, address, or FSN…" oninput="Pages.filterMotherSelect(this.value)" style="font-size:0.82rem; height:34px;">
-                <button type="button" class="btn btn-outline btn-sm" onclick="Pages.clearMotherFilter()" title="Clear filter" style="padding:0 8px;"><i data-lucide="x"></i></button>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="maternal-label" style="margin-bottom:6px;">Link Mother from Maternal Care Registry</label>
+              <div class="child-search-wrapper">
+                <i class="ph-bold ph-magnifying-glass search-leading-icon"></i>
+                <input type="text" class="child-search-input" id="rc-mother-filter" placeholder="Search maternal records by name, Purok, or Family Serial No. (FSN)…" oninput="Pages.filterMotherSelect(this.value)">
+                <button type="button" class="search-clear-btn" onclick="Pages.clearMotherFilter()" title="Clear search">
+                  <i class="ph-bold ph-x"></i>
+                </button>
               </div>
-              <select class="form-control" id="rc-mother-select" onchange="Pages.onSelectMotherOption(this.value)" style="font-size:0.85rem;">
+              <select class="maternal-select" id="rc-mother-select" onchange="Pages.onSelectMotherOption(this.value)">
                 <option value="">-- Choose Mother from Maternal Records (${sortedMothers.length} records) --</option>
                 ${sortedMothers.map(m => {
-      const fsn = m.familySerialNo ? ` [FSN: ${m.familySerialNo}]` : '';
-      const st = m.status ? ` (${m.status})` : '';
-      const addr = m.address ? ` — ${m.address}` : '';
-      const label = `${m.name || (m.firstName + ' ' + m.lastName)}${fsn}${addr}${st}`;
-      return `<option value="${m.id || m._id}">${esc(label)}</option>`;
-    }).join('')}
+                  const fsn = m.familySerialNo ? ` [FSN: ${m.familySerialNo}]` : '';
+                  const st = m.status ? ` (${m.status})` : '';
+                  const addr = m.address ? ` — ${m.address}` : '';
+                  const label = `${m.name || (m.firstName + ' ' + m.lastName)}${fsn}${addr}${st}`;
+                  return `<option value="${m.id || m._id}">${esc(label)}</option>`;
+                }).join('')}
               </select>
-              <div id="rc-mother-not-found" style="display:none; font-size:0.8rem; color:var(--text-secondary); margin-top:6px; background:#fff; padding:6px 10px; border:1px dashed #cbd5e1; border-radius:6px;">
-                Mother not found in maternal records? <a href="javascript:void(0)" id="rc-mother-not-found-link" onclick="Pages.useFilterAsNewMother()" style="font-weight:600; color:var(--primary, #0f766e); text-decoration:underline;">Click here to enter her as a New Mother</a>.
+              <div id="rc-mother-not-found" style="display:none;font-size:0.8rem;color:#64748b;margin-top:6px;background:#f8fafc;padding:8px 12px;border:1px dashed #cbd5e1;border-radius:8px;">
+                Mother not found in registry? <a href="javascript:void(0)" id="rc-mother-not-found-link" onclick="Pages.useFilterAsNewMother()" style="font-weight:600;color:#0e382c;text-decoration:underline;">Click here to enter her as a New Mother</a>.
               </div>
             </div>
-            <div id="rc-mother-info-box" style="display:none; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; padding:8px 10px; font-size:0.8rem; color:#065f46; margin-bottom:10px;"></div>
+            <div id="rc-mother-info-box" style="display:none;"></div>
           </div>
 
           <!-- Manual Entry Subpanel -->
-          <div id="rc-manual-panel" style="display:none; margin-bottom:10px;">
-            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 10px; font-size:0.8rem; color:#1e40af;">
-              <i data-lucide="info"></i> <strong>New Mother Entry:</strong> The mother's details will be saved directly into the Child Immunization table without requiring a prenatal record.
+          <div id="rc-manual-panel" style="display:none;margin-bottom:12px;">
+            <div class="child-manual-mode-banner">
+              <i class="ph-bold ph-info"></i>
+              <div>
+                <strong>Manual Entry Mode Active:</strong> The mother's demographic details will be stored directly with this child record without requiring an existing prenatal profile.
+              </div>
             </div>
           </div>
 
           <input type="hidden" id="rc-mother-id" value="">
           <input type="hidden" id="rc-mother-mode" value="maternal">
 
-          <!-- Mother fields aligned in 2-column grid -->
-          <div class="form-row" style="margin-bottom:10px;">
+          <!-- Mother details 2-column grid -->
+          <div class="form-row" style="margin-bottom:12px;">
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-mother" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Mother's Full Name *</label>
-              <input type="text" class="form-control" id="rc-mother" required placeholder="e.g. Maria Santos Dela Cruz">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-mother">Mother's Full Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="rc-mother" required placeholder="e.g. Maria Santos Dela Cruz">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-contact" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Contact Number</label>
-              <input type="text" class="form-control" id="rc-contact" placeholder="e.g. 0917-123-4567">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-contact">Contact Number</label>
+              </div>
+              <input type="text" class="maternal-input" id="rc-contact" placeholder="e.g. 0917-123-4567">
             </div>
           </div>
 
           <div class="form-row" style="margin-bottom:0;">
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-address" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Address *</label>
-              <input type="text" class="form-control" id="rc-address" required placeholder="e.g. Purok 2, Brgy. San Jose">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-address">Address <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="rc-address" required placeholder="e.g. Purok 2, Brgy. San Jose">
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label for="rc-purok" style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Purok / Zone</label>
-              <input type="text" class="form-control" id="rc-purok" placeholder="e.g. Purok 2">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="rc-purok">Purok / Zone</label>
+              </div>
+              <input type="text" class="maternal-input" id="rc-purok" placeholder="e.g. Purok 2">
             </div>
           </div>
         </div>
 
-        <div class="modal-footer" style="padding-top:8px;">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark"><i data-lucide="plus"></i> Register Child</button>
+        <!-- Modal Footer -->
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+          <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-baby"></i> Register Child &amp; Create Record</button>
         </div>
       </form>`, { size: 'lg' });
 
@@ -1647,13 +1685,8 @@ Object.assign(window.Pages, {
     if (!tabMat || !tabMan || !panMat || !panMan) return;
 
     if (mode === 'maternal') {
-      tabMat.style.background = 'var(--primary, #0f766e)';
-      tabMat.style.color = '#fff';
-      tabMat.style.fontWeight = '600';
-      tabMan.style.background = 'transparent';
-      tabMan.style.color = 'var(--text-secondary, #64748b)';
-      tabMan.style.fontWeight = '500';
-
+      tabMat.classList.add('active');
+      tabMan.classList.remove('active');
       panMat.style.display = 'block';
       panMan.style.display = 'none';
       if (modeInp) modeInp.value = 'maternal';
@@ -1663,13 +1696,8 @@ Object.assign(window.Pages, {
         Pages.onSelectMotherOption(sel.value);
       }
     } else {
-      tabMan.style.background = 'var(--primary, #0f766e)';
-      tabMan.style.color = '#fff';
-      tabMan.style.fontWeight = '600';
-      tabMat.style.background = 'transparent';
-      tabMat.style.color = 'var(--text-secondary, #64748b)';
-      tabMat.style.fontWeight = '500';
-
+      tabMan.classList.add('active');
+      tabMat.classList.remove('active');
       panMat.style.display = 'none';
       panMan.style.display = 'block';
       if (modeInp) modeInp.value = 'manual';
@@ -1685,7 +1713,6 @@ Object.assign(window.Pages, {
         mNameInp.focus();
       }
     }
-    if (window.lucide) lucide.createIcons();
   },
 
   onSelectMotherOption(motherId) {
@@ -1749,17 +1776,23 @@ Object.assign(window.Pages, {
     }
 
     if (infoBox) {
-      infoBox.style.display = 'block';
+      infoBox.style.display = 'flex';
+      infoBox.className = 'child-linked-mother-card';
       infoBox.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="width:34px; height:34px; border-radius:50%; background:#dcfce7; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <i class="ph-bold ph-check" style="color:#16a34a; font-size:1.05rem;"></i>
+          </div>
           <div>
-            <strong>✓ Linked Mother:</strong> ${esc(fullName)}
-            <span class="badge badge-${mother.status === 'Active' ? 'active' : mother.status === 'Delivered' ? 'delivered' : 'high-risk'}" style="font-size:0.68rem;margin-left:4px;">${esc(mother.status || 'Active')}</span>
-            ${mother.familySerialNo ? `<span class="badge badge-info" style="font-size:0.68rem;margin-left:4px;">FSN: ${esc(mother.familySerialNo)}</span>` : ''}
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong style="color:#065f46; font-size:0.88rem;">${esc(fullName)}</strong>
+              <span class="badge badge-${mother.status === 'Active' ? 'active' : mother.status === 'Delivered' ? 'delivered' : 'high-risk'}" style="font-size:0.68rem;">${esc(mother.status || 'Active')}</span>
+              ${mother.familySerialNo ? `<span class="badge badge-info" style="font-size:0.68rem;">FSN: ${esc(mother.familySerialNo)}</span>` : ''}
+            </div>
             <div style="font-size:0.75rem; margin-top:2px; color:#047857;">Address: ${esc(mother.address || 'San Jose')}${deliveryNote}</div>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.72rem; padding:2px 8px; border-color:#a7f3d0; color:#065f46;" onclick="Pages.clearSelectedMother()">Change</button>
-        </div>`;
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:8px; border-color:#a7f3d0; background:#ffffff; color:#065f46; display:inline-flex; align-items:center; gap:4px;" onclick="Pages.clearSelectedMother()"><i class="ph-bold ph-arrows-clockwise"></i> Change</button>`;
     }
   },
 
@@ -1855,6 +1888,12 @@ Object.assign(window.Pages, {
 
     const dob = document.getElementById('rc-dob')?.value;
     if (!dob) { UI.toast('Please enter the Date of Birth.', 'error'); if (btn) btn.disabled = false; return; }
+    if (dob > todayStr()) {
+      UI.toast('Date of birth cannot be tomorrow or in the future.', 'error');
+      document.getElementById('rc-dob')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Register Child & Create Record'; }
+      return;
+    }
 
     const sexRadio = document.querySelector('input[name="rc-sex-radio"]:checked');
     const sex = sexRadio ? sexRadio.value : '';
@@ -2092,81 +2131,112 @@ Object.assign(window.Pages, {
     const isMnameNA = mname === 'N/A';
 
     UI.showModal(`
-      <div class="modal-header">
-        <div>
-          <h3>Edit Child Information</h3>
-          <p class="text-muted" style="font-size:0.8rem;margin:2px 0 0;">Update demographic details for ${esc(c.name)}</p>
+      <div class="maternal-modal-header">
+        <div class="maternal-modal-header-left">
+          <div class="maternal-modal-pill">
+            <i class="ph-bold ph-pencil-simple"></i> CHILD IMMUNIZATION REGISTRY &middot; EDIT
+          </div>
+          <h3 class="maternal-modal-title">Edit Child Information &mdash; ${esc(c.name)}</h3>
+          <p class="maternal-modal-sub">Update demographic details &amp; parent contact profile</p>
         </div>
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
-      <form onsubmit="Pages.updateChild(event,'${c.id}','${routeKey}')" novalidate style="padding-top:4px;">
+
+      <form onsubmit="Pages.updateChild(event,'${c.id}','${routeKey}')" novalidate style="max-height:78vh;overflow-y:auto;padding-right:4px;">
         
-        <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
-          <i data-lucide="baby" style="width:16px;height:16px;color:var(--primary, #0f766e);"></i> Child Identification &amp; Demographics
-        </div>
-
-        <div class="form-row-child-name" style="margin-bottom:12px;">
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">First Name *</label>
-            <input type="text" class="form-control" id="ec-fname" value="${esc(fname)}" required placeholder="e.g. Juan">
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-              <label style="font-weight:600; font-size:0.82rem; margin:0;">Middle Name</label>
-              <label style="display:inline-flex; align-items:center; gap:3px; font-size:0.72rem; cursor:pointer; margin:0; color:var(--text-secondary); user-select:none;">
-                <input type="checkbox" id="ec-mname-na" ${isMnameNA ? 'checked' : ''} onchange="Pages.toggleEditChildMiddleNameNA(this)" style="margin:0;"> N/A
-              </label>
+        <!-- SECTION 1: Child Identity & Demographics -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-identification-card"></i> Section 1 &middot; Child Identification &amp; Demographics
             </div>
-            <input type="text" class="form-control" id="ec-mname" value="${esc(isMnameNA ? 'N/A' : mname)}" ${isMnameNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g. Santos">
+            <span class="maternal-card-badge">Demographics</span>
           </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Last Name *</label>
-            <input type="text" class="form-control" id="ec-lname" value="${esc(lname)}" required placeholder="e.g. Dela Cruz">
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Suffix</label>
-            <select class="form-control" id="ec-suffix">
-              <option value="" ${!suffix ? 'selected' : ''}>None</option>
-              <option value="Jr." ${suffix === 'Jr.' || suffix === 'Jr' ? 'selected' : ''}>Jr.</option>
-              <option value="Sr." ${suffix === 'Sr.' || suffix === 'Sr' ? 'selected' : ''}>Sr.</option>
-              <option value="II" ${suffix === 'II' ? 'selected' : ''}>II</option>
-              <option value="III" ${suffix === 'III' ? 'selected' : ''}>III</option>
-              <option value="IV" ${suffix === 'IV' ? 'selected' : ''}>IV</option>
-            </select>
+
+          <div class="child-name-row" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-fname">First Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-fname" value="${esc(fname)}" required placeholder="e.g. Juan">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-mname">Middle Name</label>
+                <label class="maternal-na-pill" title="Check if child has no middle name">
+                  <input type="checkbox" id="ec-mname-na" ${isMnameNA ? 'checked' : ''} onchange="Pages.toggleEditChildMiddleNameNA(this)">
+                  <span>N/A</span>
+                </label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-mname" value="${esc(isMnameNA ? 'N/A' : mname)}" ${isMnameNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g. Santos">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-lname">Last Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-lname" value="${esc(lname)}" required placeholder="e.g. Dela Cruz">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-suffix">Suffix</label>
+              </div>
+              <select class="maternal-select" id="ec-suffix">
+                <option value="" ${!suffix ? 'selected' : ''}>None</option>
+                <option value="Jr." ${suffix === 'Jr.' || suffix === 'Jr' ? 'selected' : ''}>Jr.</option>
+                <option value="Sr." ${suffix === 'Sr.' || suffix === 'Sr' ? 'selected' : ''}>Sr.</option>
+                <option value="II" ${suffix === 'II' ? 'selected' : ''}>II</option>
+                <option value="III" ${suffix === 'III' ? 'selected' : ''}>III</option>
+                <option value="IV" ${suffix === 'IV' ? 'selected' : ''}>IV</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:18px 0 10px; display:flex; align-items:center; gap:6px;">
-          <i data-lucide="user-check" style="width:16px;height:16px;color:var(--primary, #0f766e);"></i> Parent &amp; Location Information
-        </div>
+        <!-- SECTION 2: Parent & Location Information -->
+        <div class="maternal-form-card">
+          <div class="maternal-card-head">
+            <div class="maternal-card-title">
+              <i class="ph-bold ph-user-check"></i> Section 2 &middot; Parent &amp; Location Information
+            </div>
+            <span class="maternal-card-badge">Parent &amp; Address</span>
+          </div>
 
-        <div class="form-row" style="margin-bottom:12px;">
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Mother's Full Name *</label>
-            <input type="text" class="form-control" id="ec-mother" value="${esc(c.motherName)}" required>
+          <div class="form-row" style="margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-mother">Mother's Full Name <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-mother" value="${esc(c.motherName)}" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-contact">Contact Number</label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-contact" value="${esc(c.contact || '')}" placeholder="e.g. 0917-123-4567">
+            </div>
           </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Contact Number</label>
-            <input type="text" class="form-control" id="ec-contact" value="${esc(c.contact || '')}" placeholder="e.g. 0917-123-4567">
-          </div>
-        </div>
 
-        <div class="form-row">
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Address *</label>
-            <input type="text" class="form-control" id="ec-address" value="${esc(c.address)}" required>
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600; font-size:0.82rem; margin-bottom:5px; display:block;">Purok</label>
-            <input type="text" class="form-control" id="ec-purok" value="${esc(c.purok || '')}">
+          <div class="form-row" style="margin-bottom:0;">
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-address">Address <span class="req">*</span></label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-address" value="${esc(c.address)}" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="maternal-label-wrapper">
+                <label class="maternal-label" for="ec-purok">Purok / Zone</label>
+              </div>
+              <input type="text" class="maternal-input" id="ec-purok" value="${esc(c.purok || '')}">
+            </div>
           </div>
         </div>
 
         <input type="hidden" id="ec-mother-id" value="${esc(mId)}">
 
-        <div class="modal-footer" style="margin-top:20px;">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
-          <button type="submit" class="btn btn-dark">Save Changes</button>
+        <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-maternal-cancel" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i> Cancel</button>
+          <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-floppy-disk"></i> Save Changes</button>
         </div>
       </form>`, { size: 'lg' });
 
@@ -2567,7 +2637,7 @@ Object.assign(window.Pages, {
     }
   },
 
-  addToGoogleCalendarChildVaccine(childId, vaccineId, dose) {
+  async addToGoogleCalendarChildVaccine(childId, vaccineId, dose, existingSyncResult = null) {
     const allChildren = State.cache.allChildren || State.cache.children || [];
     const c = allChildren.find(x => x.id === childId || String(x._id) === childId);
     if (!c) {
@@ -2630,6 +2700,17 @@ Object.assign(window.Pages, {
 
     const gCalUrl = GoogleCalendar.createUrl(opts);
 
+    const isAfternoon = String(sessionTime).toLowerCase().includes('afternoon') || String(sessionTime).includes('1:00');
+    const syncResult = await GoogleCalendar.autoSyncSchedule({
+      title,
+      description,
+      location,
+      date: scheduleDate,
+      startHour: isAfternoon ? 13 : 8,
+      durationMinutes: 180,
+      existingSyncResult
+    });
+
     GoogleCalendar.showNotificationModal({
       title,
       dateFormatted: fmtDate(scheduleDate),
@@ -2637,7 +2718,8 @@ Object.assign(window.Pages, {
       location,
       gCalUrl,
       icsOpts: opts,
-      patientName: `${childName} (Parent: ${motherStr})`
+      patientName: `${childName} (Parent: ${motherStr})`,
+      syncResult
     });
   },
 
@@ -2888,10 +2970,12 @@ Object.assign(window.Pages, {
             </div>
 
             <!-- Google Calendar Reminder Option -->
-            <div style="margin-bottom:14px;background:#f0fdf4;padding:8px 12px;border-radius:6px;border:1px solid #bbf7d0;">
-              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;cursor:pointer;font-weight:600;color:#15803d;margin:0;">
-                <input type="checkbox" id="sch-open-gcal" checked>
-                Prompt to add to Google Calendar (Sets phone push alert &amp; email reminder)
+            <div style="margin-bottom:14px;background:${GoogleCalendar.isEnabled() ? '#f0fdf4' : '#f8fafc'};padding:8px 12px;border-radius:6px;border:1px solid ${GoogleCalendar.isEnabled() ? '#bbf7d0' : '#e2e8f0'};">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;cursor:pointer;font-weight:600;color:${GoogleCalendar.isEnabled() ? '#15803d' : '#64748b'};margin:0;">
+                <input type="checkbox" id="sch-open-gcal" ${GoogleCalendar.isEnabled() ? 'checked' : 'disabled'}>
+                ${GoogleCalendar.isEnabled()
+                  ? 'Automatically add to Google Calendar &amp; Tasks (Sets phone push alert &amp; email reminder)'
+                  : 'Google Calendar &amp; Tasks API is currently turned OFF in Settings → API &amp; Cloud Integrations'}
               </label>
             </div>
 
@@ -3050,7 +3134,13 @@ Object.assign(window.Pages, {
       });
 
       UI.closeModal();
-      UI.toast(isEdit ? 'Vaccine schedule updated successfully!' : 'Vaccine dose scheduled successfully!', 'success');
+      const synced = !!(res && res.calendarSync && res.calendarSync.synced);
+      UI.toast(
+        synced
+          ? (isEdit ? 'Vaccine schedule updated & automatically added to Google Calendar & Tasks!' : 'Vaccine dose scheduled & automatically added to Google Calendar & Tasks!')
+          : (isEdit ? 'Vaccine schedule updated successfully!' : 'Vaccine dose scheduled successfully!'),
+        'success'
+      );
 
       if (res && res.record) {
         const updated = { ...res.record, id: String(res.record._id) };
@@ -3075,7 +3165,7 @@ Object.assign(window.Pages, {
       }
 
       if (openGcal) {
-        setTimeout(() => Pages.addToGoogleCalendarChildVaccine(targetChildId, vaccineId, Number(dose)), 250);
+        setTimeout(() => Pages.addToGoogleCalendarChildVaccine(targetChildId, vaccineId, Number(dose), res?.calendarSync || null), 250);
       }
     } catch (err) {
       UI.toast('Failed to save schedule: ' + err.message, 'error');

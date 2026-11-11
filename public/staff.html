@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+  <base href="/">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Staff Portal — Kibalabag Barangay Health Information System</title>
@@ -31,14 +32,14 @@
       <a href="#home" class="active">Home</a>
       <a href="#features">System Functions</a>
       <a href="#scheduler">Scheduler &amp; Cards</a>
-      <a href="app.html">Sign In</a>
+      <a href="/staff/login">Sign In</a>
     </div>
 
     <div class="nav-right">
-      <a href="index.html" class="nav-btn-public">
+      <a href="/" class="nav-btn-public">
         <i class="ph-bold ph-arrow-left"></i> Public Site
       </a>
-      <a href="app.html" class="nav-cta">
+      <a href="/staff/login" class="nav-cta">
         <span>Sign In</span>
         <i class="ph-bold ph-arrow-right"></i>
       </a>
@@ -61,7 +62,7 @@
     </p>
 
     <div class="hero-actions">
-      <a href="app.html" class="btn-lime">
+      <a href="/staff/login" class="btn-lime">
         <span>Sign In to System</span>
         <i class="ph-bold ph-arrow-right"></i>
       </a>
@@ -318,7 +319,7 @@
         Sign in to open the maternal prenatal care registry, infant EPI immunization tracker, and 1-click patient health card generator.
       </p>
       <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;">
-        <a href="app.html" class="btn-lime" style="padding: 14px 34px; font-size: 1rem;">
+        <a href="/staff/login" class="btn-lime" style="padding: 14px 34px; font-size: 1rem;">
           <span>Open Staff Sign In Page</span>
           <i class="ph-bold ph-arrow-right"></i>
         </a>
@@ -345,16 +346,16 @@
           <li><a href="#scheduler">1-Click Patient Card Printing</a></li>
           <li><a href="#features">LMP, EDD &amp; AOG Auto-Calculator</a></li>
           <li><a href="#features">Instant Search &amp; Cloud Records</a></li>
-          <li><a href="app.html">Staff Workspace Sign In &rarr;</a></li>
+          <li><a href="/staff/login">Staff Workspace Sign In &rarr;</a></li>
         </ul>
       </div>
 
       <div class="footer-col">
         <h5>Facility Access</h5>
         <ul>
-          <li><a href="index.html">Public Citizen Site &rarr;</a></li>
-          <li><a href="index.html#location">Facility Location &amp; Map</a></li>
-          <li><a href="index.html#contact">Health Center Hotline</a></li>
+          <li><a href="/">Public Citizen Site &rarr;</a></li>
+          <li><a href="/#location">Facility Location &amp; Map</a></li>
+          <li><a href="/#contact">Health Center Hotline</a></li>
         </ul>
       </div>
     </div>
@@ -412,8 +413,8 @@
           lastActivity: new Date().toISOString()
         }));
 
-        // Redirect to app.html which loads the role dashboard immediately
-        window.location.href = 'app.html';
+        // Redirect to /staff/login which loads the role dashboard immediately
+        window.location.href = '/staff/login';
       } catch (err) {
         if (errBox && errTxt) {
           errTxt.textContent = err.message || 'Login failed. Please check your credentials.';

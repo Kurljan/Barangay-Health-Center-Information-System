@@ -2,6 +2,7 @@
 const Prenatal = require('../models/PrenatalPatient');
 const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
+const { syncPrenatalScheduleToGoogle } = require('../utils/googleCalendar');
 
 /**
  * Get all prenatal patient records with filters
@@ -50,11 +51,14 @@ async function getPrenatalRecords(req, res) {
 
     const filter = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
 
-    const total = await Prenatal.countDocuments(filter);
-    const records = await Prenatal.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const [total, records] = await Promise.all([
+      Prenatal.countDocuments(filter),
+      Prenatal.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean()
+    ]);
 
     res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
   } catch (err) {
@@ -129,7 +133,17 @@ async function updatePrenatalRecord(req, res) {
       details: `Updated prenatal record`,
     });
 
-    res.json({ record });
+    // Auto-sync to Google Calendar & Google Tasks when a prenatal schedule (nextVisitDate) is booked
+    let calendarSync = null;
+    if (updateData.nextVisitDate && String(updateData.nextVisitDate).trim()) {
+      try {
+        calendarSync = await syncPrenatalScheduleToGoogle(record);
+      } catch (e) {
+        console.warn('[Google Calendar] Prenatal schedule sync warning:', e.message);
+      }
+    }
+
+    res.json({ record, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -210,7 +224,16 @@ async function addVisit(req, res) {
       details: `Added prenatal visit log (Date: ${visit.date}, AOG: ${visit.aog || visit.aogWeeks || '—'} wks, BP: ${visit.bp || '—'})`,
     });
 
-    res.status(201).json({ record });
+    let calendarSync = null;
+    if (visit.nextVisitDate && String(visit.nextVisitDate).trim()) {
+      try {
+        calendarSync = await syncPrenatalScheduleToGoogle(record);
+      } catch (e) {
+        console.warn('[Google Calendar] Prenatal visit next-schedule sync warning:', e.message);
+      }
+    }
+
+    res.status(201).json({ record, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

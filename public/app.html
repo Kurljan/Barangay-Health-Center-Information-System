@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <base href="/">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BHIS â€” Barangay Health Information System</title>
+  <title>BHIS &mdash; Barangay Health Information System</title>
   <meta name="description" content="A role-based health information system for managing prenatal care, child immunization, user accounts, and FHSIS reports for barangay health centers.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,7 +13,7 @@
   <link rel="stylesheet" href="bootstrap-5.3.8-dist/bootstrap-5.3.8-dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="design-style/bhis-core.css?v=15">
   <link rel="stylesheet" href="design-style/bhis-dashboard.css?v=4">
-  <link rel="stylesheet" href="design-style/bhis-clinical.css?v=4">
+  <link rel="stylesheet" href="design-style/bhis-clinical.css?v=8">
 
   <!-- jsPDF + AutoTable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -39,11 +40,11 @@
     <div class="login-container">
       <!-- Top navigation links -->
       <div class="login-top-nav">
-        <a href="staff.html" class="login-nav-link">
+        <a href="/staff" class="login-nav-link">
           <i class="ph-bold ph-arrow-left"></i>
           <span>Staff Overview</span>
         </a>
-        <a href="index.html" class="login-nav-link">
+        <a href="/" class="login-nav-link">
           <i class="ph-bold ph-house-line"></i>
           <span>Public Site</span>
         </a>
@@ -193,23 +194,23 @@
 
   <!-- ==================== BHIS MODULAR ARCHITECTURE ==================== -->
   <!-- 1. Core Foundational Services -->
-  <script src="js/core/config.js?v=5"></script>
-  <script src="js/core/utils.js?v=5"></script>
-  <script src="js/core/api.js?v=5"></script>
-  <script src="js/core/auth.js?v=6"></script>
-  <script src="js/core/ui.js?v=7"></script>
-  <script src="js/modules/immunization-helpers.js?v=5"></script>
+  <script src="js/core/config.js?v=6"></script>
+  <script src="js/core/utils.js?v=9"></script>
+  <script src="js/core/api.js?v=7"></script>
+  <script src="js/core/auth.js?v=10"></script>
+  <script src="js/core/ui.js?v=9"></script>
+  <script src="js/modules/immunization-helpers.js?v=6"></script>
 
   <!-- 2. Domain Feature Modules -->
-  <script src="js/modules/dashboard.js?v=5"></script>
-  <script src="js/modules/users.js?v=5"></script>
-  <script src="js/modules/settings-audit.js?v=5"></script>
-  <script src="js/modules/prenatal.js?v=8"></script>
-  <script src="js/modules/immunization.js?v=5"></script>
-  <script src="js/modules/reports.js?v=5"></script>
+  <script src="js/modules/dashboard.js?v=9"></script>
+  <script src="js/modules/users.js?v=7"></script>
+  <script src="js/modules/settings-audit.js?v=13"></script>
+  <script src="js/modules/prenatal.js?v=16"></script>
+  <script src="js/modules/immunization.js?v=9"></script>
+  <script src="js/modules/reports.js?v=6"></script>
 
   <!-- 3. Router & Application Bootstrap -->
-  <script src="js/core/router.js?v=5"></script>
-  <script src="app.js?v=32"></script>
+  <script src="js/core/router.js?v=6"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>

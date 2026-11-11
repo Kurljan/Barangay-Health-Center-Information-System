@@ -51,7 +51,8 @@ if (!apiOnly) {
   const feServer = frontendApp.listen(FRONTEND_PORT, () => {
     console.log(`   💻 Frontend served at:       http://localhost:${FRONTEND_PORT}`);
     console.log(`   🚀 Citizen portal:           http://localhost:${FRONTEND_PORT}`);
-    console.log(`   🩺 Staff portal:             http://localhost:${FRONTEND_PORT}/app.html`);
+    console.log(`   🩺 Staff landing page:       http://localhost:${FRONTEND_PORT}/staff`);
+    console.log(`   🔐 Staff sign-in:            http://localhost:${FRONTEND_PORT}/staff/login`);
   });
 
   feServer.on('error', (err) => {

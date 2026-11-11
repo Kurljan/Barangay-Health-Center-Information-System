@@ -2,6 +2,7 @@
 const Child = require('../models/Child');
 const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
+const { syncChildVaccineScheduleToGoogle } = require('../utils/googleCalendar');
 
 /**
  * Get all child immunization records with filters and pagination
@@ -25,12 +26,15 @@ async function getChildren(req, res) {
       ];
     }
 
-    const total = await Child.countDocuments(filter);
-    const records = await Child.find(filter)
-      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const [total, records] = await Promise.all([
+      Child.countDocuments(filter),
+      Child.find(filter)
+        .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean()
+    ]);
 
     res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
   } catch (err) {
@@ -230,7 +234,17 @@ async function addOrUpdateSchedule(req, res) {
       details: `${actionLabel} vaccine ${vaccineId} Dose ${dose} on ${date}`,
     });
 
-    res.json({ record: child });
+    // Auto-sync to Google Calendar & Google Tasks when a child vaccine dose is scheduled
+    let calendarSync = null;
+    if (scheduleItem.status === 'Scheduled' && scheduleItem.date) {
+      try {
+        calendarSync = await syncChildVaccineScheduleToGoogle(child, scheduleItem);
+      } catch (e) {
+        console.warn('[Google Calendar] Child vaccine schedule sync warning:', e.message);
+      }
+    }
+
+    res.json({ record: child, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

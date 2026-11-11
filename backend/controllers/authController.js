@@ -11,6 +11,18 @@ const PasswordResetToken = require('../models/PasswordResetToken');
 const { createAuditLog } = require('../middleware/audit');
 const { getActiveConfig } = require('../utils/configHelper');
 const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
+const { sendSms, normalizePhone } = require('../utils/sms');
+
+function maskPhone(phone) {
+  if (!phone) return '';
+  const digits = String(phone).replace(/\D/g, '');
+  if (digits.length >= 10) {
+    const tail = digits.slice(-3);
+    const head = digits.slice(0, 4);
+    return `${head}••••${tail}`;
+  }
+  return phone;
+}
 
 /**
  * User Self-Registration
@@ -636,39 +648,61 @@ async function verifyFirstLoginGoogle(req, res) {
 }
 
 /**
- * Send Password Reset OTP to Gmail
+ * Send Password Reset OTP via Gmail or SMS (TextBee / Semaphore)
  * POST /api/auth/forgot-password-otp/send
  */
 async function sendForgotPasswordOtp(req, res) {
   try {
     const config = await getActiveConfig();
-    if (!config.email.enabled) {
+    const { identifier, channel = 'email', phone = '' } = req.body || {};
+    const mode = String(channel || 'email').toLowerCase() === 'sms' ? 'sms' : 'email';
+
+    if (mode === 'sms' && !config.sms.enabled) {
+      return res.status(403).json({ error: 'Password reset via SMS is currently disabled by the system administrator.' });
+    }
+    if (mode === 'email' && !config.email.enabled) {
       return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
     }
 
-    const { identifier } = req.body;
-    if (!identifier) {
-      return res.status(400).json({ error: 'Please enter your username or registered email address.' });
+    if (!identifier && !phone) {
+      return res.status(400).json({
+        error: mode === 'sms'
+          ? 'Please enter your username and mobile number.'
+          : 'Please enter your username or registered email address.',
+      });
     }
 
-    const cleanInput = identifier.toLowerCase().trim();
-    const user = await User.findOne({
-      $or: [
-        { username: cleanInput },
-        { email: cleanInput },
-      ]
-    });
+    const cleanInput = String(identifier || phone || '').toLowerCase().trim();
+    const digitsOnly = cleanInput.replace(/\D/g, '');
+    const last10 = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : '';
+
+    const orConditions = [
+      { username: cleanInput },
+      { email: cleanInput },
+    ];
+    if (last10) {
+      orConditions.push({ contact: new RegExp(last10 + '$') });
+    }
+    if (phone && String(phone).trim()) {
+      const pDigits = String(phone).replace(/\D/g, '');
+      const pLast10 = pDigits.length >= 10 ? pDigits.slice(-10) : '';
+      if (pLast10) {
+        orConditions.push({ contact: new RegExp(pLast10 + '$') });
+      }
+    }
+
+    const user = await User.findOne({ $or: orConditions });
 
     if (!user) {
-      return res.status(404).json({ error: 'No user account found with that username or email.' });
+      return res.status(404).json({
+        error: mode === 'sms'
+          ? 'No user account found with that username or mobile number.'
+          : 'No user account found with that username or email.',
+      });
     }
 
     if (user.status !== 'Active') {
       return res.status(403).json({ error: 'Account is inactive. Please contact the administrator.' });
-    }
-
-    if (!user.email) {
-      return res.status(400).json({ error: 'This user account has no registered email. Please contact an administrator.' });
     }
 
     // Invalidate existing forgot-password OTPs for this user
@@ -677,6 +711,63 @@ async function sendForgotPasswordOtp(req, res) {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpHash = await bcrypt.hash(otp, 6);
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    if (mode === 'sms') {
+      const targetPhone = (phone && String(phone).trim())
+        ? String(phone).trim()
+        : (user.contact && String(user.contact).trim() ? String(user.contact).trim() : (last10 ? cleanInput : ''));
+
+      if (!targetPhone || !normalizePhone(targetPhone)) {
+        return res.status(400).json({
+          error: 'Please enter a valid Philippine mobile number (e.g. 09171234567) to receive the SMS verification code.',
+        });
+      }
+
+      // If the user account did not have a contact number saved yet, store it on their profile
+      if (!user.contact || !String(user.contact).trim()) {
+        user.contact = targetPhone;
+        await user.save();
+      }
+
+      await OtpToken.create({
+        userId: user._id,
+        email: user.email || targetPhone,
+        otpHash,
+        purpose: 'FORGOT_PASSWORD',
+        expiresAt,
+      });
+
+      const smsMessage = `BHIS Password Reset: Hi ${user.name || user.username}, your 6-digit verification OTP code is ${otp}. Valid for 15 minutes. Do not share this code.`;
+      await sendSms({
+        to: targetPhone,
+        message: smsMessage,
+      });
+
+      const maskedPhone = maskPhone(targetPhone);
+
+      createAuditLog({
+        userId: user._id,
+        username: user.username,
+        role: user.role,
+        action: 'update',
+        target: `User: ${user.username}`,
+        details: `Password reset OTP requested and sent via SMS to ${maskedPhone}`,
+      }).catch(() => {});
+
+      return res.json({
+        success: true,
+        channel: 'sms',
+        message: `A 6-digit verification OTP code was sent via SMS to ${maskedPhone}.`,
+        userId: user._id,
+        email: maskedPhone,
+        target: maskedPhone,
+      });
+    }
+
+    // Default: Email (Gmail) OTP flow
+    if (!user.email) {
+      return res.status(400).json({ error: 'This user account has no registered email. Please use the SMS option or contact an administrator.' });
+    }
 
     await OtpToken.create({
       userId: user._id,
@@ -704,16 +795,18 @@ async function sendForgotPasswordOtp(req, res) {
 
     res.json({
       success: true,
+      channel: 'email',
       message: `A 6-digit verification OTP code was sent to ${maskEmail(user.email)}.`,
       userId: user._id,
       email: maskEmail(user.email),
+      target: maskEmail(user.email),
     });
   } catch (err) {
     console.error('sendForgotPasswordOtp error:', err.message);
     if (err.code === 'EAUTH' || err.code === 'ECONNREFUSED') {
       return res.status(503).json({ error: 'Email service error. Please contact the administrator.' });
     }
-    res.status(500).json({ error: 'Server error while sending password reset OTP.' });
+    res.status(500).json({ error: err.message || 'Server error while sending password reset OTP.' });
   }
 }
 
@@ -725,11 +818,11 @@ async function sendForgotPasswordOtp(req, res) {
 async function verifyForgotPasswordOtp(req, res) {
   try {
     const config = await getActiveConfig();
-    if (!config.email.enabled) {
-      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    if (!config.email.enabled && !config.sms.enabled) {
+      return res.status(403).json({ error: 'Password reset is currently disabled by the system administrator.' });
     }
 
-    const { userId, otp } = req.body;
+    const { userId, otp, channel = 'email' } = req.body;
     if (!userId || !otp) {
       return res.status(400).json({ error: 'User ID and OTP code are required.' });
     }
@@ -784,7 +877,7 @@ async function verifyForgotPasswordOtp(req, res) {
     // Issue a short-lived password-reset JWT (5 minutes) so only this verified
     // user can proceed to the change-password step.
     const resetToken = jwt.sign(
-      { sub: user._id.toString(), purpose: 'FORGOT_PASSWORD_RESET' },
+      { sub: user._id.toString(), purpose: 'FORGOT_PASSWORD_RESET', channel: channel === 'sms' ? 'sms' : 'email' },
       process.env.JWT_SECRET,
       { expiresIn: '5m' }
     );
@@ -807,8 +900,8 @@ async function verifyForgotPasswordOtp(req, res) {
 async function doResetPassword(req, res) {
   try {
     const config = await getActiveConfig();
-    if (!config.email.enabled) {
-      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    if (!config.email.enabled && !config.sms.enabled) {
+      return res.status(403).json({ error: 'Password reset is currently disabled by the system administrator.' });
     }
 
     const { resetToken, newPassword } = req.body;
@@ -843,7 +936,7 @@ async function doResetPassword(req, res) {
       role: user.role,
       action: 'update',
       target: `User: ${user.username}`,
-      details: 'Password successfully reset via Gmail OTP',
+      details: `Password successfully reset via ${payload.channel === 'sms' ? 'SMS OTP' : 'Gmail OTP'}`,
     }).catch(() => {});
 
     res.json({
@@ -863,8 +956,8 @@ async function doResetPassword(req, res) {
 async function verifyResetPasswordOtp(req, res) {
   try {
     const config = await getActiveConfig();
-    if (!config.email.enabled) {
-      return res.status(403).json({ error: 'Password reset via email is currently disabled by the system administrator.' });
+    if (!config.email.enabled && !config.sms.enabled) {
+      return res.status(403).json({ error: 'Password reset is currently disabled by the system administrator.' });
     }
 
     const { userId, otp, newPassword } = req.body;
@@ -1228,7 +1321,7 @@ async function forgotPassword(req, res) {
 
     await PasswordResetToken.create({ userId: target._id, tokenHash, expiresAt });
 
-    const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/app.html#/reset-password?token=${rawToken}&uid=${target._id}`;
+    const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${rawToken}&uid=${target._id}`;
 
     // Send email
     const mailer = getMailer();

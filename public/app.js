@@ -31,8 +31,14 @@ window.handleGoogleLogin = async function (response) {
       return;
     }
 
-    // Navigate immediately to user dashboard for instant responsiveness
-    Router.navigate(Auth.defaultRoute(data.user.role));
+    // Navigate immediately to user dashboard or saved redirect for instant responsiveness
+    const redirectUrl = sessionStorage.getItem('bhis_redirect_after_login');
+    if (redirectUrl) {
+      sessionStorage.removeItem('bhis_redirect_after_login');
+      Router.navigate(redirectUrl.replace(/^\/+/, ''));
+    } else {
+      Router.navigate(Auth.defaultRoute(data.user.role));
+    }
 
     // Refresh settings and vaccines in background non-blocking
     Promise.all([

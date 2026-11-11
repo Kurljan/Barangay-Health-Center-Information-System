@@ -296,6 +296,9 @@ Object.assign(window.Pages, {
                           <button class="btn-prenatal-action" onclick="Pages.exportRptExcel('${r.id}')" title="Export Excel">
                             <i class="ph-bold ph-file-xls"></i> Excel
                           </button>
+                          <button class="btn-prenatal-action" onclick="Pages.exportRptCSV('${r.id}')" title="Export CSV">
+                            <i class="ph-bold ph-file-csv"></i> CSV
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -501,6 +504,9 @@ Object.assign(window.Pages, {
                 <button class="btn-prenatal-action" onclick="Pages.exportRptExcel('${saved.id}')" title="Export as Excel Spreadsheet">
                   <i class="ph-bold ph-file-xls"></i> Excel
                 </button>
+                <button class="btn-prenatal-action" onclick="Pages.exportRptCSV('${saved.id}')" title="Export as CSV Document">
+                  <i class="ph-bold ph-file-csv"></i> CSV
+                </button>
               </div>
             </div>
             <div class="report-preview" style="max-height:60vh;overflow-y:auto;overflow-x:auto;padding:18px;">${tableHtml}</div>
@@ -536,6 +542,7 @@ Object.assign(window.Pages, {
       <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
         <button class="btn-prenatal-action" onclick="Pages.exportRptPDF('${r.id}')"><i class="ph-bold ph-file-pdf"></i> Export PDF</button>
         <button class="btn-prenatal-primary" onclick="Pages.exportRptExcel('${r.id}')"><i class="ph-bold ph-file-xls"></i> Export Excel</button>
+        <button class="btn-prenatal-action" onclick="Pages.exportRptCSV('${r.id}')"><i class="ph-bold ph-file-csv"></i> Export CSV</button>
       </div>`, { size: 'xl' });
   },
 
@@ -604,6 +611,64 @@ Object.assign(window.Pages, {
     const cleanTitle = (r.title || 'report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     XLSX.writeFile(wb, `bhis-${r.program.toLowerCase()}-${cleanTitle}.xlsx`);
     UI.toast('Report exported to Excel!', 'success');
+  },
+
+  async exportRptCSV(reportId) {
+    const r = State.cache.reports.find(x => x.id === reportId);
+    if (!r) return;
+    const settings = await Pages.getSettings();
+    const tableHtml = r.dataSnapshot?.tableHtml || '';
+    const { hdr, bdy } = Pages._parseReportTable(tableHtml);
+    const rows = [
+      [`${settings.healthCenterName || 'Barangay Health Center'} — ${r.program} Report`],
+      [`Period: ${r.title}`],
+      [`Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`],
+      [`Contact: ${settings.contact || ''}`],
+      [],
+      hdr,
+      ...bdy
+    ];
+    const csvContent = '\uFEFF' + rows.map(row =>
+      row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+    ).join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const cleanTitle = (r.title || 'report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `bhis-${r.program.toLowerCase()}-${cleanTitle}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    UI.toast('Report exported to CSV!', 'success');
+  },
+
+  async autoGenerateAndExport(format, routeKey) {
+    try {
+      const fmt = (format || 'pdf').toLowerCase() === 'exel' ? 'excel' : (format || 'pdf').toLowerCase();
+      UI.toast(`Auto-generating report for ${fmt.toUpperCase()} export...`, 'info');
+
+      const btn = document.querySelector('#main-content button.btn-prenatal-primary') || null;
+      await Pages.generateReport(routeKey, btn);
+
+      const latest = State.cache.reports && State.cache.reports[0];
+      if (!latest) {
+        UI.toast('Could not generate report for export.', 'error');
+        return;
+      }
+
+      if (fmt === 'pdf') {
+        await Pages.exportRptPDF(latest.id);
+      } else if (fmt === 'excel') {
+        await Pages.exportRptExcel(latest.id);
+      } else if (fmt === 'csv') {
+        await Pages.exportRptCSV(latest.id);
+      }
+    } catch (err) {
+      console.error('Auto-generate error:', err);
+      UI.toast('Report generation failed: ' + err.message, 'error');
+    }
   },
 
   // ──────────────────────────────────────────────────────────────

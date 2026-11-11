@@ -105,24 +105,37 @@ const DOH_VACCINES = [
   }
 ];
 
+let cachedVaccines = null;
+let lastVaccinesFetch = 0;
+const VACCINES_CACHE_TTL = 5 * 60 * 1000;
+
+function invalidateVaccinesCache() {
+  cachedVaccines = null;
+  lastVaccinesFetch = 0;
+}
+
 /**
  * Get vaccine masterlist (auto-seeds DOH EPI standards if empty)
  * GET /api/vaccines
  */
 async function getVaccines(req, res) {
   try {
-    let vaccines = await Vaccine.find({ isActive: true }).sort({ createdAt: 1 });
+    if (cachedVaccines && (Date.now() - lastVaccinesFetch < VACCINES_CACHE_TTL)) {
+      return res.json({ vaccines: cachedVaccines });
+    }
+
+    let vaccines = await Vaccine.find({ isActive: true }).sort({ createdAt: 1 }).lean();
 
     if (!vaccines || vaccines.length === 0) {
       const existingCount = await Vaccine.countDocuments();
       if (existingCount === 0) {
-        for (const item of DOH_VACCINES) {
-          await Vaccine.create(item);
-        }
-        vaccines = await Vaccine.find({ isActive: true }).sort({ createdAt: 1 });
+        await Vaccine.insertMany(DOH_VACCINES);
+        vaccines = await Vaccine.find({ isActive: true }).sort({ createdAt: 1 }).lean();
       }
     }
 
+    cachedVaccines = vaccines;
+    lastVaccinesFetch = Date.now();
     res.json({ vaccines });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -151,6 +164,7 @@ async function createVaccine(req, res) {
         if (aliases !== undefined) existing.aliases = aliases;
         if (doses !== undefined) existing.doses = doses;
         await existing.save();
+        invalidateVaccinesCache();
         return res.json({ vaccine: existing });
       }
       return res.status(400).json({ error: 'Vaccine already registered in the system.' });
@@ -166,8 +180,9 @@ async function createVaccine(req, res) {
       aliases: aliases || [],
       doses: doses || []
     });
+    invalidateVaccinesCache();
 
-    await createAuditLog({
+    createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,
@@ -202,8 +217,9 @@ async function updateVaccine(req, res) {
     if (doses !== undefined) vaccine.doses = doses;
     if (isActive !== undefined) vaccine.isActive = isActive;
     await vaccine.save();
+    invalidateVaccinesCache();
 
-    await createAuditLog({
+    createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,
@@ -228,8 +244,9 @@ async function deleteVaccine(req, res) {
     if (!vaccine) return res.status(404).json({ error: 'Vaccine not found.' });
 
     await Vaccine.findByIdAndDelete(req.params.id);
+    invalidateVaccinesCache();
 
-    await createAuditLog({
+    createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,

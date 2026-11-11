@@ -61,7 +61,7 @@ const labScreeningSchema = new mongoose.Schema({
 // Delivery record (Section 6)
 const deliverySchema = new mongoose.Schema({
   dateTerminated:  { type: String },                          // mm/dd/yy
-  outcome:         { type: String, enum: ['Full Term', 'Pre-term', 'Fetal Death', 'Abortion/Miscarriage', ''] },
+  outcome:         { type: String, enum: ['Full Term', 'Pre-term', 'Fetal Death', 'Miscarriage', 'Abortion/Miscarriage', ''] },
   sex:             { type: String, enum: ['Male', 'Female', ''] },
   deliveryType:    { type: String, enum: ['Caesarian Section', 'Vaginal Delivery', ''] },
   birthWeight:     { type: String, enum: ['Low <2,500g', 'Normal ≥2,500g', 'Unknown', ''] },
@@ -165,5 +165,9 @@ prenatalSchema.virtual('fullName').get(function() {
 // Include virtuals in JSON and Object output
 prenatalSchema.set('toJSON', { virtuals: true });
 prenatalSchema.set('toObject', { virtuals: true });
+
+prenatalSchema.index({ archived: 1, createdAt: -1 });
+prenatalSchema.index({ status: 1 });
+prenatalSchema.index({ name: 1 });
 
 module.exports = mongoose.model('PrenatalPatient', prenatalSchema);
