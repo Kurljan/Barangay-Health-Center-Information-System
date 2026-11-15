@@ -94,6 +94,7 @@ const prenatalSchema = new mongoose.Schema({
   middleInitial:      { type: String, default: 'N/A', trim: true },  // "N/A" if none
   lastName:           { type: String, required: true, trim: true },
   address:            { type: String, default: '' },
+  purok:              { type: String, default: '' },
   socioEconomicStatus:{ type: String, enum: ['NHTS', 'Non-NHTS', ''], default: '' },
   ageCategory:        { type: String, enum: ['10-14 y/o', '15-19 y/o', '20-49 y/o', ''], default: '' },
 
@@ -153,6 +154,9 @@ const prenatalSchema = new mongoose.Schema({
 prenatalSchema.pre('save', function(next) {
   const mi = this.middleInitial && this.middleInitial !== 'N/A' ? ` ${this.middleInitial}.` : '';
   this.name = `${this.firstName || ''}${mi} ${this.lastName || ''}`.trim();
+  if (this.para != null && this.gravida != null && Number(this.para) > Number(this.gravida)) {
+    return next(new Error('Para (viable births) cannot exceed Gravida (total pregnancies).'));
+  }
   next();
 });
 

@@ -9,7 +9,9 @@ const User = require('../models/User');
 const OtpToken = require('../models/OtpToken');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const { createAuditLog } = require('../middleware/audit');
-const { getActiveConfig } = require('../utils/configHelper');
+const { invalidateUserAuthCache } = require('../middleware/auth');
+const { getActiveConfig, invalidateConfigCache } = require('../utils/configHelper');
+const Settings = require('../models/Settings');
 const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
 const { sendSms, normalizePhone } = require('../utils/sms');
 
@@ -241,28 +243,112 @@ async function login(req, res) {
   }
 }
 
+async function persistGoogleOAuthTokens({ accessToken, refreshToken, clientId, clientSecret }) {
+  try {
+    let settings = await Settings.findOne() || await Settings.create({});
+    if (accessToken) {
+      settings.googleCalendarAccessToken = accessToken;
+      settings.googleDriveAccessToken = accessToken;
+    }
+    if (refreshToken) {
+      settings.googleCalendarRefreshToken = refreshToken;
+      settings.googleDriveRefreshToken = refreshToken;
+    }
+    if (clientId) {
+      if (!settings.googleCalendarClientId) settings.googleCalendarClientId = clientId;
+      if (!settings.googleDriveClientId) settings.googleDriveClientId = clientId;
+    }
+    if (clientSecret) {
+      if (!settings.googleCalendarClientSecret) settings.googleCalendarClientSecret = clientSecret;
+      if (!settings.googleDriveClientSecret) settings.googleDriveClientSecret = clientSecret;
+    }
+    await settings.save();
+    invalidateConfigCache();
+  } catch (err) {
+    console.warn('persistGoogleOAuthTokens warning:', err.message);
+  }
+}
+
+async function exchangeGoogleAuthCode(code, redirectUri, config) {
+  const clientId = config.google.clientId;
+  const clientSecret = config.google.clientSecret || process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_CALENDAR_CLIENT_SECRET || '';
+  if (!clientId || !clientSecret) {
+    throw new Error('Google OAuth Client Secret is not configured on the server.');
+  }
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: redirectUri,
+      grant_type: 'authorization_code',
+    }),
+  });
+  const tokenData = await tokenRes.json();
+  if (!tokenRes.ok || tokenData.error) {
+    throw new Error(tokenData.error_description || tokenData.error || 'Failed to exchange Google authorization code.');
+  }
+  await persistGoogleOAuthTokens({
+    accessToken: tokenData.access_token || '',
+    refreshToken: tokenData.refresh_token || '',
+    clientId,
+    clientSecret,
+  });
+  return tokenData;
+}
+
 /**
  * Google OAuth2 Login
  * POST /api/auth/google-login
  */
 async function googleLogin(req, res) {
   try {
-    const { token } = req.body;
-    if (!token) return res.status(400).json({ error: 'No Google token provided.' });
+    const { token, accessToken, code, redirectUri } = req.body;
+    if (!token && !accessToken && !code) return res.status(400).json({ error: 'No Google token provided.' });
 
     const config = await getActiveConfig();
     if (!config.google.enabled || !config.google.clientId) {
       return res.status(403).json({ error: 'Google Sign-In is disabled by system administrator.' });
     }
 
-    const client = new OAuth2Client(config.google.clientId);
-    const ticket = await client.verifyIdToken({
-      idToken: token,
-      audience: config.google.clientId,
-    });
-    const payload = ticket.getPayload();
-    const email = payload.email.toLowerCase().trim();
-    const googleId = payload.sub;
+    let email = '';
+    let googleId = '';
+    let effectiveIdToken = token || '';
+    let effectiveAccessToken = accessToken || '';
+
+    if (code) {
+      const exchanged = await exchangeGoogleAuthCode(code, redirectUri || `${process.env.APP_URL || 'http://localhost:3000'}/staff/login`, config);
+      effectiveIdToken = exchanged.id_token || '';
+      effectiveAccessToken = exchanged.access_token || '';
+    }
+
+    if (effectiveIdToken) {
+      const client = new OAuth2Client(config.google.clientId);
+      const ticket = await client.verifyIdToken({
+        idToken: effectiveIdToken,
+        audience: config.google.clientId,
+      });
+      const payload = ticket.getPayload();
+      email = (payload.email || '').toLowerCase().trim();
+      googleId = payload.sub;
+    } else {
+      const infoRes = await fetch(`https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(effectiveAccessToken)}`);
+      if (!infoRes.ok) {
+        return res.status(401).json({ error: 'Invalid or expired Google access token.' });
+      }
+      const info = await infoRes.json();
+      const tokenAud = (info.aud || info.azp || '').trim();
+      if (tokenAud && tokenAud !== config.google.clientId) {
+        return res.status(401).json({ error: 'Google token client mismatch.' });
+      }
+      email = (info.email || '').toLowerCase().trim();
+      googleId = info.sub || '';
+      if (!email) {
+        return res.status(401).json({ error: 'Google account email not returned. Please grant email permission.' });
+      }
+    }
 
     // Look up user by googleId or email
     let user = await User.findOne({
@@ -291,8 +377,8 @@ async function googleLogin(req, res) {
 
     // Check if user is in first login verification flow
     if (user.isFirstLogin) {
-      if (user.isOtpVerified) {
-        // Both OTP and Google are now verified!
+      if (!config.email.enabled || !user.email || user.isOtpVerified) {
+        // Both OTP (or email disabled) and Google are now verified!
         user.isFirstLogin = false;
         user.lastLogin = new Date();
         await user.save();
@@ -929,6 +1015,7 @@ async function doResetPassword(req, res) {
     user.passwordHash = newPassword; // pre('save') hashes it
     user.mustChangePassword = false;
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     createAuditLog({
       userId: user._id,
@@ -997,6 +1084,7 @@ async function verifyResetPasswordOtp(req, res) {
     user.passwordHash = newPassword;
     user.mustChangePassword = false;
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     createAuditLog({
       userId: user._id,
@@ -1070,19 +1158,21 @@ function getMe(req, res) {
  */
 async function changeUsername(req, res) {
   try {
-    const { newUsername } = req.body;
-    if (!newUsername) return res.status(400).json({ error: 'New username is required.' });
+    const cleanUsername = String(req.body?.newUsername || '').toLowerCase().trim().replace(/^@+/, '');
+    if (!cleanUsername) return res.status(400).json({ error: 'New username is required.' });
 
     const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
 
-    const exists = await User.findOne({ username: newUsername.toLowerCase().trim() });
+    const exists = await User.findOne({ username: cleanUsername });
     if (exists && exists._id.toString() !== user._id.toString()) {
       return res.status(400).json({ error: 'That username is already taken.' });
     }
 
     const old = user.username;
-    user.username = newUsername.toLowerCase().trim();
+    user.username = cleanUsername;
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     await createAuditLog({
       userId: user._id,
@@ -1093,7 +1183,7 @@ async function changeUsername(req, res) {
       details: `Changed username to ${user.username}`,
     });
 
-    res.json({ message: 'Username updated successfully.' });
+    res.json({ message: 'Username updated successfully.', username: user.username });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error.' });
@@ -1116,6 +1206,7 @@ async function changeEmail(req, res) {
     const old = user.email || 'None';
     user.email = email.toLowerCase().trim();
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     await createAuditLog({
       userId: user._id,
@@ -1154,6 +1245,7 @@ async function updateProfile(req, res) {
       user.contact = contact.trim();
     }
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     await createAuditLog({
       userId: user._id,
@@ -1205,6 +1297,7 @@ async function changePassword(req, res) {
     user.passwordHash = newPassword; // pre('save') hashes it
     user.mustChangePassword = false;
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     await createAuditLog({
       userId: user._id,
@@ -1237,6 +1330,7 @@ async function forceChangePassword(req, res) {
     user.passwordHash = newPassword;
     user.mustChangePassword = false;
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     await createAuditLog({
       userId: user._id,
@@ -1269,6 +1363,7 @@ async function uploadPhoto(req, res) {
       return res.status(400).json({ error: 'Image too large. Maximum 1.5MB.' });
     }
     await User.findByIdAndUpdate(req.user._id, { profilePhoto: photo });
+    invalidateUserAuthCache(req.user._id);
     res.json({ message: 'Profile photo updated.', profilePhoto: photo });
   } catch (err) {
     console.error(err);
@@ -1283,6 +1378,7 @@ async function uploadPhoto(req, res) {
 async function removePhoto(req, res) {
   try {
     await User.findByIdAndUpdate(req.user._id, { profilePhoto: null });
+    invalidateUserAuthCache(req.user._id);
     res.json({ message: 'Profile photo removed.' });
   } catch (err) {
     res.status(500).json({ error: 'Server error.' });
@@ -1427,6 +1523,7 @@ async function resetViaToken(req, res) {
     user.passwordHash = newPassword;
     user.mustChangePassword = false;
     await user.save();
+    invalidateUserAuthCache(user._id);
 
     await createAuditLog({
       userId: user._id,
@@ -1444,10 +1541,36 @@ async function resetViaToken(req, res) {
   }
 }
 
+/**
+ * Exchange Google OAuth2 authorization code for tokens (already logged-in user)
+ * POST /api/auth/google-exchange
+ */
+async function googleExchange(req, res) {
+  try {
+    const { code, redirectUri } = req.body || {};
+    if (!code) return res.status(400).json({ error: 'Authorization code is required.' });
+    const config = await getActiveConfig();
+    const exchanged = await exchangeGoogleAuthCode(
+      code,
+      redirectUri || `${process.env.APP_URL || 'http://localhost:3000'}/staff/login`,
+      config
+    );
+    res.json({
+      success: true,
+      hasRefreshToken: !!exchanged.refresh_token,
+      message: 'Google Calendar & Drive authorization saved with automatic token refresh.',
+    });
+  } catch (err) {
+    console.error('googleExchange error:', err);
+    res.status(400).json({ error: err.message || 'Failed to exchange Google authorization code.' });
+  }
+}
+
 module.exports = {
   register,
   login,
   googleLogin,
+  googleExchange,
   sendFirstLoginOtp,
   verifyFirstLoginOtp,
   verifyFirstLoginGoogle,

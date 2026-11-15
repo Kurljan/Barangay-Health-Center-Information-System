@@ -3,6 +3,7 @@ const Prenatal = require('../models/PrenatalPatient');
 const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 const { syncPrenatalScheduleToGoogle } = require('../utils/googleCalendar');
+const { triggerAutoDriveBackup } = require('../utils/googleDrive');
 
 /**
  * Get all prenatal patient records with filters
@@ -100,7 +101,18 @@ async function createPrenatalRecord(req, res) {
       details: `Registered prenatal patient (Family Serial No: ${record.familySerialNo || 'N/A'})`,
     });
 
-    res.status(201).json({ record });
+    let calendarSync = null;
+    if (record.nextVisitDate) {
+      try {
+        calendarSync = await syncPrenatalScheduleToGoogle(record);
+      } catch (calErr) {
+        console.warn('Google Calendar prenatal sync warning:', calErr.message);
+      }
+    }
+
+    triggerAutoDriveBackup(req.user);
+    triggerAutoDriveBackup(req.user);
+    res.status(201).json({ record, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -143,6 +155,7 @@ async function updatePrenatalRecord(req, res) {
       }
     }
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -233,6 +246,7 @@ async function addVisit(req, res) {
       }
     }
 
+    triggerAutoDriveBackup(req.user);
     res.status(201).json({ record, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -251,6 +265,7 @@ async function deleteVisit(req, res) {
     record.visits = record.visits.filter(v => v._id.toString() !== req.params.visitId);
     await record.save();
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -279,6 +294,7 @@ async function archivePrenatalRecord(req, res) {
       details: `Archived prenatal record`,
     });
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -303,6 +319,7 @@ async function deletePrenatalRecord(req, res) {
       details: `Permanently deleted prenatal record`,
     });
 
+    triggerAutoDriveBackup(req.user);
     res.json({ message: 'Record permanently deleted.' });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -288,76 +288,81 @@ async function sendSuperAdminApprovalRequest({ to, admin, confirmationCode, appr
   console.log(`\n======================================================`);
   console.log(`🚨 [SUPER ADMIN APPROVAL REQUEST FOR ENV CHANGE]`);
   console.log(`   Recipient        : ${cleanTo}`);
-  console.log(`   Requested By     : ${admin.name} (@${admin.username}, ${admin.email})`);
+  console.log(`   Requested By     : ${admin?.name || 'Admin'} (@${admin?.username || 'admin'}, ${admin?.email || 'N/A'})`);
   console.log(`   Confirmation Code: ${confirmationCode}`);
   console.log(`   Approval URL     : ${approvalUrl}`);
   console.log(`======================================================\n`);
 
-  if (mailerResult.disabled || mailerResult.unconfigured) {
-    return { messageId: 'simulated-dev', simulated: true };
-  }
+  const requesterName = admin?.name || admin?.username || 'Administrator';
+  const requesterUser = admin?.username ? `@${admin.username}` : '';
+  const requesterEmail = admin?.email || 'No email on file';
+  const summaryText = changeSummary || 'Environment variables & API configuration update';
 
-  const { transport, config } = mailerResult;
-  const subject = `BHIS Security Alert — Environment Change Request by Admin @${admin.username} (Code: ${confirmationCode})`;
-  const text = `Hello Super Admin,
+  const subject = `BHIS Security Alert — Super Admin Approval Required (Code: ${confirmationCode})`;
+  const text = `Hello Super Administrator,
 
-Administrator ${admin.name} (@${admin.username}, ${admin.email}) has requested to change the system environment variables & API settings.
+${requesterName} (${requesterUser} / ${requesterEmail}) requested an environment configuration change on the Barangay Health Information System:
 
+Requested Change: ${summaryText}
 Confirmation Code: ${confirmationCode}
 
-Changes requested:
-${changeSummary || 'API credentials / Environment configuration update'}
-
-Direct Confirmation Link:
+To approve directly, open:
 ${approvalUrl}
 
-To approve this change, you can click the direct link above, or provide the confirmation code. The requesting admin will be notified once you confirm.
+Or provide the confirmation code (${confirmationCode}) to the requesting administrator. This request expires in 1 hour.
 
 Barangay Health Information System`;
 
   const html = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1e293b;line-height:1.6;border:1px solid #e2e8f0;border-radius:12px;">
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
-        <strong style="color:#1d4ed8;font-size:14px;">🛡️ Super Admin Environment Authorization Alert</strong>
+      <h2 style="color:#0e382c;font-size:18px;margin:0 0 12px;">BHIS — Super Admin Approval Required</h2>
+      <p style="margin:0 0 12px;">Hello <strong>Super Administrator</strong>,</p>
+      <p style="margin:0 0 14px;"><strong>${requesterName}</strong> (${requesterUser} · ${requesterEmail}) requested a system environment / API configuration change:</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:13px;">
+        <strong>Requested Change:</strong> ${summaryText}
       </div>
-      <p style="margin-bottom:12px;">Hello <strong>Super Administrator</strong>,</p>
-      <p style="margin-bottom:14px;">
-        Administrator <strong>${admin.name}</strong> (<code>@${admin.username}</code> &bull; <a href="mailto:${admin.email}">${admin.email}</a>) has submitted a request to modify the system environment variables and API configuration on the website.
-      </p>
-
-      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 18px;margin:16px 0;">
-        <div style="font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:6px;">Summary of Requested Changes:</div>
-        <div style="font-size:13px;color:#0f172a;font-family:monospace;white-space:pre-wrap;background:#ffffff;padding:10px;border-radius:6px;border:1px solid #cbd5e1;">${changeSummary || 'API credentials / Environment configuration update'}</div>
+      <div style="background:#f0fdf4;border:2px dashed #0e382c;border-radius:10px;padding:18px;text-align:center;margin:18px 0;">
+        <div style="font-size:12px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Confirmation Code</div>
+        <span style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:6px;color:#0e382c;">${confirmationCode}</span>
+        <div style="font-size:12px;color:#64748b;margin-top:6px;">Valid for 1 hour</div>
       </div>
-
-      <div style="background:#f0fdf4;border:2px solid #0e382c;border-radius:10px;padding:20px;text-align:center;margin:20px 0;">
-        <div style="font-size:12px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Confirmation Code</div>
-        <div style="font-family:monospace;font-size:36px;font-weight:800;letter-spacing:8px;color:#0e382c;margin:6px 0;">${confirmationCode}</div>
-        <div style="font-size:12px;color:#64748b;margin-top:4px;">Provide this code or click the direct approval button below</div>
-        <div style="margin-top:16px;">
-          <a href="${approvalUrl}" style="display:inline-block;padding:12px 28px;background:#0e382c;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:14px;">
-            Approve Environment Changes
-          </a>
-        </div>
-      </div>
-
-      <p style="color:#64748b;font-size:13px;line-height:1.5;">
-        After you confirm this request, the environment variables will be updated and <strong>${admin.name}</strong> (${admin.email}) will be automatically notified via email that their change has been approved.
-      </p>
+      ${approvalUrl ? `<p style="text-align:center;margin:20px 0;"><a href="${approvalUrl}" style="display:inline-block;background:#0e382c;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 20px;border-radius:8px;">Approve Request</a></p>` : ''}
       <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;">
-      <p style="color:#94a3b8;font-size:11px;margin:0;">
-        Barangay Health Information System — Super Admin Security Desk
-      </p>
+      <p style="color:#94a3b8;font-size:11px;margin:0;">Barangay Health Information System — Super Admin Security Desk</p>
     </div>
   `;
 
-  return transport.sendMail({
-    from: config.from || `"BHIS Security" <${config.user}>`,
+  const mailOpts = {
+    from: mailerResult?.config?.from || `"BHIS Security" <${mailerResult?.config?.user || process.env.EMAIL_USER || 'maxismad63@gmail.com'}>`,
     to: cleanTo,
-    replyTo: config.user,
+    replyTo: mailerResult?.config?.user || process.env.EMAIL_USER || 'maxismad63@gmail.com',
     subject,
     text,
     html,
+  };
+
+  if (!mailerResult.disabled && !mailerResult.unconfigured && mailerResult.transport) {
+    try {
+      return await mailerResult.transport.sendMail(mailOpts);
+    } catch (err) {
+      console.warn('⚠️ Active mailer failed for Super Admin approval email, falling back to system Gmail SMTP:', err.message);
+    }
+  }
+
+  // Fallback to system/hardcoded Gmail SMTP so Super Admin security alerts still send even if Email API is disabled or broken
+  const fallbackUser = process.env.EMAIL_USER || 'maxismad63@gmail.com';
+  const fallbackPass = process.env.EMAIL_PASS || 'xwwipmejiqcyafyi';
+  const fallbackTransport = nodemailer.createTransport({
+    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+    port: Number(process.env.EMAIL_PORT || 587),
+    secure: process.env.EMAIL_SECURE === 'true',
+    auth: { user: fallbackUser, pass: fallbackPass },
+  });
+
+  return fallbackTransport.sendMail({
+    ...mailOpts,
+    from: process.env.EMAIL_FROM || `"BHIS Security" <${fallbackUser}>`,
+    replyTo: fallbackUser,
   });
 }
 

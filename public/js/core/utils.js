@@ -251,7 +251,7 @@ const GoogleCalendar = {
         }
         if (!clientId) {
           try {
-            const cfgRes = await API.get('/auth/config');
+            const cfgRes = await API.get('/auth/google-config');
             clientId = cfgRes.googleClientId || '';
           } catch (e) {}
         }
@@ -279,6 +279,9 @@ const GoogleCalendar = {
             } else {
               reject(new Error(tokenResponse?.error_description || tokenResponse?.error || 'Google Calendar authorization cancelled.'));
             }
+          },
+          error_callback: (err) => {
+            reject(new Error(err?.message || 'Google authorization popup was closed or blocked.'));
           }
         });
 

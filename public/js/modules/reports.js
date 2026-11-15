@@ -394,15 +394,13 @@ Object.assign(window.Pages, {
             const ppMatch = (p.postpartumCheckups || []).some(x => x.date && x.date.startsWith(prefix));
             return regMatch || visitMatch || ifaMatch || ttMatch || delMatch || ppMatch;
           });
-          if (monthFiltered.length > 0) {
-            subset = monthFiltered;
-          }
+          subset = monthFiltered;
         }
 
         const { headers, rows } = Pages._buildMaternalReportRows(subset, settings);
         tableHtml = `
           <h2 style="text-align:center;font-size:1.05rem;font-weight:700;margin-bottom:2px;">${esc(settings.healthCenterName || 'Barangay Health Center')}</h2>
-          <h3 style="text-align:center;font-size:0.92rem;font-weight:600;color:#0d7377;margin-bottom:4px;">Maternal Care & Prenatal Health Registry Report — ${esc(period)}</h3>
+          <h3 style="text-align:center;font-size:0.92rem;font-weight:600;color:#0d7377;margin-bottom:4px;">Maternal Care &amp; Prenatal Health Registry Report — ${esc(period)}</h3>
           <p style="text-align:center;font-size:0.78rem;margin-bottom:12px;color:#64748b;">Barangay: <strong>${esc(settings.barangayName || '')}</strong>${settings.municipality ? ', ' + esc(settings.municipality) : ''} · Contact: ${esc(settings.contact || '')} · Total Records: <strong>${subset.length}</strong></p>
           <div style="overflow-x:auto;">
             <table class="report-table" style="width:100%;font-size:0.75rem;border-collapse:collapse;">
@@ -416,7 +414,7 @@ Object.assign(window.Pages, {
                   <tr style="background:${rIdx % 2 === 0 ? '#fff' : '#f8fafc'};border-bottom:1px solid #e2e8f0;">
                     ${r.map(c => `<td style="padding:5px 8px;white-space:nowrap;">${esc(String(c))}</td>`).join('')}
                   </tr>
-                `).join('') : `<tr><td colspan="${headers.length}" style="text-align:center;padding:20px;">No patient records found.</td></tr>`}
+                `).join('') : `<tr><td colspan="${headers.length}" style="text-align:center;padding:20px;">No patient records found for ${esc(period)}.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -426,8 +424,8 @@ Object.assign(window.Pages, {
         const children = data.records || [];
         const subset = month === 'all'
           ? children
-          : children.filter(c => (c.vaccines || []).some(v => v.dateGiven && v.dateGiven.startsWith(prefix)) || (c.dob || '').startsWith(prefix) || String(c.createdAt || '').startsWith(prefix));
-        const finalChildren = (subset.length || month === 'all') ? subset : children;
+          : children.filter(c => (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(prefix)) || (c.dob || '').startsWith(prefix) || String(c.createdAt || '').startsWith(prefix));
+        const finalChildren = subset;
 
         tableHtml = `
           <h2 style="text-align:center;font-size:1.05rem;font-weight:700;margin-bottom:2px;">${esc(settings.healthCenterName || 'Barangay Health Center')}</h2>
@@ -466,7 +464,7 @@ Object.assign(window.Pages, {
                       <td style="padding:5px 8px;">${esc(vaccines)}</td>
                       <td style="padding:5px 8px;">${Imm.completion(c)}%</td>
                     </tr>`;
-                }).join('') : `<tr><td colspan="9" style="text-align:center;padding:20px;">No child immunization records found.</td></tr>`}
+                }).join('') : `<tr><td colspan="9" style="text-align:center;padding:20px;">No child immunization records found for ${esc(period)}.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -539,10 +537,13 @@ Object.assign(window.Pages, {
         <button class="modal-close" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i></button>
       </div>
       <div class="report-preview" style="max-height:65vh;overflow-y:auto;overflow-x:auto;padding:14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">${tableHtml}</div>
-      <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
         <button class="btn-prenatal-action" onclick="Pages.exportRptPDF('${r.id}')"><i class="ph-bold ph-file-pdf"></i> Export PDF</button>
         <button class="btn-prenatal-primary" onclick="Pages.exportRptExcel('${r.id}')"><i class="ph-bold ph-file-xls"></i> Export Excel</button>
         <button class="btn-prenatal-action" onclick="Pages.exportRptCSV('${r.id}')"><i class="ph-bold ph-file-csv"></i> Export CSV</button>
+        <button class="btn-prenatal-action" onclick="Pages.syncReportToGoogleDrive('${r.id}')" style="color:#ea4335;border-color:#fecaca;background:#fff5f5;" title="Archive copy to Barangay Google Drive folder">
+          <i class="ph-bold ph-cloud-arrow-up"></i> Save to Drive
+        </button>
       </div>`, { size: 'xl' });
   },
 
@@ -562,17 +563,23 @@ Object.assign(window.Pages, {
     const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
     const tableHtml = r.dataSnapshot?.tableHtml || '';
     const { hdr, bdy } = Pages._parseReportTable(tableHtml);
+
+    // Sanitize non-standard unicode characters that corrupt in standard jsPDF WinAnsi encoding
+    const cleanCell = (v) => String(v || '').replace(/—/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/½/g, '1/2');
+    const cleanHdr = hdr.map(cleanCell);
+    const cleanBdy = bdy.map(row => row.map(cleanCell));
+
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
-    doc.text(settings.healthCenterName || 'Barangay Health Center', 14, 12);
+    doc.text(cleanCell(settings.healthCenterName || 'Barangay Health Center'), 14, 12);
     doc.setFontSize(8.5);
     doc.setFont('helvetica', 'normal');
-    doc.text(`${r.program} Care Report — ${r.title}`, 14, 17);
-    doc.text(`Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`, 14, 22);
+    doc.text(`${r.program} Care Report - ${cleanCell(r.title)}`, 14, 17);
+    doc.text(`Barangay: ${cleanCell(settings.barangayName || '')}${settings.municipality ? ', ' + cleanCell(settings.municipality) : ''}`, 14, 22);
     doc.autoTable({
       startY: 26,
-      head: [hdr],
-      body: bdy,
+      head: [cleanHdr],
+      body: cleanBdy,
       theme: 'grid',
       styles: { fontSize: 6.5, cellPadding: 1.5, lineColor: [226, 232, 240], lineWidth: 0.1 },
       headStyles: { fillColor: [13, 115, 119], textColor: [255, 255, 255], fontStyle: 'bold' },
@@ -583,10 +590,13 @@ Object.assign(window.Pages, {
       doc.setPage(i);
       doc.setFontSize(7.5);
       doc.setTextColor(140);
-      doc.text(`Page ${i} of ${pageCount} | Generated: ${new Date().toLocaleDateString('en-PH')} | ${settings.barangayName || ''} BHIS`, 14, doc.internal.pageSize.getHeight() - 6);
+      doc.text(`Page ${i} of ${pageCount} | Generated: ${new Date().toLocaleDateString('en-PH')} | ${cleanCell(settings.barangayName || '')} BHIS`, 14, doc.internal.pageSize.getHeight() - 6);
     }
     const cleanTitle = (r.title || 'report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     doc.save(`bhis-${r.program.toLowerCase()}-${cleanTitle}.pdf`);
+    if (typeof Audit !== 'undefined' && Audit.log) {
+      Audit.log('export', `Report: ${r.program}`, `Exported ${r.title} to PDF`);
+    }
     UI.toast('Report exported to PDF!', 'success');
   },
 
@@ -610,6 +620,9 @@ Object.assign(window.Pages, {
     XLSX.utils.book_append_sheet(wb, ws, 'Report');
     const cleanTitle = (r.title || 'report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     XLSX.writeFile(wb, `bhis-${r.program.toLowerCase()}-${cleanTitle}.xlsx`);
+    if (typeof Audit !== 'undefined' && Audit.log) {
+      Audit.log('export', `Report: ${r.program}`, `Exported ${r.title} to Excel`);
+    }
     UI.toast('Report exported to Excel!', 'success');
   },
 
@@ -717,13 +730,13 @@ Object.assign(window.Pages, {
 
   saveScannedReport(e, routeKey) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
     const title = document.getElementById('sr-title').value.trim();
     const docType = document.getElementById('sr-type').value;
     const file = document.getElementById('sr-file').files[0];
-    if (!file) { UI.toast('Please select a file to upload.', 'error'); if (btn) btn.disabled = false; return; }
-    if (file.size > 10 * 1024 * 1024) { UI.toast('File is too large. Maximum size is 10 MB.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!file) { UI.toast('Please select a file to upload.', 'error'); return; }
+    if (file.size > 10 * 1024 * 1024) { UI.toast('File is too large. Maximum size is 10 MB.', 'error'); return; }
+    const btn = e.target.querySelector('[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
     const reader = new FileReader();
     reader.onload = async (ev) => {
       const data = {
@@ -792,6 +805,24 @@ Object.assign(window.Pages, {
         await Pages._reportsPage(document.getElementById('main-content'), Auth.getSession(), routeKey, 'scanned');
       } catch (err) {
         UI.toast('Error: ' + err.message, 'error');
+      }
+    });
+  },
+
+  async syncReportToGoogleDrive(reportId) {
+    const r = State.cache.reports.find(x => x.id === reportId);
+    if (!r) return;
+
+    UI.confirm('Google Drive Archiving', `Archive an official copy of "${r.title}" to your Barangay Google Drive cloud folder?`, async () => {
+      try {
+        UI.toast('Uploading report backup to Google Drive…', 'info');
+        const res = await API.post('/settings/backup-to-drive', {});
+        const linkHtml = res.webViewLink
+          ? ` (<a href="${res.webViewLink}" target="_blank" style="color:#fff;text-decoration:underline;">View on Drive</a>)`
+          : '';
+        UI.toast('Report successfully archived to Google Drive!' + (res.webViewLink ? ' Check Drive folder.' : ''), 'success');
+      } catch (err) {
+        UI.toast('Google Drive Archiving Failed: ' + err.message, 'error');
       }
     });
   }

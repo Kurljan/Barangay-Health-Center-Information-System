@@ -15,11 +15,13 @@ window.BHIS_API_FLAGS = {
 };
 
 const Auth = {
-  SESSION_TIMEOUT: 30 * 60 * 1000,
+  SESSION_TIMEOUT: 20 * 60 * 1000, // 20 minutes idle auto-logout
 
   _apiFlagsApplied: false,
   _googleButtonRendered: false,
   _recaptchaWidgetId: null,
+  _idleTimerInitialized: false,
+  _lastTouchTs: 0,
 
   /**
    * Fetch public settings, then show/hide login-page
@@ -92,9 +94,27 @@ const Auth = {
         if (wrapper) wrapper.style.display = 'none';
       }
 
+      // ── Facility Location Map on Login Page ──────────────────
+      const mapWrap = document.getElementById('login-facility-map-wrapper');
+      const mapIframe = document.getElementById('login-map-iframe');
+      const mapEnabled = s ? (s.facilityMapEnabled !== false) : true;
+      if (mapWrap) {
+        mapWrap.style.display = mapEnabled ? 'block' : 'none';
+        if (mapEnabled && mapIframe && s && s.facilityMapEmbedUrl) {
+          mapIframe.src = s.facilityMapEmbedUrl.trim();
+        }
+      }
+
     } catch (e) {
       console.warn('[applyApiFlags] Could not load API flags:', e);
     }
+  },
+
+  toggleLoginFacilityMap(e) {
+    if (e) e.preventDefault();
+    const box = document.getElementById('login-map-box');
+    if (!box) return;
+    box.style.display = (box.style.display === 'block') ? 'none' : 'block';
   },
 
   /**
@@ -105,39 +125,207 @@ const Auth = {
     const container = document.getElementById('google-button-container');
     if (!container) return;
 
-    let attempts = 0;
-    const initBtn = () => {
-      attempts++;
-      if (window.google && window.google.accounts) {
-        this._googleButtonRendered = true;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (resp) => {
-            try {
-              const data = await API.post('/auth/google-login', { token: resp.credential });
-              if (data.token && data.user) {
-                Auth.setSession(data.token, data.user);
-                await Promise.all([
-                  Pages.getSettings ? Pages.getSettings().catch(() => {}) : Promise.resolve(),
-                  Router.reloadVaccines().catch(() => {}),
-                ]);
-                Router.navigate(Auth.defaultRoute(data.user.role));
-              }
-            } catch (err) {
-              UI.toast(err.message || 'Google sign-in failed.', 'error');
-            }
-          },
-        });
-        container.innerHTML = '';
-        window.google.accounts.id.renderButton(
-          container,
-          { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' }
-        );
-      } else if (attempts < 20) {
-        setTimeout(initBtn, 250);
+    this._googleButtonRendered = true;
+    const oldCombined = document.getElementById('btn-google-oauth-combined');
+    if (oldCombined) oldCombined.remove();
+
+    container.innerHTML = '';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btn-google-signin';
+    btn.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; gap:10px; background:#ffffff; color:#3c4043; border:1px solid #dadce0; border-radius:4px; padding:10px 20px; font-family:Roboto,Inter,sans-serif; font-size:14px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.08); transition:background 0.15s;';
+    btn.innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+      </svg>
+      <span>Sign in with Google</span>
+    `;
+    btn.onmouseenter = () => { btn.style.background = '#f8f9fa'; };
+    btn.onmouseleave = () => { btn.style.background = '#ffffff'; };
+    btn.onclick = () => Auth.startGoogleOAuthWithServices(clientId);
+    container.appendChild(btn);
+  },
+
+  /**
+   * Prompt to activate Google Calendar & Tasks and Google Drive OAuth tokens right after Google Sign-In
+   */
+  async maybePromptGoogleServicesActivation(clientId, user) {
+    try {
+      if (!clientId || !window.google?.accounts?.oauth2) return;
+      const res = await API.get('/settings');
+      const s = res?.settings || {};
+      const cfg = res?.activeConfig || {};
+
+      const needCalendar = (s.googleCalendarEnabled !== false) && !cfg.googleCalendar?.hasToken;
+      const needDrive = !!s.googleDriveEnabled && !cfg.googleDrive?.hasToken;
+
+      if (!needCalendar && !needDrive) return;
+
+      const labels = [];
+      if (needCalendar) labels.push('Google Calendar & Tasks');
+      if (needDrive) labels.push('Google Drive Backup');
+
+      setTimeout(() => {
+        UI.showModal(`
+          <div style="padding:10px 4px; text-align:center;">
+            <div style="width:60px;height:60px;border-radius:50%;background:#f0fdf4;color:#0e382c;display:inline-flex;align-items:center;justify-content:center;font-size:1.85rem;margin-bottom:12px;border:2px solid #bbf7d0;">
+              <i class="ph-bold ph-google-logo"></i>
+            </div>
+            <h2 style="font-family:'Outfit',sans-serif;font-size:1.3rem;font-weight:800;color:#0f172a;margin:0 0 8px;">
+              Activate ${labels.join(' &amp; ')}
+            </h2>
+            <p style="font-size:0.86rem;color:#64748b;margin:0 0 18px;line-height:1.5;">
+              You signed in with Google (<strong>${esc(user?.email || '')}</strong>). Click below to grant permission so <strong>${labels.join(' and ')}</strong> can sync automatically.
+            </p>
+            <div id="gservices-activate-err" style="display:none;color:#dc2626;font-size:0.82rem;font-weight:600;margin-bottom:12px;"></div>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Skip for Now</button>
+              <button type="button" class="btn btn-primary" id="btn-activate-gservices" style="background:#0e382c;border-color:#0e382c;font-weight:700;">
+                <i class="ph-bold ph-check-circle"></i> Authorize &amp; Activate
+              </button>
+            </div>
+          </div>
+        `);
+
+        const btn = document.getElementById('btn-activate-gservices');
+        if (btn) {
+          btn.onclick = () => {
+            btn.disabled = true;
+            btn.innerHTML = 'Redirecting to Google...';
+            Auth.startGoogleOAuthWithServices(clientId, user?.email);
+          };
+        }
+      }, 450);
+    } catch (e) {
+      console.warn('maybePromptGoogleServicesActivation error:', e);
+    }
+  },
+
+  /**
+   * Reliable full-page Google OAuth2 redirect flow (avoids GIS popup_closed errors)
+   */
+  startGoogleOAuthWithServices(clientId, loginHint = '') {
+    const redirectUri = window.location.origin + '/staff/login';
+    const scopes = [
+      'openid',
+      'email',
+      'profile',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/tasks',
+      'https://www.googleapis.com/auth/drive.file',
+    ].join(' ');
+    const state = 'bhis_oauth_' + Math.random().toString(36).slice(2);
+    try {
+      sessionStorage.setItem('bhis_google_oauth_state', state);
+    } catch (e) {}
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      access_type: 'offline',
+      scope: scopes,
+      include_granted_scopes: 'true',
+      prompt: 'consent',
+      state,
+    });
+    if (loginHint) params.set('login_hint', loginHint);
+    window.location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
+  },
+
+  /**
+   * Handle ?code=... (or legacy #access_token=...) returned by Google OAuth2 redirect,
+   * log in if needed, and persist refresh_token + access_token for Calendar & Drive.
+   */
+  async handleGoogleOAuthRedirect() {
+    const search = window.location.search || '';
+    const hash = window.location.hash || '';
+    const searchParams = new URLSearchParams(search);
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+
+    const code = searchParams.get('code');
+    const accessToken = hashParams.get('access_token');
+    if (!code && !accessToken) return;
+
+    const state = code ? searchParams.get('state') : hashParams.get('state');
+    const savedState = sessionStorage.getItem('bhis_google_oauth_state');
+    const redirectUri = window.location.origin + '/staff/login';
+
+    // Clean the sensitive token/code from URL immediately
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    try { sessionStorage.removeItem('bhis_google_oauth_state'); } catch (e) {}
+
+    if (savedState && state !== savedState) return;
+
+    try {
+      // 1. If not logged in yet, sign into BHIS using the Google code (or accessToken)
+      if (!Auth.getSession()) {
+        const payload = code ? { code, redirectUri } : { accessToken };
+        const data = await API.post('/auth/google-login', payload);
+        if (data.requiresFirstLoginVerification) {
+          Auth.showFirstLoginModal(data);
+          return;
+        }
+        if (data.token && data.user) {
+          Auth.setSession(data.token, data.user);
+          if (data.mustChangePassword) {
+            document.getElementById('login-page').style.display = 'none';
+            Auth.showForceChangeModal();
+            return;
+          }
+          await Promise.all([
+            Pages.getSettings ? Pages.getSettings().catch(() => {}) : Promise.resolve(),
+            Router.reloadVaccines().catch(() => {}),
+          ]);
+          Router.navigate(Auth.defaultRoute(data.user.role));
+        }
+      } else if (code) {
+        await API.post('/auth/google-exchange', { code, redirectUri });
+        if (window.UI && window.UI.toast) {
+          UI.toast('Google Calendar & Drive connected with automatic token refresh!', 'success');
+        }
+        return;
       }
-    };
-    initBtn();
+
+      if (code) {
+        if (window.UI && window.UI.toast) {
+          UI.toast('Google Calendar & Drive connected with automatic token refresh!', 'success');
+        }
+        return;
+      }
+
+      // 2. Save OAuth token for Google Calendar & Tasks + Google Drive, and clean up any old test items
+      const settingsRes = await API.get('/settings');
+      const s = settingsRes?.settings || {};
+      const calEnabled = s.googleCalendarEnabled !== false;
+      const driveEnabled = !!s.googleDriveEnabled;
+
+      const connectedLabels = [];
+      if (calEnabled) {
+        await API.post('/settings/google-calendar/token', { accessToken });
+        connectedLabels.push('Google Calendar & Tasks');
+      }
+      if (driveEnabled) {
+        await API.post('/settings/google-drive/token', { accessToken });
+        connectedLabels.push('Google Drive');
+      }
+
+      if (connectedLabels.length > 0) {
+        await API.post('/settings/cleanup-google-tests', { accessToken }).catch(() => {});
+        if (window.UI && window.UI.toast) {
+          UI.toast(`${connectedLabels.join(' & ')} connected!`, 'success');
+        }
+      }
+    } catch (err) {
+      if (window.UI && window.UI.toast) {
+        UI.toast('Google authorization failed: ' + err.message, 'error');
+      }
+    }
   },
 
   /**
@@ -219,7 +407,16 @@ const Auth = {
   getSession() {
     const s = sessionStorage.getItem(STORAGE.SESSION);
     if (!s) return null;
-    return JSON.parse(s).user;
+    try {
+      const parsed = JSON.parse(s);
+      if (parsed.lastActivity && (Date.now() - new Date(parsed.lastActivity).getTime() >= this.SESSION_TIMEOUT)) {
+        sessionStorage.removeItem(STORAGE.SESSION);
+        return null;
+      }
+      return parsed.user;
+    } catch (e) {
+      return null;
+    }
   },
 
   setSession(token, user) {
@@ -228,15 +425,111 @@ const Auth = {
 
   clearSession() { sessionStorage.removeItem(STORAGE.SESSION); },
 
+  async syncSession() {
+    const s = sessionStorage.getItem(STORAGE.SESSION);
+    if (!s) return null;
+    try {
+      const data = JSON.parse(s);
+      const res = await API.get('/auth/me');
+      if (res && res.user) {
+        const u = res.user;
+        const freshUser = {
+          id: String(u._id || u.id),
+          _id: String(u._id || u.id),
+          name: u.name,
+          username: u.username,
+          email: u.email || '',
+          role: u.role,
+          contact: u.contact || '',
+          status: u.status,
+          profilePhoto: u.profilePhoto || null,
+        };
+        const roleChanged = data.user && data.user.role !== freshUser.role;
+        data.user = freshUser;
+        sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+        if (roleChanged && window.Router && window.Router.resolve) {
+          window.Router.resolve();
+        }
+        return freshUser;
+      }
+    } catch (e) {}
+    return null;
+  },
+
   touch() {
+    const now = Date.now();
+    this._lastTouchTs = now;
     const s = sessionStorage.getItem(STORAGE.SESSION);
     if (s) {
       try {
         const data = JSON.parse(s);
-        data.lastActivity = new Date().toISOString();
+        data.lastActivity = new Date(now).toISOString();
         sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
       } catch (e) { }
     }
+  },
+
+  async forceIdleLogout() {
+    if (!sessionStorage.getItem(STORAGE.SESSION)) return;
+    try { await API.post('/auth/logout'); } catch (e) { }
+    Auth.clearSession();
+    if (window.UI && typeof UI.closeModal === 'function') {
+      try { UI.closeModal(); } catch (e) { }
+    }
+    const shell = document.getElementById('app-shell');
+    const loginPage = document.getElementById('login-page');
+    if (shell) shell.style.display = 'none';
+    if (loginPage) loginPage.style.display = 'flex';
+    const f = document.getElementById('login-form');
+    if (f) f.reset();
+    if (typeof grecaptcha !== 'undefined' && Auth._recaptchaWidgetId !== null) {
+      try { grecaptcha.reset(Auth._recaptchaWidgetId); } catch (e) { }
+    }
+    const btn = document.getElementById('login-btn');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
+    }
+    if (window.UI && typeof UI.toast === 'function') {
+      UI.toast('Logged out due to 20 minutes of inactivity.', 'warning', 6000);
+    }
+    if (window.Router && typeof Router.navigate === 'function') {
+      Router.navigate('staff/login');
+    }
+  },
+
+  initIdleTimeout() {
+    if (this._idleTimerInitialized) return;
+    this._idleTimerInitialized = true;
+
+    const onActivity = () => {
+      if (!sessionStorage.getItem(STORAGE.SESSION)) return;
+      const now = Date.now();
+      if (now - this._lastTouchTs >= 15000) {
+        this.touch();
+      }
+    };
+
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach((evt) => {
+      window.addEventListener(evt, onActivity, { passive: true });
+    });
+
+    const checkIdle = () => {
+      const s = sessionStorage.getItem(STORAGE.SESSION);
+      if (!s) return;
+      try {
+        const data = JSON.parse(s);
+        const last = data.lastActivity ? new Date(data.lastActivity).getTime() : 0;
+        if (last && (Date.now() - last >= this.SESSION_TIMEOUT)) {
+          this.forceIdleLogout();
+        }
+      } catch (e) { }
+    };
+
+    setInterval(checkIdle, 30 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkIdle();
+    });
   },
 
   defaultRoute(role) { return { Admin: 'admin-dashboard', Midwife: 'midwife-dashboard', BHW: 'bhw-dashboard' }[role] || 'admin-dashboard'; },
@@ -393,6 +686,8 @@ const Auth = {
       // Refresh settings & vaccines non-blocking in background so dashboard opens immediately
       if (Pages.getSettings) Pages.getSettings().catch(e => console.warn(e));
       Router.reloadVaccines().catch(e => console.warn(e));
+
+      UI.toast(`Signed in successfully! Welcome back, ${data.user.name || data.user.username}.`, 'success');
 
       const redirectUrl = sessionStorage.getItem('bhis_redirect_after_login');
       if (redirectUrl) {
@@ -1240,4 +1535,7 @@ const Auth = {
   }
 };
 
+window.toggleLoginFacilityMap = (e) => Auth.toggleLoginFacilityMap(e);
+
 window.Auth = Auth;
+Auth.initIdleTimeout();

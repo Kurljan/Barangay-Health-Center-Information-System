@@ -1426,9 +1426,16 @@ Object.assign(window.Pages, {
                     <td>${statusBadge}</td>
                     <td class="text-muted" style="font-size:0.82rem;">${lastV ? fmtMDY(lastV.date) : 'None'}</td>
                     <td style="white-space:nowrap;text-align:right;">
-                      <button class="btn-prenatal-view" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')" title="View Complete Maternal Record">
-                        <i class="ph-bold ph-eye"></i> View
-                      </button>
+                      <div style="display:flex;gap:6px;justify-content:flex-end;">
+                        ${p.status !== 'Delivered' ? `
+                          <button class="btn-prenatal-action" onclick="Pages.showLogVisitModal('${p.id}','${routeKey}')" title="Log Clinical Check-up Visit" style="color:#0e382c;border-color:#bbf7d0;background:#f0fdf4;">
+                            <i class="ph-bold ph-plus-circle"></i> Visit
+                          </button>
+                        ` : ''}
+                        <button class="btn-prenatal-view" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')" title="View Complete Maternal Record">
+                          <i class="ph-bold ph-eye"></i> View
+                        </button>
+                      </div>
                     </td>
                   </tr>`;
     }).join('') : `<tr><td colspan="10"><div class="empty-state" style="padding:40px;text-align:center;"><div class="empty-state-icon" style="font-size:2.2rem;margin-bottom:8px;"><i class="ph-bold ph-heartbeat" style="color:var(--med-forest);"></i></div><p style="font-weight:600;color:#64748b;margin:0;">No maternal care records found</p><span style="font-size:0.8rem;color:#94a3b8;">Try clearing search filters or register a new patient.</span></div></td></tr>`;
@@ -2132,7 +2139,7 @@ Object.assign(window.Pages, {
             <i data-lucide="file-plus"></i> Complete Maternal Info
           </button>
         ` : ''}
-        ${p.lmp && p.status !== 'Delivered' ? `
+        ${p.status !== 'Delivered' ? `
           <button class="btn btn-outline btn-sm" onclick="UI.closeModal();setTimeout(()=>Pages.showLogVisitModal('${p.id}','${routeKey}'),150)" title="Log prenatal check-up visit">
             <i data-lucide="clipboard-check"></i> Log Visit
           </button>
@@ -2982,6 +2989,20 @@ Object.assign(window.Pages, {
       UI.toast('Last Menstrual Period (LMP) cannot be in the future.', 'error');
       Pages.switchMaternalTab(2, null, 'ep');
       document.getElementById('ep-lmp')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (data.lmp && data.status !== 'Delivered' && !data.delivery?.deliveryDate && daysDiff(data.lmp, new Date()) > 308) {
+      UI.toast('LMP date cannot be more than 44 weeks ago for active pregnancy.', 'error');
+      Pages.switchMaternalTab(2, null, 'ep');
+      document.getElementById('ep-lmp')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (data.gravida != null && data.para != null && Number(data.para) > Number(data.gravida)) {
+      UI.toast('Para (viable births) cannot exceed Gravida (total pregnancies).', 'error');
+      Pages.switchMaternalTab(2, null, 'ep');
+      document.getElementById('ep-para')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
       return;
     }

@@ -42,6 +42,12 @@ Object.assign(window.Pages, {
         State.cache.children = children;
         State.cache.logs = logs;
         State.cache.fullSettingsResp = settingsData;
+        State.cache.counts = {
+          totalUsers: uRes.total != null ? uRes.total : users.length,
+          totalPrenatal: pRes.total != null ? pRes.total : prenatal.length,
+          totalChildren: cRes.total != null ? cRes.total : children.length,
+          totalLogs: lRes.total != null ? lRes.total : logs.length,
+        };
       } catch (err) {
         console.warn('Dashboard data fetch fallback:', err);
       }
@@ -54,10 +60,26 @@ Object.assign(window.Pages, {
         API.get('/audit?limit=25').catch(() => null),
         API.get('/settings').catch(() => null)
       ]).then(([uRes, pRes, cRes, lRes, sRes]) => {
-        if (uRes && uRes.users) State.cache.users = uRes.users;
-        if (pRes && pRes.records) State.cache.prenatal = pRes.records.filter(p => !p.archived);
-        if (cRes && cRes.records) State.cache.children = cRes.records.filter(c => !c.archived);
-        if (lRes && lRes.logs) State.cache.logs = lRes.logs;
+        if (uRes && uRes.users) {
+          State.cache.users = uRes.users;
+          State.cache.counts = State.cache.counts || {};
+          if (uRes.total != null) State.cache.counts.totalUsers = uRes.total;
+        }
+        if (pRes && pRes.records) {
+          State.cache.prenatal = pRes.records.filter(p => !p.archived);
+          State.cache.counts = State.cache.counts || {};
+          if (pRes.total != null) State.cache.counts.totalPrenatal = pRes.total;
+        }
+        if (cRes && cRes.records) {
+          State.cache.children = cRes.records.filter(c => !c.archived);
+          State.cache.counts = State.cache.counts || {};
+          if (cRes.total != null) State.cache.counts.totalChildren = cRes.total;
+        }
+        if (lRes && lRes.logs) {
+          State.cache.logs = lRes.logs;
+          State.cache.counts = State.cache.counts || {};
+          if (lRes.total != null) State.cache.counts.totalLogs = lRes.total;
+        }
         if (sRes && sRes.settings) State.cache.fullSettingsResp = sRes;
         if (Router.currentRoute === 'admin-dashboard' && !document.activeElement?.matches('input, select, textarea')) {
           Pages.adminDashboard(el, session, true);
@@ -123,12 +145,15 @@ Object.assign(window.Pages, {
     }
 
     // Clinical stats for Overview Tab & Handoff
-    const totalPatients = prenatal.length + children.length;
+    const counts = State.cache.counts || {};
+    const totalPatients = (counts.totalPrenatal != null && counts.totalChildren != null)
+      ? (counts.totalPrenatal + counts.totalChildren)
+      : (prenatal.length + children.length);
     const overdueList = children.filter(c => typeof Imm !== 'undefined' && Imm.isOverdue ? Imm.isOverdue(c) : false);
     const highRiskList = prenatal.filter(p => p.highRisk);
     const ficChildrenList = children.filter(c => typeof Imm !== 'undefined' && Imm.isFIC ? Imm.isFIC(c) : false);
     const ficRate = children.length > 0 ? Math.round((ficChildrenList.length / children.length) * 100) : 85;
-    const totalRecords = prenatal.length + children.length + users.length + logs.length;
+    const totalRecords = (counts.totalPrenatal || prenatal.length) + (counts.totalChildren || children.length) + (counts.totalUsers || users.length) + (counts.totalLogs || logs.length);
 
     // Gateway configs
     const activeConfig = settingsData?.activeConfig || {};
@@ -760,7 +785,7 @@ Object.assign(window.Pages, {
                     <div class="med-billing-avatar-initials">BHS</div>
                     <div>
                       <div class="med-billing-name">${esc(adminName)}</div>
-                      <div class="med-billing-sub">San Jose Health Station &bull; Open 8AM–5PM</div>
+                      <div class="med-billing-sub">${esc(settingsData?.settings?.healthCenterName || 'Kibalabag Barangay Health Center')} &bull; Open 8AM–5PM</div>
                     </div>
                   </div>
                   <div class="med-billing-tests-row">

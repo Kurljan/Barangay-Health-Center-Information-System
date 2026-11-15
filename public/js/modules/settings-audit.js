@@ -486,7 +486,10 @@ Object.assign(window.Pages, {
   async exportAuditPDF() {
     const params = new URLSearchParams({ limit: 10000 });
     if (State.audit.search) params.set('search', State.audit.search);
-    if (State.audit.filterAction !== 'all') params.set('action', State.audit.filterAction);
+    let targetAction = State.audit.filterAction;
+    if (targetAction === 'updates') targetAction = 'update';
+    else if (targetAction === 'sessions') targetAction = 'login';
+    if (targetAction && targetAction !== 'all') params.set('action', targetAction);
     if (State.audit.dateFrom) params.set('dateFrom', State.audit.dateFrom);
     if (State.audit.dateTo) params.set('dateTo', State.audit.dateTo);
 
@@ -503,7 +506,7 @@ Object.assign(window.Pages, {
     if (!window.jspdf) { UI.toast('PDF library not loaded. Check internet connection.', 'error'); return; }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'landscape' });
-    doc.setFontSize(13); doc.text(`${settings.healthCenterName || 'Barangay Health Center'} — System Audit Log`, 14, 14);
+    doc.setFontSize(13); doc.text(`${settings.healthCenterName || 'Barangay Health Center'} - System Audit Log`, 14, 14);
     doc.setFontSize(9); doc.text(`Generated: ${fmtDT(new Date().toISOString())} | Barangay: ${settings.barangayName || ''}${settings.municipality ? ', ' + settings.municipality : ''}`, 14, 21);
     doc.autoTable({
       startY: 26, styles: { fontSize: 7.5 },
@@ -514,19 +517,26 @@ Object.assign(window.Pages, {
         const isAuth = actionLower === 'login' || actionLower === 'logout';
         let detailText = l.details || '';
         if (!isAuth && l.target && l.target !== l.details) {
-          detailText = detailText ? `${detailText} — Target: ${l.target}` : l.target;
+          detailText = detailText ? `${detailText} - Target: ${l.target}` : l.target;
         }
+        detailText = String(detailText).replace(/—/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/½/g, '1/2');
         return [fmtDT(l.timestamp), l.username, l.role, l.action, detailText];
       }),
     });
     doc.save('bhis-audit-log.pdf');
+    if (typeof Audit !== 'undefined' && Audit.log) {
+      Audit.log('export', 'Audit Logs', `Exported ${logs.length} audit trail records to PDF`);
+    }
     UI.toast('Audit log exported to PDF!', 'success');
   },
 
   async exportAuditCSV() {
     const params = new URLSearchParams({ limit: 10000 });
     if (State.audit.search) params.set('search', State.audit.search);
-    if (State.audit.filterAction !== 'all') params.set('action', State.audit.filterAction);
+    let targetAction = State.audit.filterAction;
+    if (targetAction === 'updates') targetAction = 'update';
+    else if (targetAction === 'sessions') targetAction = 'login';
+    if (targetAction && targetAction !== 'all') params.set('action', targetAction);
     if (State.audit.dateFrom) params.set('dateFrom', State.audit.dateFrom);
     if (State.audit.dateTo) params.set('dateTo', State.audit.dateTo);
 
@@ -560,6 +570,9 @@ Object.assign(window.Pages, {
     ]);
     XLSX.utils.book_append_sheet(wb, ws, 'Audit Log');
     XLSX.writeFile(wb, 'bhis-audit-log.csv');
+    if (typeof Audit !== 'undefined' && Audit.log) {
+      Audit.log('export', 'Audit Logs', `Exported ${logs.length} audit trail records to CSV`);
+    }
     UI.toast('Audit log exported to CSV!', 'success');
   },
 
@@ -894,6 +907,8 @@ Object.assign(window.Pages, {
     const isSmsActive = !!s.smsEnabled;
     const isReCaptchaActive = !!s.reCaptchaEnabled;
     const isGoogleCalendarActive = s.googleCalendarEnabled !== false;
+    const isGoogleDriveActive = !!s.googleDriveEnabled;
+    const isFacilityMapActive = s.facilityMapEnabled !== false;
 
     el.innerHTML = `
       <div class="prenatal-header-wrap">
@@ -1171,38 +1186,11 @@ Object.assign(window.Pages, {
                   </span>
                 </div>
               </div>
-
-              <!-- Quick Google Calendar & Tasks On/Off Integration Row inside Google OAuth Card -->
-              <div style="margin-top:18px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="width:34px; height:34px; border-radius:8px; background:rgba(13, 148, 136, 0.12); color:#0d9488; display:flex; align-items:center; justify-content:center; font-size:1.1rem;">
-                    <i class="ph-bold ph-calendar-check"></i>
-                  </div>
-                  <div>
-                    <div style="font-size:0.9rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
-                      Google Calendar &amp; Tasks Auto-Sync Integration
-                      <span id="badge-gcal-inline-status" class="${isGoogleCalendarActive ? 'api-badge-active' : 'api-badge-disabled'}">
-                        ${isGoogleCalendarActive ? '● Active' : '● Disabled'}
-                      </span>
-                    </div>
-                    <div style="font-size:0.77rem; color:var(--text-muted);">
-                      Automatically adds booked Prenatal &amp; Child Immunization schedules to Google Calendar Events and Google Tasks.
-                    </div>
-                  </div>
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Google Calendar</span>
-                  <label class="api-switch">
-                    <input type="checkbox" id="s-gcal-inline-enabled" ${isGoogleCalendarActive ? 'checked' : ''} onchange="Pages.toggleGoogleCalendarSwitch(this.checked)">
-                    <span class="api-slider"></span>
-                  </label>
-                </div>
-              </div>
             </div>
 
-            <!-- 2. GOOGLE CALENDAR & GOOGLE TASKS AUTOMATED SCHEDULE SYNC API -->
+            <!-- 2. GOOGLE CALENDAR & GOOGLE TASKS AUTOMATED SCHEDULE SYNC API (ON / OFF ONLY) -->
             <div class="api-section-card">
-              <div class="api-section-header">
+              <div class="api-section-header" style="margin-bottom:0; padding-bottom:0; border-bottom:none;">
                 <div class="api-title-group">
                   <div class="api-title-icon" style="background:rgba(13, 148, 136, 0.12); color:#0d9488;">
                     <i class="ph-bold ph-calendar-check"></i>
@@ -1213,12 +1201,9 @@ Object.assign(window.Pages, {
                       <span id="badge-gcal-status" class="${isGoogleCalendarActive ? 'api-badge-active' : 'api-badge-disabled'}">
                         ${isGoogleCalendarActive ? '● Active' : '● Disabled'}
                       </span>
-                      <span id="badge-gcal-token-status" class="${cfg.googleCalendar?.hasToken ? 'api-badge-active' : 'api-badge-disabled'}" style="font-size:0.72rem;">
-                        ${cfg.googleCalendar?.hasToken ? '✓ OAuth Connected' : '○ Awaiting 1-Click OAuth'}
-                      </span>
                     </h3>
                     <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
-                      Automatically adds booked Prenatal Check-ups and Child Immunization Schedules directly into Google Calendar Events &amp; Google Tasks.
+                      Automatically syncs booked Prenatal Check-ups and Child Immunization Schedules to Google Calendar.
                     </p>
                   </div>
                 </div>
@@ -1231,111 +1216,44 @@ Object.assign(window.Pages, {
                   </label>
                 </div>
               </div>
+            </div>
 
-              <div class="row g-3">
-                <div class="col-md-4">
-                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
-                    Target Google Calendar ID
-                  </label>
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="s-gcal-id"
-                    value="${esc(s.googleCalendarId || cfg.googleCalendar?.calendarId || 'primary')}"
-                    placeholder="primary or clinic@gmail.com"
-                  >
-                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
-                    Use <code>primary</code> for the connected account's main calendar &amp; default Tasks list.
-                  </span>
-                </div>
-
-                <div class="col-md-8">
-                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
-                    Google Calendar &amp; Tasks OAuth Client ID
-                  </label>
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="s-gcal-client-id"
-                    value="${esc(s.googleCalendarClientId || '')}"
-                    placeholder="e.g. 900334273513-xxx.apps.googleusercontent.com"
-                    oninput="Pages.updateEnvPill('pill-gcal-env', this.value, '${esc(cfg.googleCalendar?.envClientIdMasked || cfg.google?.envClientIdMasked || '')}')"
-                  >
-                  <div id="pill-gcal-env" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;">
-                    <div>
-                      ${cfg.googleCalendar?.isOverridden
-                        ? `<span class="api-env-pill overridden"><i data-lucide="check-circle-2" style="width:13px;height:13px;"></i> Custom Google Calendar Credential Active (Overriding .env)</span>`
-                        : `<span class="api-env-pill fallback"><i data-lucide="info" style="width:13px;height:13px;"></i> Using default from .env: <code>${esc(cfg.googleCalendar?.envClientIdMasked || cfg.google?.envClientIdMasked || 'Configured in .env')}</code></span>`}
-                    </div>
-                    ${cfg.googleCalendar?.isOverridden ? `
-                      <button type="button" class="btn btn-outline btn-sm" onclick="Pages.restoreServiceEnv('googleCalendar')" style="padding:3px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#475569;" title="Revert to developer .env default credentials">
-                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Revert to Default .env
-                      </button>
-                    ` : ''}
+            <!-- 3. GOOGLE DRIVE CLOUD STORAGE & DOH BACKUP API -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(234, 67, 53, 0.12); color:#ea4335;">
+                    <i class="ph-bold ph-google-drive-logo"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      Google Drive Cloud Backup &amp; DOH Archiving API
+                      <span id="badge-gdrive-status" class="${isGoogleDriveActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isGoogleDriveActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Automatically backs up encrypted patient database snapshots, maternal care records, and FHSIS reports to your Barangay Google Drive folder.
+                    </p>
                   </div>
                 </div>
 
-                <div class="col-md-6">
-                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
-                    OAuth 2.0 Access Token (Auto-Filled by 1-Click Connect or Manual)
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Google Drive</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-gdrive-enabled" ${isGoogleDriveActive ? 'checked' : ''} onchange="Pages.toggleApiBadge('badge-gdrive-status', this.checked)">
+                    <span class="api-slider"></span>
                   </label>
-                  <div style="position:relative;">
-                    <input
-                      type="password"
-                      class="form-control"
-                      id="s-gcal-access-token"
-                      value="${esc(s.googleCalendarAccessToken || '')}"
-                      placeholder="${cfg.googleCalendar?.hasAccessToken ? '•••••••••••••••• (Connected — leave blank or click 1-Click OAuth to refresh)' : 'Click 1-Click Connect below or paste OAuth Access Token'}"
-                      style="padding-right:40px;"
-                    >
-                    <button
-                      type="button"
-                      onclick="const p = document.getElementById('s-gcal-access-token'); const i = this.querySelector('i'); if (p.type==='password'){ p.type='text'; i.classList.replace('ph-eye-slash','ph-eye'); }else{ p.type='password'; i.classList.replace('ph-eye','ph-eye-slash'); }"
-                      style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer;"
-                    >
-                      <i class="ph-bold ph-eye-slash"></i>
-                    </button>
-                  </div>
-                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
-                    Scopes: <code>calendar.events</code> &amp; <code>tasks</code> for automatic schedule &amp; task creation.
-                  </span>
-                </div>
-
-                <div class="col-md-6">
-                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
-                    OAuth 2.0 Refresh Token / Client Secret (Optional)
-                  </label>
-                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <input
-                      type="password"
-                      class="form-control"
-                      id="s-gcal-refresh-token"
-                      value="${esc(s.googleCalendarRefreshToken || '')}"
-                      placeholder="${cfg.googleCalendar?.hasRefreshToken ? '•••••••• (Refresh Token Set)' : 'Optional Refresh Token'}"
-                    >
-                    <input
-                      type="password"
-                      class="form-control"
-                      id="s-gcal-client-secret"
-                      value="${esc(s.googleCalendarClientSecret || '')}"
-                      placeholder="${cfg.googleCalendar?.hasClientSecret ? '•••••••• (Client Secret Set)' : 'Optional Client Secret'}"
-                    >
-                  </div>
-                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
-                    Optional long-lived OAuth2 refresh token &amp; client secret for headless token renewal.
-                  </span>
                 </div>
               </div>
 
-              <!-- 1-Click Connect & Test Google Calendar + Tasks Action -->
-              <div style="margin-top:20px; padding-top:16px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
-                <button type="button" class="btn btn-dark" id="btn-connect-gcal" onclick="Pages.connectGoogleCalendarOAuth(event)" style="background:#0d9488; border-color:#0d9488; color:#fff; display:inline-flex; align-items:center; gap:6px; font-weight:600;">
-                  <i class="ph-bold ph-google-logo"></i> Connect Google Calendar &amp; Tasks (1-Click OAuth)
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--border-color, #e2e8f0);">
+                <div id="gdrive-test-result" style="font-size:0.82rem; color:var(--text-muted);">
+                  Creates a complete JSON snapshot of prenatal, immunization, reports, and system data in Google Drive.
+                </div>
+                <button type="button" class="btn-prenatal-action" id="btn-backup-gdrive" onclick="Pages.backupDatabaseToGoogleDrive(event)" style="background:#0e382c; color:#ffffff; border-color:#0e382c;">
+                  <i class="ph-bold ph-cloud-arrow-up"></i> Backup Data to Google Drive
                 </button>
-                <button type="button" class="btn btn-outline" id="btn-test-gcal" onclick="Pages.testGoogleCalendarConnection(event)" style="display:inline-flex; align-items:center; gap:6px;">
-                  <i class="ph-bold ph-calendar-plus"></i> Send Test Schedule &amp; Task
-                </button>
-                <span id="gcal-test-result" style="font-size:0.84rem;"></span>
               </div>
             </div>
 
@@ -1651,6 +1569,89 @@ Object.assign(window.Pages, {
               </div>
             </div>
 
+            
+            <!-- 7. GOOGLE MAPS & PUBLIC FACILITY LOCATION EMBED API -->
+            <div class="api-section-card">
+              <div class="api-section-header">
+                <div class="api-title-group">
+                  <div class="api-title-icon" style="background:rgba(234, 67, 53, 0.12); color:#ea4335;">
+                    <i class="ph-bold ph-map-pin"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      Google Maps &amp; Facility Location API
+                      <span id="badge-map-status" class="${isFacilityMapActive ? 'api-badge-active' : 'api-badge-disabled'}">
+                        ${isFacilityMapActive ? '● Active' : '● Disabled'}
+                      </span>
+                    </h3>
+                    <p style="margin:2px 0 0; font-size:0.8rem; color:var(--text-muted);">
+                      Controls the interactive Google Maps embed displayed on the public landing and login portal.
+                    </p>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);">Enable Facility Map</span>
+                  <label class="api-switch">
+                    <input type="checkbox" id="s-map-enabled" ${isFacilityMapActive ? 'checked' : ''} onchange="Pages.toggleApiBadge('badge-map-status', this.checked)">
+                    <span class="api-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-12">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Google Maps Embed URL (iframe src)
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-map-embed-url"
+                    value="${esc(s.facilityMapEmbedUrl || 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15814.770284483863!2d125.1011833!3d8.1578496!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff19f7b1154c59%3A0x6b63c9b8abcefa6e!2sKibalabag%2C%20Malaybalay%20City%2C%20Bukidnon!5e0!3m2!1sen!2sph!4v1700000000000!5m2!1sen!2sph')}"
+                    placeholder="https://www.google.com/maps/embed?pb=..."
+                  >
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">
+                    Paste your Google Maps Embed HTML link or coordinates. When enabled, this renders on the public site and login portal.
+                  </span>
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Facility Map Header Title
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-map-title"
+                    value="${esc(s.facilityMapTitle || 'Kibalabag Barangay Health Station')}"
+                    placeholder="e.g. Kibalabag Barangay Health Station"
+                  >
+                </div>
+
+                <div class="col-md-6">
+                  <label style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-bottom:5px; display:block;">
+                    Landmark &amp; Location Directions
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="s-map-directions"
+                    value="${esc(s.facilityMapDirections || 'Located adjacent to the Barangay Hall Complex, Barangay Kibalabag, Malaybalay City, Bukidnon.')}"
+                    placeholder="e.g. Located adjacent to the Barangay Hall Complex"
+                  >
+                </div>
+              </div>
+
+              <!-- Test & Live Preview Button -->
+              <div style="margin-top:16px; padding-top:14px; border-top:1px dashed rgba(0,0,0,0.08); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="Pages.previewFacilityMapEmbed()" style="font-weight:600; font-size:0.8rem; display:inline-flex; align-items:center; gap:6px;">
+                  <i class="ph-bold ph-eye"></i> Preview Map Embed
+                </button>
+                <div id="facility-map-preview-container" style="display:none; width:100%; margin-top:12px; border-radius:10px; overflow:hidden; border:1px solid #e2e8f0;"></div>
+              </div>
+            </div>
+
             <!-- SUBMIT & RESTORE BUTTONS -->
             <div style="margin-top:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <button type="button" class="btn btn-outline" onclick="Pages.restoreServiceEnv('all')" style="padding:10px 18px; font-size:0.85rem; display:inline-flex; align-items:center; gap:6px; color:#475569;" title="Clear all custom overrides and restore developer .env credentials">
@@ -1802,11 +1803,8 @@ Object.assign(window.Pages, {
 
   toggleGoogleCalendarSwitch(isChecked) {
     const mainChk = document.getElementById('s-gcal-enabled');
-    const inlineChk = document.getElementById('s-gcal-inline-enabled');
     if (mainChk) mainChk.checked = isChecked;
-    if (inlineChk) inlineChk.checked = isChecked;
     Pages.toggleApiBadge('badge-gcal-status', isChecked);
-    Pages.toggleApiBadge('badge-gcal-inline-status', isChecked);
   },
 
   updateEnvPill(pillId, currentVal, envMasked) {
@@ -1986,6 +1984,146 @@ Object.assign(window.Pages, {
     }
   },
 
+  async connectGoogleDriveOAuth(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-connect-gdrive');
+    const resultEl = document.getElementById('gdrive-test-result');
+
+    if (btn) btn.disabled = true;
+    if (resultEl) {
+      resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Opening Google OAuth authorization...</span>';
+    }
+
+    try {
+      const clientId = document.getElementById('s-google-client-id')?.value.trim() || null;
+      let token = null;
+      if (window.google?.accounts?.oauth2) {
+        token = await new Promise((resolve, reject) => {
+          const client = google.accounts.oauth2.initTokenClient({
+            client_id: clientId || '900334273513-ck7ev43fc2fpk44v5g6q2kkffnse785e.apps.googleusercontent.com',
+            scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/tasks',
+            callback: (resp) => {
+              if (resp.error) reject(new Error(resp.error_description || resp.error));
+              else resolve(resp.access_token);
+            },
+            error_callback: (err) => {
+              reject(new Error(err?.message || 'Google authorization popup was closed or blocked.'));
+            },
+          });
+          client.requestAccessToken({ prompt: 'consent' });
+        });
+      } else {
+        token = prompt('Please paste your Google OAuth Access Token for Google Drive:');
+      }
+
+      if (!token) throw new Error('Google OAuth authorization was cancelled.');
+
+      const tokenInput = document.getElementById('s-gdrive-access-token');
+      if (tokenInput) tokenInput.value = token;
+      const folderId = document.getElementById('s-gdrive-folder-id')?.value.trim();
+
+      await API.post('/settings/google-drive/token', { accessToken: token, folderId });
+
+      const badge = document.getElementById('badge-gdrive-token-status');
+      if (badge) {
+        badge.className = 'api-badge-active';
+        badge.textContent = '✓ Cloud Connected';
+      }
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> Connected to Google Drive!</span>`;
+      }
+      UI.toast('Connected to Google Drive successfully!', 'success');
+    } catch (err) {
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'OAuth Connection Failed')}</span>`;
+      }
+      UI.toast('Google Drive OAuth failed: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async testGoogleDriveConnection(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-test-gdrive');
+    const resultEl = document.getElementById('gdrive-test-result');
+    const folderId = document.getElementById('s-gdrive-folder-id')?.value.trim();
+    const accessToken = document.getElementById('s-gdrive-access-token')?.value.trim();
+
+    if (btn) btn.disabled = true;
+    if (resultEl) {
+      resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Testing Google Drive connection &amp; uploading diagnostic file...</span>';
+    }
+
+    try {
+      const res = await API.post('/settings/test-google-drive', { folderId, accessToken });
+      const linkHtml = res.webViewLink
+        ? ` <a href="${res.webViewLink}" target="_blank" rel="noopener noreferrer" style="color:#ea4335;text-decoration:underline;margin-left:6px;">View on Drive ↗</a>`
+        : '';
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> ${esc(res.message || 'Drive Connected!')}${linkHtml}</span>`;
+      }
+      UI.toast(res.message || 'Google Drive verified successfully!', 'success');
+    } catch (err) {
+      if (resultEl) {
+        resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'Drive Test Failed')}</span>`;
+      }
+      UI.toast('Google Drive Test Failed: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async backupDatabaseToGoogleDrive(e) {
+    if (e) e.preventDefault();
+    const btn = document.getElementById('btn-backup-gdrive');
+    const resultEl = document.getElementById('gdrive-test-result');
+    const folderId = document.getElementById('s-gdrive-folder-id')?.value.trim();
+    const accessToken = document.getElementById('s-gdrive-access-token')?.value.trim();
+
+    UI.confirm('Google Drive Cloud Backup', 'Create a complete JSON snapshot of all maternal patients, child immunization records, and system settings, and upload it to Google Drive?', async () => {
+      if (btn) btn.disabled = true;
+      if (resultEl) {
+        resultEl.innerHTML = '<span style="color:var(--text-muted);"><span class="spinner-border spinner-border-sm" role="status" style="width:14px;height:14px;"></span> Exporting database snapshot &amp; syncing to Google Drive...</span>';
+      }
+
+      try {
+        const res = await API.post('/settings/backup-to-drive', { folderId, accessToken });
+        const linkHtml = res.webViewLink
+          ? ` <a href="${res.webViewLink}" target="_blank" rel="noopener noreferrer" style="color:#0e382c;text-decoration:underline;margin-left:6px;font-weight:700;">Open Backup File ↗</a>`
+          : '';
+        if (resultEl) {
+          resultEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="ph-bold ph-check-circle"></i> ${esc(res.message || 'Backup completed!')}${linkHtml}</span>`;
+        }
+        UI.toast(res.message || 'Database snapshot backed up to Google Drive!', 'success');
+      } catch (err) {
+        if (resultEl) {
+          resultEl.innerHTML = `<span style="color:#dc2626; font-weight:600;"><i class="ph-bold ph-x-circle"></i> ${esc(err.message || 'Backup Failed')}</span>`;
+        }
+        UI.toast('Google Drive Backup Failed: ' + err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  },
+
+  previewFacilityMapEmbed() {
+    const container = document.getElementById('facility-map-preview-container');
+    const urlInput = document.getElementById('s-map-embed-url');
+    if (!container || !urlInput) return;
+    const url = urlInput.value.trim();
+    if (!url) {
+      UI.toast('Please enter a Google Maps Embed URL first.', 'warning');
+      return;
+    }
+    if (container.style.display === 'block') {
+      container.style.display = 'none';
+      return;
+    }
+    container.innerHTML = `<iframe src="${esc(url)}" width="100%" height="320" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+    container.style.display = 'block';
+  },
+
   saveSettings(e, tabSource = 'general') {
     e.preventDefault();
     UI.confirm('System Settings', 'Are you sure you want to save these system settings and API configurations?', async () => {
@@ -2064,6 +2202,26 @@ Object.assign(window.Pages, {
       if (gcClientSecret && gcClientSecret.value.trim()) settings.googleCalendarClientSecret = gcClientSecret.value.trim();
       if (gcRefreshToken && gcRefreshToken.value.trim()) settings.googleCalendarRefreshToken = gcRefreshToken.value.trim();
       if (gcAccessToken && gcAccessToken.value.trim()) settings.googleCalendarAccessToken = gcAccessToken.value.trim();
+
+      // Google Drive fields
+      const gdEnabled = document.getElementById('s-gdrive-enabled');
+      const gdFolder = document.getElementById('s-gdrive-folder-id');
+      const gdToken = document.getElementById('s-gdrive-access-token');
+
+      if (gdEnabled) settings.googleDriveEnabled = gdEnabled.checked;
+      if (gdFolder) settings.googleDriveFolderId = gdFolder.value.trim();
+      if (gdToken && gdToken.value.trim()) settings.googleDriveAccessToken = gdToken.value.trim();
+
+      // Facility Map fields
+      const mapEnabled = document.getElementById('s-map-enabled');
+      const mapEmbedUrl = document.getElementById('s-map-embed-url');
+      const mapTitle = document.getElementById('s-map-title');
+      const mapDirections = document.getElementById('s-map-directions');
+
+      if (mapEnabled) settings.facilityMapEnabled = mapEnabled.checked;
+      if (mapEmbedUrl) settings.facilityMapEmbedUrl = mapEmbedUrl.value.trim();
+      if (mapTitle) settings.facilityMapTitle = mapTitle.value.trim();
+      if (mapDirections) settings.facilityMapDirections = mapDirections.value.trim();
 
       try {
         const res = await API.put('/settings', settings);
@@ -2601,9 +2759,10 @@ Object.assign(window.Pages, {
                         <label style="font-weight:700;font-size:0.83rem;color:#0f172a;">New Username *</label>
                         <div class="profile-input-wrap" style="margin-top:6px;">
                           <span class="profile-input-icon"><i class="ph-bold ph-at"></i></span>
-                          <input type="text" class="profile-input-field" id="un-new" required autocomplete="username" placeholder="e.g. ${esc(s.username)}">
+                          <input type="text" class="profile-input-field" id="un-new" required autocomplete="off" placeholder="e.g. ${esc(s.username)}">
                         </div>
                         <small style="display:block;margin-top:5px;font-size:0.75rem;color:#64748b;">Current username: <strong style="color:#0f172a;">@${esc(s.username)}</strong></small>
+                        <small id="un-error" style="display:none;margin-top:5px;font-size:0.78rem;color:#dc2626;font-weight:600;"></small>
                       </div>
 
                       <button type="submit" class="btn-prenatal-action" style="background:#0e382c;color:#ffffff;border-color:#0e382c;width:100%;justify-content:center;">
@@ -2853,17 +3012,35 @@ Object.assign(window.Pages, {
 
   async changeUsername(e) {
     e.preventDefault();
-    const newUname = document.getElementById('un-new').value.trim().toLowerCase();
-    if (!newUname) { UI.toast('Please enter a new username.', 'error'); return; }
+    const errEl = document.getElementById('un-error');
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    const newUname = document.getElementById('un-new').value.trim().toLowerCase().replace(/^@+/, '');
+    if (!newUname) {
+      const msg = 'Please enter a new username.';
+      if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+      UI.toast(msg, 'error');
+      return;
+    }
+    const currentUname = (Auth.getSession()?.username || '').trim().toLowerCase();
+    if (newUname === currentUname) {
+      const msg = 'That is already your current username.';
+      if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+      UI.toast(msg, 'error');
+      return;
+    }
 
     UI.confirm('Change Username', `Are you sure you want to change your username to "${newUname}"?`, async () => {
+      const btn = document.querySelector('#un-new')?.closest('form')?.querySelector('[type="submit"]');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
       try {
-        await API.put('/auth/change-username', { newUsername: newUname });
+        const res = await API.put('/auth/change-username', { newUsername: newUname });
+        const savedUname = res?.username || newUname;
         // Update session locally so UI reflects the change immediately
         const raw = sessionStorage.getItem(STORAGE.SESSION);
         if (raw) {
           const data = JSON.parse(raw);
-          data.user.username = newUname;
+          data.user.username = savedUname;
           sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
         }
         UI.toast('Username updated successfully!', 'success');
@@ -2871,6 +3048,8 @@ Object.assign(window.Pages, {
         const targetRoute = Router.currentRoute || (Auth.getSession()?.role === 'Midwife' ? 'midwife-profile' : (Auth.getSession()?.role === 'BHW' ? 'bhw-profile' : 'admin-profile'));
         setTimeout(() => Router.navigate(targetRoute), 400);
       } catch (err) {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-floppy-disk"></i> Update Username'; }
+        if (errEl) { errEl.textContent = err.message; errEl.style.display = 'block'; }
         UI.toast(err.message, 'error');
       }
     }, 'warning');

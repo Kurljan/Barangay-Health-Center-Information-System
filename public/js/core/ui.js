@@ -905,6 +905,19 @@ const UI = {
       <button class="med-sidebar-item" onclick="Auth.logout()">
         <i class="ph-bold ph-sign-out"></i> <span>Logout</span>
       </button>
+
+      <div id="pwa-status-widget" style="padding:12px 14px;margin-top:16px;border-top:1px solid #e2e8f0;font-size:0.75rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span style="color:#64748b;font-weight:600;">Status:</span>
+          <span id="pwa-network-badge" style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:${navigator.onLine ? '#16a34a' : '#d97706'};">
+            <span style="width:7px;height:7px;border-radius:50%;background:${navigator.onLine ? '#16a34a' : '#d97706'};"></span>
+            ${navigator.onLine ? 'Online' : 'Field Mode (Offline)'}
+          </span>
+        </div>
+        <button type="button" id="pwa-install-btn" class="btn btn-outline btn-sm" style="width:100%;font-size:0.75rem;padding:4px 8px;display:none;align-items:center;justify-content:center;gap:6px;" onclick="window._installPwaApp()">
+          <i class="ph-bold ph-download-simple"></i> Install App (PWA)
+        </button>
+      </div>
     `;
 
     if (window.lucide) lucide.createIcons();

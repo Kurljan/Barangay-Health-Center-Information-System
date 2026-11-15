@@ -11,6 +11,7 @@ const router = express.Router();
 router.post('/register', protectRoute, requireRole('Admin'), authController.register); // Strictly Admin only
 router.post('/login', authLimiter, requireRecaptchaIfEnabled, authController.login);
 router.post('/google-login', authLimiter, authController.googleLogin);
+router.post('/google-exchange', protectRoute, authController.googleExchange);
 router.get('/google-config', authController.getGoogleConfig);
 
 // First-time Login Verification Routes (Rate Limited)

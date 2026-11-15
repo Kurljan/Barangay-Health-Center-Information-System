@@ -102,6 +102,20 @@ const DOH_VACCINES = [
       { dose: 1, dayOffset: 270, label: '9 Months (MCV1)', recommendedAge: '9 months' },
       { dose: 2, dayOffset: 365, label: '12 Months (MCV2)', recommendedAge: '12 months (1 year)' }
     ]
+  },
+  {
+    name: 'Rotavirus Vaccine',
+    code: 'rotavirus',
+    description: 'Oral live vaccine protecting infants against severe rotavirus gastroenteritis and childhood dehydrating diarrhea.',
+    route: 'Oral (PO)',
+    site: 'Mouth (Oral Drops)',
+    dosage: '1.5 mL',
+    aliases: ['rotavirus', 'rota', 'rv'],
+    isActive: true,
+    doses: [
+      { dose: 1, dayOffset: 42, label: '6 Weeks (1½ mos)', recommendedAge: '1½ months (6 weeks)' },
+      { dose: 2, dayOffset: 70, label: '10 Weeks (2½ mos)', recommendedAge: '2½ months (10 weeks)' }
+    ]
   }
 ];
 
@@ -223,12 +237,60 @@ async function updateVaccine(req, res) {
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,
-      action: 'edit',
+      action: 'update',
       target: `Vaccine: ${vaccine.name}`,
       details: 'Updated vaccine type in system masterlist',
     });
 
     res.json({ vaccine });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Seed / Reset official Philippine DOH EPI Vaccine Masterlist
+ * POST /api/vaccines/seed-doh
+ */
+async function seedDOHVaccines(req, res) {
+  try {
+    for (const vData of DOH_VACCINES) {
+      const existing = await Vaccine.findOne({
+        $or: [
+          { code: vData.code },
+          { name: { $regex: new RegExp(`^${vData.name}$`, 'i') } }
+        ]
+      });
+
+      if (existing) {
+        existing.name = vData.name;
+        existing.code = vData.code;
+        existing.description = vData.description;
+        existing.route = vData.route;
+        existing.site = vData.site;
+        existing.dosage = vData.dosage;
+        existing.aliases = vData.aliases;
+        existing.doses = vData.doses;
+        existing.isActive = true;
+        await existing.save();
+      } else {
+        await Vaccine.create(vData);
+      }
+    }
+
+    invalidateVaccinesCache();
+
+    createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'create',
+      target: 'Vaccine Masterlist',
+      details: 'Reset and synchronized official Philippine DOH EPI vaccine schedule',
+    });
+
+    const vaccines = await Vaccine.find({ isActive: true }).sort({ createdAt: 1 }).lean();
+    res.json({ message: 'Official DOH EPI Vaccine Schedule loaded successfully.', vaccines });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -267,4 +329,5 @@ module.exports = {
   createVaccine,
   updateVaccine,
   deleteVaccine,
+  seedDOHVaccines,
 };

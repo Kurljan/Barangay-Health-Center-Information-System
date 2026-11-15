@@ -9,6 +9,14 @@ const Router = {
   pendingExport: null,
 
   init() {
+    // 0. Handle Google OAuth2 redirect callback (?code=... or #access_token=...) before resolving routes
+    const hasOAuthCallback =
+      (window.location.search && window.location.search.includes('code=')) ||
+      (window.location.hash && window.location.hash.includes('access_token='));
+    if (hasOAuthCallback && window.Auth && window.Auth.handleGoogleOAuthRedirect) {
+      window.Auth.handleGoogleOAuthRedirect();
+    }
+
     // 1. Immediately bind HTML5 history and legacy hash listeners
     window.addEventListener('popstate', () => this.resolve());
     window.addEventListener('hashchange', () => this.resolve());
@@ -19,9 +27,12 @@ const Router = {
       window.Auth.applyApiFlags().catch(() => {});
     }
 
-    // 3. If an authenticated session is active, refresh vaccines & facility settings in background
+    // 3. If an authenticated session is active, refresh vaccines, facility settings & session profile in background
     const session = (window.Auth && window.Auth.getSession) ? window.Auth.getSession() : null;
     if (session) {
+      if (window.Auth && window.Auth.syncSession) {
+        window.Auth.syncSession().catch(() => {});
+      }
       if (window.Pages && window.Pages.getSettings) {
         window.Pages.getSettings().catch(() => {});
       }
@@ -231,12 +242,19 @@ const Router = {
 
 function isPrenatalOverdue(p) {
   if (!p || p.status === 'Delivered' || p.archived) return false;
+  const today = typeof todayStr === 'function' ? todayStr() : new Date().toISOString().split('T')[0];
+  if (p.nextVisitDate) {
+    return p.nextVisitDate < today;
+  }
   if (!p.lmp) return false;
+  const threshold = (typeof Pages !== 'undefined' && Pages.getPrenatalScheduleConfig)
+    ? (Pages.getPrenatalScheduleConfig().overdueThresholdDays || 28)
+    : 28;
   const visits = (p.visits || []).filter(v => v && v.date);
-  if (!visits.length) return daysDiff(p.createdAt || new Date(), new Date()) > 28;
+  if (!visits.length) return daysDiff(p.createdAt || new Date(), new Date()) > threshold;
   const last = [...visits].sort((a, b) => new Date(b.date) - new Date(a.date))[0];
-  if (!last || !last.date) return daysDiff(p.createdAt || new Date(), new Date()) > 28;
-  return daysDiff(last.date, new Date()) > 28;
+  if (!last || !last.date) return daysDiff(p.createdAt || new Date(), new Date()) > threshold;
+  return daysDiff(last.date, new Date()) > threshold;
 }
 
 window.Router = Router;

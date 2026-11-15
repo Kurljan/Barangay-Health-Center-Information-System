@@ -14,6 +14,10 @@
     rel="stylesheet">
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <link rel="stylesheet" href="design-style/bhis-landing.css">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0e382c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="/assets/logo/KibalabagLogo.svg">
 </head>
 
 <body>
@@ -701,6 +705,27 @@
         // Update Location Header
         const locHcn = document.getElementById('location-hcn');
         if (locHcn) locHcn.textContent = hcn;
+
+        // Dynamic Facility Map Sync (On/Off, Embed URL, Title, & Directions)
+        const mapSection = document.getElementById('location');
+        const mapIframe = document.querySelector('#location iframe');
+        const mapDesc = document.querySelector('#location p');
+
+        if (mapSection) {
+          const isMapActive = s.facilityMapEnabled !== false;
+          mapSection.style.display = isMapActive ? '' : 'none';
+          if (isMapActive) {
+            if (mapIframe && s.facilityMapEmbedUrl && s.facilityMapEmbedUrl.trim()) {
+              mapIframe.src = s.facilityMapEmbedUrl.trim();
+            }
+            if (locHcn && s.facilityMapTitle && s.facilityMapTitle.trim()) {
+              locHcn.textContent = s.facilityMapTitle.trim();
+            }
+            if (mapDesc && s.facilityMapDirections && s.facilityMapDirections.trim()) {
+              mapDesc.textContent = s.facilityMapDirections.trim();
+            }
+          }
+        }
 
         // Update Footer
         const fHcn = document.getElementById('footer-hcn');

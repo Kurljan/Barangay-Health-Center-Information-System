@@ -71,7 +71,13 @@ const API = {
 
 const Audit = {
   log(action, target, details = '') {
-    // Audit logs are handled automatically by backend middleware
+    if (!action || !target) return;
+    try {
+      const s = sessionStorage.getItem(STORAGE?.SESSION || 'bhis_session');
+      if (s) {
+        API.post('/audit', { action, target, details }).catch(() => {});
+      }
+    } catch (e) {}
   },
 };
 

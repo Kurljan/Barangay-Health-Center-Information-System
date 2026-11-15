@@ -3,6 +3,7 @@ const Child = require('../models/Child');
 const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 const { syncChildVaccineScheduleToGoogle } = require('../utils/googleCalendar');
+const { triggerAutoDriveBackup } = require('../utils/googleDrive');
 
 /**
  * Get all child immunization records with filters and pagination
@@ -82,6 +83,7 @@ async function createChild(req, res) {
       details: 'Registered child for immunization tracking',
     });
 
+    triggerAutoDriveBackup(req.user);
     res.status(201).json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -117,6 +119,7 @@ async function updateChild(req, res) {
       details: 'Updated child details',
     });
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -141,6 +144,7 @@ async function deleteChild(req, res) {
       details: 'Deleted child immunization record',
     });
 
+    triggerAutoDriveBackup(req.user);
     res.json({ message: 'Record deleted.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -169,6 +173,7 @@ async function syncVaccines(req, res) {
       details: 'Updated immunization record',
     });
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -244,6 +249,7 @@ async function addOrUpdateSchedule(req, res) {
       }
     }
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record: child, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -281,7 +287,66 @@ async function cancelSchedule(req, res) {
       });
     }
 
+    triggerAutoDriveBackup(req.user);
     res.json({ record: child, message: 'Schedule cancelled successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Archive child record
+ * PUT /api/children/:id/archive
+ */
+async function archiveChild(req, res) {
+  try {
+    const record = await Child.findByIdAndUpdate(
+      req.params.id,
+      { archived: true },
+      { new: true }
+    );
+    if (!record) return res.status(404).json({ error: 'Child record not found.' });
+
+    createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'archive',
+      target: `Child: ${record.name}`,
+      details: 'Archived child immunization record',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record, message: 'Child record archived successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Restore archived child record
+ * PUT /api/children/:id/restore
+ */
+async function restoreChild(req, res) {
+  try {
+    const record = await Child.findByIdAndUpdate(
+      req.params.id,
+      { archived: false },
+      { new: true }
+    );
+    if (!record) return res.status(404).json({ error: 'Child record not found.' });
+
+    createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'restore',
+      target: `Child: ${record.name}`,
+      details: 'Restored child immunization record back to active registry',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record, message: 'Child record restored successfully.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -296,4 +361,6 @@ module.exports = {
   syncVaccines,
   addOrUpdateSchedule,
   cancelSchedule,
+  archiveChild,
+  restoreChild,
 };

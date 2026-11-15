@@ -21,11 +21,13 @@ async function getAuditLogs(req, res) {
 
     if (dateFrom || dateTo) {
       filter.timestamp = {};
-      if (dateFrom) filter.timestamp.$gte = new Date(dateFrom);
+      if (dateFrom) {
+        const fromDateStr = dateFrom.includes('T') ? dateFrom : `${dateFrom}T00:00:00.000`;
+        filter.timestamp.$gte = new Date(fromDateStr);
+      }
       if (dateTo) {
-        const toDate = new Date(dateTo);
-        toDate.setHours(23, 59, 59, 999);
-        filter.timestamp.$lte = toDate;
+        const toDateStr = dateTo.includes('T') ? dateTo : `${dateTo}T23:59:59.999`;
+        filter.timestamp.$lte = new Date(toDateStr);
       }
     }
 
@@ -94,7 +96,37 @@ async function clearAuditLogs(req, res) {
   }
 }
 
+/**
+ * Create manual audit log entry (for client-side views, exports, etc.)
+ * POST /api/audit
+ */
+async function createManualAuditLog(req, res) {
+  try {
+    const { action, target, details } = req.body;
+    if (!action || !target) {
+      return res.status(400).json({ error: 'Action and target are required for audit log.' });
+    }
+
+    const validActions = ['login', 'logout', 'create', 'update', 'edit', 'delete', 'view', 'export', 'archive', 'restore', 'reset_password', 'upload'];
+    const safeAction = validActions.includes(action) ? action : 'view';
+
+    createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: safeAction,
+      target: String(target).substring(0, 200),
+      details: details ? String(details).substring(0, 500) : '',
+    });
+
+    res.status(201).json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
 module.exports = {
   getAuditLogs,
   clearAuditLogs,
+  createManualAuditLog,
 };

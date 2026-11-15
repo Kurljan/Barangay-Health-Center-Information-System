@@ -679,20 +679,19 @@ Object.assign(window.Pages, {
     const contact = document.getElementById('eu-contact').value.trim();
     const email = (document.getElementById('eu-email')?.value || '').trim();
 
-    UI.confirm('Update Staff Account', `Save changes for staff member "${name}"?`, async () => {
-      const btn = e.target.querySelector('[type="submit"]');
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Saving...'; }
-      try {
-        await API.put('/users/' + userId, { name, role, contact, email });
-        State.cache.allUsers = null; // Clear metrics cache
-        UI.closeModal();
-        UI.toast('Staff account updated successfully!', 'success');
-        await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
-      } catch (err) {
-        UI.toast('Error: ' + err.message, 'error');
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph-bold ph-check"></i> Save Changes'; }
-      }
-    });
+    const btn = e.target.querySelector('[type="submit"]');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Saving...'; }
+    try {
+      await API.put('/users/' + userId, { name, role, contact, email });
+      State.cache.allUsers = null; // Clear metrics cache
+      UI.closeModal();
+      UI.toast('Staff account updated successfully!', 'success');
+      await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
+    } catch (err) {
+      UI.toast('Error: ' + err.message, 'error');
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-check"></i> Save Changes'; }
+    }
   },
 
   togglePw(inputId, btn) {

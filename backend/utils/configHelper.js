@@ -101,19 +101,25 @@ async function getActiveConfig() {
     : Boolean(s.smsEnabled);
   const envSmsApiKey = (process.env.TEXTBEE_API_KEY || process.env.SEMAPHORE_API_KEY || '').trim();
   const envSmsSenderName = (process.env.TEXTBEE_DEVICE_ID || process.env.SEMAPHORE_SENDER_NAME || 'BHIS').trim();
+  const envSimSubscriptionId = Number(process.env.TEXTBEE_SIM_SUBSCRIPTION_ID || 2);
   const smsApiKey = (s.smsApiKey || '').trim() || envSmsApiKey;
   const smsSenderName = (s.smsSenderName || '').trim() || envSmsSenderName;
+  const smsSimSubscriptionId = (s.smsSimSubscriptionId !== undefined && s.smsSimSubscriptionId !== null && s.smsSimSubscriptionId !== '')
+    ? Number(s.smsSimSubscriptionId)
+    : envSimSubscriptionId;
   const isSmsOverridden = !!(s.smsApiKey || '').trim();
 
   // --- reCAPTCHA Config ---
-  const reCaptchaEnabled = s.reCaptchaEnabled !== undefined ? Boolean(s.reCaptchaEnabled) : (process.env.RECAPTCHA_ENABLED === 'true');
+  const reCaptchaEnabled = process.env.RECAPTCHA_ENABLED !== undefined
+    ? (process.env.RECAPTCHA_ENABLED === 'true')
+    : (s.reCaptchaEnabled !== undefined ? Boolean(s.reCaptchaEnabled) : false);
   const dbReCaptchaSiteKey = (s.reCaptchaSiteKey || '').trim();
   const dbReCaptchaSecretKey = (s.reCaptchaSecretKey || '').trim();
   const envReCaptchaSiteKey = (process.env.RECAPTCHA_SITE_KEY || '').trim();
   const envReCaptchaSecretKey = (process.env.RECAPTCHA_SECRET_KEY || '').trim();
 
-  const reCaptchaSiteKey = dbReCaptchaSiteKey || envReCaptchaSiteKey;
-  const reCaptchaSecretKey = dbReCaptchaSecretKey || envReCaptchaSecretKey;
+  const reCaptchaSiteKey = envReCaptchaSiteKey || dbReCaptchaSiteKey;
+  const reCaptchaSecretKey = envReCaptchaSecretKey || dbReCaptchaSecretKey;
   const isReCaptchaOverridden = !!(dbReCaptchaSiteKey || dbReCaptchaSecretKey);
 
   // --- Google Calendar & Tasks Config ---
@@ -139,10 +145,45 @@ async function getActiveConfig() {
   const googleCalendarAccessToken = dbGcalAccessToken || envGcalAccessToken;
   const isGoogleCalendarOverridden = !!(dbGcalClientId || dbGcalRefreshToken || dbGcalAccessToken);
 
+  // --- Google Drive Config ---
+  const googleDriveEnabled = process.env.GOOGLE_DRIVE_ENABLED !== undefined
+    ? (process.env.GOOGLE_DRIVE_ENABLED === 'true')
+    : (s.googleDriveEnabled !== undefined ? Boolean(s.googleDriveEnabled) : false);
+  const dbDriveFolderId = (s.googleDriveFolderId || '').trim();
+  const dbDriveClientId = (s.googleDriveClientId || '').trim();
+  const dbDriveClientSecret = (s.googleDriveClientSecret || '').trim();
+  const dbDriveRefreshToken = (s.googleDriveRefreshToken || '').trim();
+  const dbDriveAccessToken = (s.googleDriveAccessToken || '').trim();
+
+  const envDriveFolderId = (process.env.GOOGLE_DRIVE_FOLDER_ID || '').trim();
+  const envDriveClientId = (process.env.GOOGLE_DRIVE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '').trim();
+  const envDriveClientSecret = (process.env.GOOGLE_DRIVE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const envDriveRefreshToken = (process.env.GOOGLE_DRIVE_REFRESH_TOKEN || '').trim();
+  const envDriveAccessToken = (process.env.GOOGLE_DRIVE_ACCESS_TOKEN || '').trim();
+
+  const googleDriveFolderId = dbDriveFolderId || envDriveFolderId;
+  const googleDriveClientId = dbDriveClientId || envDriveClientId || googleCalendarClientId;
+  const googleDriveClientSecret = dbDriveClientSecret || envDriveClientSecret || googleCalendarClientSecret;
+  const googleDriveRefreshToken = dbDriveRefreshToken || envDriveRefreshToken || googleCalendarRefreshToken;
+  const googleDriveAccessToken = dbDriveAccessToken || envDriveAccessToken || googleCalendarAccessToken;
+  const isGoogleDriveOverridden = !!(dbDriveFolderId || dbDriveClientId || dbDriveRefreshToken || dbDriveAccessToken);
+
+  // --- Google Maps & Public Facility Location Config ---
+  const facilityMapEnabled = s.facilityMapEnabled !== undefined ? Boolean(s.facilityMapEnabled) : true;
+  const facilityMapEmbedUrl = (s.facilityMapEmbedUrl || '').trim() || 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15814.770284483863!2d125.1011833!3d8.1578496!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff19f7b1154c59%3A0x6b63c9b8abcefa6e!2sKibalabag%2C%20Malaybalay%20City%2C%20Bukidnon!5e0!3m2!1sen!2sph!4v1700000000000!5m2!1sen!2sph';
+  const facilityMapTitle = (s.facilityMapTitle || '').trim() || 'Kibalabag Barangay Health Station';
+  const facilityMapDirections = (s.facilityMapDirections || '').trim() || 'Located adjacent to the Barangay Hall Complex, Barangay Kibalabag, Malaybalay City, Bukidnon.';
+
   // Return cached/merged configuration
 
   return {
     rawSettings: s,
+    facilityMap: {
+      enabled: facilityMapEnabled,
+      embedUrl: facilityMapEmbedUrl,
+      title: facilityMapTitle,
+      directions: facilityMapDirections,
+    },
     google: {
       enabled: googleEnabled,
       clientId: googleClientId,
@@ -166,6 +207,7 @@ async function getActiveConfig() {
       enabled: smsEnabled,
       apiKey: smsApiKey,
       senderName: smsSenderName,
+      simSubscriptionId: smsSimSubscriptionId,
       isOverridden: isSmsOverridden,
       hasEnvFallback: !!envSmsApiKey,
     },
@@ -187,6 +229,17 @@ async function getActiveConfig() {
       isOverridden: isGoogleCalendarOverridden,
       hasEnvFallback: !!envGcalClientId,
       hasToken: !!(googleCalendarAccessToken || googleCalendarRefreshToken),
+    },
+    googleDrive: {
+      enabled: googleDriveEnabled,
+      folderId: googleDriveFolderId,
+      clientId: googleDriveClientId,
+      clientSecret: googleDriveClientSecret,
+      refreshToken: googleDriveRefreshToken,
+      accessToken: googleDriveAccessToken,
+      isOverridden: isGoogleDriveOverridden,
+      hasEnvFallback: !!envDriveClientId,
+      hasToken: !!(googleDriveAccessToken || googleDriveRefreshToken),
     }
   };
 }

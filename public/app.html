@@ -32,6 +32,14 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <!-- Google reCAPTCHA v2 -->
   <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+
+  <!-- PWA Web App Manifest & Mobile App Shell -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0e382c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/assets/logo/KibalabagLogo.svg">
+
 </head>
 <body>
 
@@ -143,6 +151,16 @@
             Protected Healthcare Portal &middot; Republic of the Philippines<br>
             Need an account? Contact your <strong>System Administrator</strong>.
           </div>
+
+          <!-- Expandable Facility Map on Login Screen -->
+          <div id="login-facility-map-wrapper" style="display:none; margin-top:14px; text-align:center;">
+            <a href="#" id="login-map-toggle-btn" onclick="window.toggleLoginFacilityMap(event)" style="font-size:0.78rem; font-weight:700; color:#0e382c; text-decoration:none; display:inline-flex; align-items:center; gap:6px; background:#e8f7f0; padding:5px 12px; border-radius:9999px; border:1px solid #a7f3d0;">
+              <i class="ph-bold ph-map-pin"></i> <span>View Facility Location Map</span>
+            </a>
+            <div id="login-map-box" style="display:none; margin-top:12px; border-radius:12px; overflow:hidden; border:1px solid #cbd5e1; box-shadow:0 4px 14px rgba(0,0,0,0.1);">
+              <iframe id="login-map-iframe" width="100%" height="220" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            </div>
+          </div>
         </form>
       </div>
     </div>
@@ -194,23 +212,77 @@
 
   <!-- ==================== BHIS MODULAR ARCHITECTURE ==================== -->
   <!-- 1. Core Foundational Services -->
-  <script src="js/core/config.js?v=6"></script>
-  <script src="js/core/utils.js?v=9"></script>
-  <script src="js/core/api.js?v=7"></script>
-  <script src="js/core/auth.js?v=10"></script>
-  <script src="js/core/ui.js?v=9"></script>
+  <script src="js/core/config.js?v=7"></script>
+  <script src="js/core/utils.js?v=10"></script>
+  <script src="js/core/api.js?v=8"></script>
+  <script src="js/core/auth.js?v=23"></script>
+  <script src="js/core/ui.js?v=10"></script>
   <script src="js/modules/immunization-helpers.js?v=6"></script>
 
   <!-- 2. Domain Feature Modules -->
-  <script src="js/modules/dashboard.js?v=9"></script>
-  <script src="js/modules/users.js?v=7"></script>
-  <script src="js/modules/settings-audit.js?v=13"></script>
-  <script src="js/modules/prenatal.js?v=16"></script>
-  <script src="js/modules/immunization.js?v=9"></script>
-  <script src="js/modules/reports.js?v=6"></script>
+  <script src="js/modules/dashboard.js?v=10"></script>
+  <script src="js/modules/users.js?v=8"></script>
+  <script src="js/modules/settings-audit.js?v=23"></script>
+  <script src="js/modules/prenatal.js?v=18"></script>
+  <script src="js/modules/immunization.js?v=12"></script>
+  <script src="js/modules/reports.js?v=8"></script>
 
   <!-- 3. Router & Application Bootstrap -->
-  <script src="js/core/router.js?v=6"></script>
-  <script src="app.js?v=35"></script>
+  <script src="js/core/router.js?v=11"></script>
+  <script src="app.js?v=39"></script>
+
+  <!-- 4. PWA Service Worker & Offline Fieldwork Detection -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then((reg) => {
+          console.log('[PWA] Service Worker registered with scope:', reg.scope);
+        }).catch((err) => {
+          console.warn('[PWA] Service Worker registration failed:', err);
+        });
+      });
+    }
+
+    // PWA Install Prompt Handler
+    let _deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _deferredInstallPrompt = e;
+      const btn = document.getElementById('pwa-install-btn');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+
+    window._installPwaApp = async () => {
+      if (_deferredInstallPrompt) {
+        _deferredInstallPrompt.prompt();
+        const choice = await _deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          UI.toast('App installed to your device!', 'success');
+        }
+        _deferredInstallPrompt = null;
+        const btn = document.getElementById('pwa-install-btn');
+        if (btn) btn.style.display = 'none';
+      } else {
+        UI.toast('To install: tap your browser menu (⋮ or Share) and select "Add to Home screen".', 'info');
+      }
+    };
+
+    // Network Status Listeners
+    function updateOnlineStatus() {
+      const isOnline = navigator.onLine;
+      const badge = document.getElementById('pwa-network-badge');
+      if (badge) {
+        badge.style.color = isOnline ? '#16a34a' : '#d97706';
+        badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${isOnline ? '#16a34a' : '#d97706'};"></span> \${isOnline ? 'Online' : 'Field Mode (Offline)'}`;
+      }
+      if (!isOnline) {
+        if (window.UI) UI.toast('You are now in Offline Field Mode. Cached patient records are accessible.', 'warning');
+      } else {
+        if (window.UI) UI.toast('Internet connection restored. Synchronized with server.', 'success');
+      }
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+  </script>
 </body>
 </html>

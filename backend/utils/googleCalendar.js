@@ -2,6 +2,7 @@
 require('dotenv').config();
 const https = require('https');
 const { getActiveConfig } = require('./configHelper');
+const { getMailer } = require('./mailer');
 
 /**
  * Helper for HTTPS JSON/Form requests
@@ -79,7 +80,46 @@ async function resolveAccessToken(cfg, explicitAccessToken) {
 }
 
 /**
+ * Build RFC 5545 iCalendar (.ics) invitation for Gmail/Google Calendar auto-import
+ */
+function buildIcsContent({ title, date, startTime, endTime, location, description, organizerEmail, attendeeEmail }) {
+  const cleanDate = String(date || new Date().toISOString().split('T')[0]).split('T')[0].replace(/-/g, '');
+  const cleanStart = String(startTime || '08:30:00').replace(/:/g, '').slice(0, 6).padEnd(6, '0');
+  const cleanEnd = String(endTime || '11:30:00').replace(/:/g, '').slice(0, 6).padEnd(6, '0');
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const uid = `bhis-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@kibalabag.bhis`;
+  const escIcs = (str) => String(str || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Kibalabag BHIS//Health Center Scheduler//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:REQUEST',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${dtStamp}`,
+    `DTSTART;TZID=Asia/Manila:${cleanDate}T${cleanStart}`,
+    `DTEND;TZID=Asia/Manila:${cleanDate}T${cleanEnd}`,
+    `SUMMARY:${escIcs(title || 'BHIS Health Center Appointment')}`,
+    `LOCATION:${escIcs(location || 'Kibalabag Barangay Health Center')}`,
+    `DESCRIPTION:${escIcs(description || 'Scheduled via Barangay Health Information System')}`,
+    `ORGANIZER;CN="Kibalabag Health Center":mailto:${organizerEmail}`,
+    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=TRUE:mailto:${attendeeEmail}`,
+    'STATUS:CONFIRMED',
+    'BEGIN:VALARM',
+    'TRIGGER:-PT1440M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:Reminder: ${escIcs(title || 'BHIS Appointment')}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+/**
  * Automatically creates BOTH a Google Calendar Event AND a Google Task for a booked schedule
+ * (Uses OAuth2 REST API if connected, or falls back to Gmail SMTP .ics Calendar Invite)
  */
 async function syncScheduleToGoogleCalendarAndTasks({
   title,
@@ -96,16 +136,63 @@ async function syncScheduleToGoogleCalendarAndTasks({
     return { skipped: true, reason: 'Google Calendar integration is disabled.' };
   }
 
+  const cleanDate = String(date || new Date().toISOString().split('T')[0]).split('T')[0];
   const token = await resolveAccessToken(active, accessToken);
   if (!token) {
+    // Fallback: Send native .ics Calendar Invitation via configured Gmail SMTP (works with App Password!)
+    const mailerResult = await getMailer();
+    if (mailerResult && !mailerResult.disabled && !mailerResult.unconfigured && mailerResult.transport) {
+      const targetEmail = (active.calendarId && active.calendarId.includes('@'))
+        ? active.calendarId.trim()
+        : mailerResult.config.user;
+
+      const icsContent = buildIcsContent({
+        title,
+        date: cleanDate,
+        startTime,
+        endTime,
+        location,
+        description,
+        organizerEmail: mailerResult.config.user,
+        attendeeEmail: targetEmail,
+      });
+
+      await mailerResult.transport.sendMail({
+        from: mailerResult.config.from || mailerResult.config.user,
+        to: targetEmail,
+        subject: `📅 BHIS Schedule: ${title || 'Health Center Appointment'} (${cleanDate})`,
+        text: `${title || 'BHIS Health Center Appointment'}\nDate: ${cleanDate} (${startTime} - ${endTime})\nLocation: ${location}\n\n${description || ''}`,
+        html: `
+          <div style="font-family:Inter,Arial,sans-serif;max-width:540px;padding:18px;border:1px solid #e2e8f0;border-radius:10px;">
+            <h3 style="margin:0 0 8px;color:#0e382c;">📅 ${title || 'BHIS Health Center Appointment'}</h3>
+            <p style="margin:4px 0;font-size:14px;color:#334155;"><strong>Date:</strong> ${cleanDate} (${startTime} – ${endTime})</p>
+            <p style="margin:4px 0;font-size:14px;color:#334155;"><strong>Location:</strong> ${location}</p>
+            <pre style="background:#f8fafc;padding:12px;border-radius:8px;font-size:13px;color:#1e293b;white-space:pre-wrap;">${description || ''}</pre>
+            <p style="font-size:12px;color:#64748b;margin-top:12px;">Sent via Kibalabag BHIS Gmail Calendar Sync (.ics invitation).</p>
+          </div>
+        `,
+        icalEvent: {
+          filename: 'bhis-schedule.ics',
+          method: 'REQUEST',
+          content: icsContent,
+        },
+      });
+
+      return {
+        success: true,
+        viaGmailIcs: true,
+        targetEmail,
+        message: `Schedule sent as a Google Calendar (.ics) invite via Gmail to ${targetEmail} (${cleanDate})!`,
+      };
+    }
+
     return {
       skipped: true,
       needsAuth: true,
-      reason: 'Google Calendar OAuth token not yet connected. Authorize Google Calendar in Admin Settings or browser.',
+      reason: 'Google Calendar OAuth not connected and Gmail SMTP is not configured.',
     };
   }
 
-  const cleanDate = String(date || new Date().toISOString().split('T')[0]).split('T')[0];
   const calendarId = encodeURIComponent(active.calendarId || 'primary');
 
   let eventResult = null;
@@ -176,9 +263,12 @@ async function syncScheduleToGoogleCalendarAndTasks({
 
   return {
     success: true,
+    synced: true,
     calendarEventId: eventResult?.id || null,
     calendarHtmlLink: eventResult?.htmlLink || null,
+    eventLink: eventResult?.htmlLink || null,
     taskId: taskResult?.id || null,
+    taskCreated: !!taskResult,
     message: (eventResult && taskResult)
       ? `Schedule automatically added to Google Calendar & Google Tasks (${cleanDate})!`
       : eventResult
@@ -244,9 +334,56 @@ async function syncChildVaccineScheduleToGoogle(child, scheduleItem, accessToken
   });
 }
 
+async function cleanupTestCalendarAndTasks(accessToken = null) {
+  const active = (await getActiveConfig()).googleCalendar;
+  const token = await resolveAccessToken(active, accessToken);
+  if (!token) return { deletedEvents: 0, deletedTasks: 0 };
+
+  const calendarId = encodeURIComponent(active.calendarId || 'primary');
+  let deletedEvents = 0;
+  let deletedTasks = 0;
+
+  try {
+    const evRes = await httpsRequest(
+      `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events?q=${encodeURIComponent('[BHIS Test]')}`,
+      { method: 'GET', headers: { Authorization: `Bearer ${token}` } }
+    );
+    const items = evRes.data?.items || [];
+    for (const ev of items) {
+      if (ev.id && String(ev.summary || '').includes('[BHIS Test]')) {
+        await httpsRequest(
+          `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(ev.id)}`,
+          { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+        ).catch(() => {});
+        deletedEvents++;
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const taskRes = await httpsRequest(
+      'https://tasks.googleapis.com/tasks/v1/lists/@default/tasks?showCompleted=true&showHidden=true',
+      { method: 'GET', headers: { Authorization: `Bearer ${token}` } }
+    );
+    const tasks = taskRes.data?.items || [];
+    for (const t of tasks) {
+      if (t.id && String(t.title || '').includes('[BHIS Test]')) {
+        await httpsRequest(
+          `https://tasks.googleapis.com/tasks/v1/lists/@default/tasks/${encodeURIComponent(t.id)}`,
+          { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+        ).catch(() => {});
+        deletedTasks++;
+      }
+    }
+  } catch (e) {}
+
+  return { deletedEvents, deletedTasks };
+}
+
 module.exports = {
   syncScheduleToGoogleCalendarAndTasks,
   syncPrenatalScheduleToGoogle,
   syncChildVaccineScheduleToGoogle,
+  cleanupTestCalendarAndTasks,
 };
 

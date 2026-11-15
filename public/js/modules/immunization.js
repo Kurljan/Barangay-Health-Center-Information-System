@@ -1347,7 +1347,7 @@ Object.assign(window.Pages, {
       `Restore "${cName}" back to the active child immunization registry?`,
       async () => {
         try {
-          await API.put('/children/' + childId, { archived: false });
+          await API.put('/children/' + childId + '/restore');
           UI.toast(`Child "${cName}" restored successfully to active registry.`, 'success');
           // Reload archives list
           const el = document.getElementById('main-content');
@@ -1872,8 +1872,6 @@ Object.assign(window.Pages, {
 
   async registerChild(e, routeKey) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     const fname = (document.getElementById('rc-fname')?.value || '').trim();
     const mnameNa = document.getElementById('rc-mname-na')?.checked;
@@ -1881,29 +1879,31 @@ Object.assign(window.Pages, {
     const lname = (document.getElementById('rc-lname')?.value || '').trim();
     const suffix = (document.getElementById('rc-suffix')?.value || '').trim();
 
-    if (!fname) { UI.toast('Please enter child\'s first name.', 'error'); if (btn) btn.disabled = false; return; }
-    if (!lname) { UI.toast('Please enter child\'s last name.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!fname) { UI.toast('Please enter child\'s first name.', 'error'); return; }
+    if (!lname) { UI.toast('Please enter child\'s last name.', 'error'); return; }
 
     const fullName = [fname, mname === 'N/A' ? '' : mname, lname, suffix].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 
     const dob = document.getElementById('rc-dob')?.value;
-    if (!dob) { UI.toast('Please enter the Date of Birth.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!dob) { UI.toast('Please enter the Date of Birth.', 'error'); return; }
     if (dob > todayStr()) {
       UI.toast('Date of birth cannot be tomorrow or in the future.', 'error');
       document.getElementById('rc-dob')?.focus();
-      if (btn) { btn.disabled = false; btn.textContent = 'Register Child & Create Record'; }
       return;
     }
 
     const sexRadio = document.querySelector('input[name="rc-sex-radio"]:checked');
     const sex = sexRadio ? sexRadio.value : '';
-    if (!sex) { UI.toast('Please select the child\'s sex.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!sex) { UI.toast('Please select the child\'s sex.', 'error'); return; }
 
     const motherName = (document.getElementById('rc-mother')?.value || '').trim();
-    if (!motherName) { UI.toast('Please enter the mother\'s name.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!motherName) { UI.toast('Please enter the mother\'s name.', 'error'); return; }
 
     const address = (document.getElementById('rc-address')?.value || '').trim();
-    if (!address) { UI.toast('Please enter address.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!address) { UI.toast('Please enter address.', 'error'); return; }
+
+    const btn = e.target.querySelector('[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     const purok = (document.getElementById('rc-purok')?.value || '').trim();
     const contact = (document.getElementById('rc-contact')?.value || '').trim();
@@ -2245,8 +2245,6 @@ Object.assign(window.Pages, {
 
   async updateChild(e, childId, routeKey) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     const fname = (document.getElementById('ec-fname')?.value || '').trim();
     const mnameNa = document.getElementById('ec-mname-na')?.checked;
@@ -2254,8 +2252,11 @@ Object.assign(window.Pages, {
     const lname = (document.getElementById('ec-lname')?.value || '').trim();
     const suffix = (document.getElementById('ec-suffix')?.value || '').trim();
 
-    if (!fname) { UI.toast('Please enter child\'s first name.', 'error'); if (btn) btn.disabled = false; return; }
-    if (!lname) { UI.toast('Please enter child\'s last name.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!fname) { UI.toast('Please enter child\'s first name.', 'error'); return; }
+    if (!lname) { UI.toast('Please enter child\'s last name.', 'error'); return; }
+
+    const btn = e.target.querySelector('[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     const fullName = [fname, mname === 'N/A' ? '' : mname, lname, suffix].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 
@@ -2561,11 +2562,9 @@ Object.assign(window.Pages, {
 
   async addVaccine(e, childId, routeKey) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     const val = document.getElementById('lv2-vaccine').value;
-    if (!val) { UI.toast('Please select a vaccine.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!val) { UI.toast('Please select a vaccine.', 'error'); return; }
     const [vaccineId, dose] = val.split('|');
     const date = document.getElementById('lv2-date').value;
     const status = document.getElementById('lv2-status').value;
@@ -2580,20 +2579,23 @@ Object.assign(window.Pages, {
     }
     if (!givenBy) {
       UI.toast('Please select or specify the vaccinator.', 'error');
-      if (btn) btn.disabled = false;
       return;
     }
     const remarks = (document.getElementById('lv2-remarks')?.value || '').trim();
 
     if (!lotNumber && status === 'Given') {
       UI.toast('Please enter the vaccine batch / lot number.', 'error');
-      if (btn) btn.disabled = false;
+      document.getElementById('lv2-lot')?.focus();
       return;
     }
 
     const allChildren = State.cache.allChildren || State.cache.children || [];
     const c = allChildren.find(x => x.id === childId || String(x._id) === childId);
-    if (!c) { UI.toast('Child not found.', 'error'); if (btn) btn.disabled = false; return; }
+    if (!c) { UI.toast('Child not found.', 'error'); return; }
+
+    const btn = e.target.querySelector('[type="submit"]');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     let updated = false;
     let newVaccines = [...(c.vaccines || [])].map(v => {
@@ -2633,7 +2635,7 @@ Object.assign(window.Pages, {
       }
     } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml || 'Record Vaccine Dose'; }
     }
   },
 
@@ -3082,8 +3084,6 @@ Object.assign(window.Pages, {
 
   async saveVaccineSchedule(e, childId, routeKey, isEdit = false) {
     e.preventDefault();
-    const btn = e.target.querySelector('[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving Schedule…'; }
 
     let targetChildId = childId;
     if (!targetChildId) {
@@ -3091,23 +3091,23 @@ Object.assign(window.Pages, {
     }
     if (!targetChildId) {
       UI.toast('Please select a child patient.', 'error');
-      if (btn) btn.disabled = false;
       return;
     }
 
     const doseVal = document.getElementById('sch-dose-select')?.value;
     if (!doseVal) {
       UI.toast('Please select a vaccine and dose.', 'error');
-      if (btn) btn.disabled = false;
       return;
     }
     const [vaccineId, dose] = doseVal.split('|');
     const date = document.getElementById('sch-date')?.value;
     if (!date) {
       UI.toast('Please choose a scheduled appointment date.', 'error');
-      if (btn) btn.disabled = false;
       return;
     }
+
+    const btn = e.target.querySelector('[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving Schedule…'; }
 
     const scheduledTime = document.getElementById('sch-time')?.value || '';
     const venue = document.getElementById('sch-venue')?.value || 'Barangay Health Center';
@@ -3222,7 +3222,7 @@ Object.assign(window.Pages, {
     if (!c) return;
     UI.confirm('Archive Child Record', `Archive "${c.name}"'s immunization record? They can be restored if needed.`, async () => {
       try {
-        await API.put('/children/' + childId, { archived: true });
+        await API.put('/children/' + childId + '/archive');
         UI.toast(`"${c.name}" archived.`, 'success');
         await Pages._immList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.children.page);
       } catch (err) {
