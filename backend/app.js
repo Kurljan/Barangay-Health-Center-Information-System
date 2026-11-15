@@ -20,13 +20,24 @@ const allowedOrigins = [
   'http://127.0.0.1:3000',
   'http://localhost:5001',
   'http://127.0.0.1:5001',
+  'https://barangay-health-center-information.vercel.app',
   process.env.APP_URL,
   process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
-].filter(Boolean);
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null,
+  ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : []),
+]
+  .filter(Boolean)
+  .map((o) => o.trim().replace(/\/+$/, ''));
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+    const cleanOrigin = origin ? origin.replace(/\/+$/, '') : '';
+    if (
+      !cleanOrigin ||
+      allowedOrigins.includes(cleanOrigin) ||
+      process.env.NODE_ENV !== 'production' ||
+      (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(cleanOrigin))
+    ) {
       return callback(null, true);
     }
     return callback(new Error('Blocked by CORS policy'));
