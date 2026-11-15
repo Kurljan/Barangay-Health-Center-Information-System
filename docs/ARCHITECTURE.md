@@ -131,6 +131,25 @@ Role-gated routes:
 
 > Note: BHW write access (offline sync) is handled client-side via IndexedDB — BHW does NOT POST directly to create prenatal or child records through the current API.
 
+### 4.3 Dashboard Persona & Operational Specialization
+
+To eliminate overlap between the Admin and Midwife dashboards while keeping all capabilities intact:
+
+1. **Admin Dashboard (`adminDashboard` in `public/js/modules/dashboard.js`)**:
+   - **Persona**: System Administrator & Security Operations Monitor.
+   - **Default View (`System & Security Operations`)**:
+     - **Telemetry Top Grid**: API Server health status (`200 OK`), active personnel online count, total database volume across collections, and security audit event count.
+     - **API Gateway Connectivity Strip**: Status chips for Google OAuth 2.0, SMTP Mailer, Google reCAPTCHA v2, and SMS Gateway with quick navigation to `/admin-settings`.
+     - **Live Health Personnel Presence Directory**: Displays registered staff and **prioritizes online users to the very top**. Uses real-time presence tracking (`isOnline`, `lastActive` within 15 mins), animated `.pulse-dot` badges, role identifiers, and relative activity timestamps (`Just now`, `5m ago`, `Yesterday`).
+     - **Real-Time Security & Audit Stream**: Live feed of recent administrative and security audit events with action tags, actor identification, and client IP tracking.
+     - **Clinical Services Quick Handoff**: Dedicated direct-access cards for Maternal Care (`admin-prenatal`), Child Immunization (`admin-immunization`), Clinic Scheduler (`admin-scheduler`), and Epidemiological Reports (`admin-reports`).
+   - **Secondary View (`Clinical Services Overview`)**:
+     - Instant client-side tab switcher (`window.switchAdminDashTab`) that reveals the full clinical suite (weekly clinic consultation charts, maternal vitals triage, ECG activity curves, purok census, and DOH immunization coverage donuts) so the Admin retains full clinical execution capabilities.
+
+2. **Midwife Dashboard (`midwifeDashboard`)**:
+   - **Persona**: Lead Clinic Practitioner & Maternal-Child Health Specialist.
+   - Strictly focuses on clinical patient care, expecting mothers' blood pressure triage, overdue infant vaccine follow-ups, and clinic appointment volumes.
+
 ---
 
 ## 5. Data Layer (MongoDB Collections)

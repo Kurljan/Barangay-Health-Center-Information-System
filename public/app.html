@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <base href="/">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BHIS — Barangay Health Information System</title>
+  <title>BHIS &mdash; Barangay Health Information System</title>
   <meta name="description" content="A role-based health information system for managing prenatal care, child immunization, user accounts, and FHSIS reports for barangay health centers.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <!-- Bootstrap CSS -->
+  <!-- BHIS Categorized Design System Styles -->
   <link rel="stylesheet" href="bootstrap-5.3.8-dist/bootstrap-5.3.8-dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="design-style/bhis-core.css?v=15">
+  <link rel="stylesheet" href="design-style/bhis-dashboard.css?v=4">
+  <link rel="stylesheet" href="design-style/bhis-clinical.css?v=8">
 
   <!-- jsPDF + AutoTable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -23,39 +26,78 @@
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <!-- Bootstrap JS -->
   <script src="bootstrap-5.3.8-dist/bootstrap-5.3.8-dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Chart.js -->
+  <script src="chart.min.js"></script>
   <!-- Google Identity Services -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Google reCAPTCHA v2 -->
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+
+  <!-- PWA Web App Manifest & Mobile App Shell -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0e382c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/assets/logo/KibalabagLogo.svg">
+
 </head>
 <body>
 
   <!-- ===== LOGIN PAGE ===== -->
   <div id="login-page">
-    <div class="login-container" style="position: relative;">
-      <a href="index.html" style="position: absolute; top: 32px; left: 32px; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; color: var(--gray-600); text-decoration: none; transition: all 0.2s ease;" onmouseover="this.style.color='var(--blue)'" onmouseout="this.style.color='var(--gray-600)'">
-        <i class="ph-bold ph-arrow-left"></i> Back to Home
-      </a>
+    <div class="login-container">
+      <!-- Top navigation links -->
+      <div class="login-top-nav">
+        <a href="/staff" class="login-nav-link">
+          <i class="ph-bold ph-arrow-left"></i>
+          <span>Staff Overview</span>
+        </a>
+        <a href="/" class="login-nav-link">
+          <i class="ph-bold ph-house-line"></i>
+          <span>Public Site</span>
+        </a>
+      </div>
+
+      <!-- Main Login Card -->
       <div class="login-card">
-        <div class="login-logo">
-          <img src="assets/logo/KibalabagLogo.svg" alt="Kibalabag Logo" style="width: 80px; height: 80px; margin: 0 auto 16px; display: block; object-fit: contain;">
-          <h1>Kibalabag BHIS</h1>
-          <p>Kibalabag Barangay Health Center</p>
+        <div class="login-header-block">
+          <div class="login-seal-wrap">
+            <img src="assets/logo/KibalabagLogo.svg" alt="Barangay Kibalabag Official Seal" class="login-seal-img">
+          </div>
+          <div class="login-auth-pill">
+            <span class="login-auth-dot"></span>
+            <span>Authorized Personnel</span>
+          </div>
+          <h1 id="login-brand-title">Kibalabag BHIS</h1>
+          <p id="login-brand-subtitle">Barangay Health Information System</p>
         </div>
 
+        <!-- SIGN IN FORM -->
         <form id="login-form" onsubmit="Auth.handleLogin(event)" novalidate>
           <div class="form-group">
             <label for="login-username">Username or Email</label>
-            <input
-              type="text"
-              id="login-username"
-              class="form-control"
-              placeholder="Enter your username or email"
-              autocomplete="username"
-              required
-            >
+            <div class="login-input-wrap">
+              <i class="ph-duotone ph-user login-input-icon"></i>
+              <input
+                type="text"
+                id="login-username"
+                class="form-control"
+                placeholder="Enter your username or email"
+                autocomplete="username"
+                required
+              >
+            </div>
           </div>
+
           <div class="form-group">
-            <label for="login-password">Password</label>
-            <div style="position: relative;">
+            <div class="login-pw-header">
+              <label for="login-password">Password</label>
+              <a href="#" id="forgot-pw-link" onclick="Auth.showForgotPasswordModal(event)" class="forgot-pw-link">
+                Forgot Password?
+              </a>
+            </div>
+            <div class="login-input-wrap">
+              <i class="ph-duotone ph-lock-key login-input-icon"></i>
               <input
                 type="password"
                 id="login-password"
@@ -63,32 +105,69 @@
                 placeholder="Enter your password"
                 autocomplete="current-password"
                 required
-                style="padding-right: 40px;"
               >
-              <button type="button" onclick="const p = document.getElementById('login-password'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
-                <i class="ph-bold ph-eye-slash" style="font-size: 1.1rem;"></i>
+              <button
+                type="button"
+                class="btn-toggle-pw"
+                onclick="const p = document.getElementById('login-password'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }"
+                aria-label="Toggle password visibility"
+              >
+                <i class="ph-bold ph-eye-slash"></i>
               </button>
             </div>
           </div>
 
-          <div id="login-error" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
+          <!-- Google reCAPTCHA v2 Widget Container -->
+          <div id="recaptcha-wrapper" class="recaptcha-security-card">
+            <div class="recaptcha-card-header">
+              <div class="recaptcha-header-title">
+                <i class="ph-duotone ph-shield-check"></i>
+                <span>Security Verification</span>
+              </div>
+              <span class="recaptcha-status-pill">
+                <span class="recaptcha-status-dot"></span>
+                <span id="recaptcha-status-text">Verification Required</span>
+              </span>
+            </div>
+            <div class="recaptcha-frame-viewport">
+              <div id="recaptcha-container"></div>
+            </div>
+          </div>
 
-          <button type="submit" class="btn btn-dark btn-full" id="login-btn" style="padding:11px 18px;font-size:0.9rem;">
-            Sign In
+          <div id="login-error" class="alert alert-danger" style="display:none;"></div>
+
+          <button type="submit" class="btn" id="login-btn">
+            <span>Sign In to System</span>
+            <i class="ph-bold ph-arrow-right"></i>
           </button>
 
-          <div id="google-login-separator" style="display:none;align-items:center;margin: 20px 0;text-align:center;">
-            <hr style="flex:1;border-color:var(--border);margin:0;"><span style="padding:0 10px;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;">or</span><hr style="flex:1;border-color:var(--border);margin:0;">
+          <div id="google-login-separator">
+            <hr><span>or continue with</span><hr>
           </div>
           
-          <div id="google-button-container" style="display:flex;justify-content:center;"></div>
+          <div id="google-button-container"></div>
+
+          <div class="login-footer-hint">
+            Protected Healthcare Portal &middot; Republic of the Philippines<br>
+            Need an account? Contact your <strong>System Administrator</strong>.
+          </div>
+
+          <!-- Expandable Facility Map on Login Screen -->
+          <div id="login-facility-map-wrapper" style="display:none; margin-top:14px; text-align:center;">
+            <a href="#" id="login-map-toggle-btn" onclick="window.toggleLoginFacilityMap(event)" style="font-size:0.78rem; font-weight:700; color:#0e382c; text-decoration:none; display:inline-flex; align-items:center; gap:6px; background:#e8f7f0; padding:5px 12px; border-radius:9999px; border:1px solid #a7f3d0;">
+              <i class="ph-bold ph-map-pin"></i> <span>View Facility Location Map</span>
+            </a>
+            <div id="login-map-box" style="display:none; margin-top:12px; border-radius:12px; overflow:hidden; border:1px solid #cbd5e1; box-shadow:0 4px 14px rgba(0,0,0,0.1);">
+              <iframe id="login-map-iframe" width="100%" height="220" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            </div>
+          </div>
         </form>
       </div>
     </div>
   </div>
 
   <!-- ===== APP SHELL ===== -->
-  <div id="app-shell" style="display:none;">
+  <div id="app-shell">
 
     <!-- Mobile sidebar toggle -->
     <button id="sidebar-toggle" onclick="UI.toggleSidebar()" aria-label="Toggle menu">
@@ -98,26 +177,25 @@
 
     <!-- SIDEBAR -->
     <aside id="sidebar" role="navigation" aria-label="Main navigation">
-      <div class="sidebar-logo">
-        <img src="assets/logo/KibalabagLogo.svg" alt="Kibalabag Logo" style="width: 42px; height: 42px; object-fit: contain;">
-        <div class="logo-text">
-          <h2>Kibalabag BHIS</h2>
-          <span id="sidebar-barangay">Kibalabag Barangay Health System</span>
+      <div class="donezo-sidebar-header">
+        <div class="donezo-logo-badge sidebar-logo-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="sidebar-logo-svg">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="donezo-brand-title">BHIS</div>
+          <div class="sidebar-subbrand-title">Barangay Health</div>
         </div>
       </div>
 
       <nav id="sidebar-nav"></nav>
 
-      <div class="sidebar-user">
-        <div class="sidebar-avatar" id="sidebar-avatar" aria-hidden="true">A</div>
-        <div class="sidebar-user-info">
-          <div class="sname" id="sidebar-name">User</div>
-          <div class="srole" id="sidebar-role">Role</div>
-        </div>
-        <button class="logout-btn" onclick="Auth.logout()" title="Sign Out" aria-label="Sign out">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        </button>
-      </div>
+      <!-- Keep legacy IDs available for compatibility -->
+      <div id="sidebar-barangay" style="display:none;"></div>
+      <div id="sidebar-name" style="display:none;"></div>
+      <div id="sidebar-role" style="display:none;"></div>
+      <div id="sidebar-avatar" style="display:none;"></div>
     </aside>
 
     <!-- MAIN CONTENT AREA (dynamically rendered) -->
@@ -132,6 +210,79 @@
   <!-- ===== TOAST CONTAINER ===== -->
   <div id="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
 
-  <script src="app.js?v=8"></script>
+  <!-- ==================== BHIS MODULAR ARCHITECTURE ==================== -->
+  <!-- 1. Core Foundational Services -->
+  <script src="js/core/config.js?v=7"></script>
+  <script src="js/core/utils.js?v=10"></script>
+  <script src="js/core/api.js?v=8"></script>
+  <script src="js/core/auth.js?v=23"></script>
+  <script src="js/core/ui.js?v=10"></script>
+  <script src="js/modules/immunization-helpers.js?v=6"></script>
+
+  <!-- 2. Domain Feature Modules -->
+  <script src="js/modules/dashboard.js?v=10"></script>
+  <script src="js/modules/users.js?v=8"></script>
+  <script src="js/modules/settings-audit.js?v=23"></script>
+  <script src="js/modules/prenatal.js?v=18"></script>
+  <script src="js/modules/immunization.js?v=12"></script>
+  <script src="js/modules/reports.js?v=8"></script>
+
+  <!-- 3. Router & Application Bootstrap -->
+  <script src="js/core/router.js?v=11"></script>
+  <script src="app.js?v=39"></script>
+
+  <!-- 4. PWA Service Worker & Offline Fieldwork Detection -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then((reg) => {
+          console.log('[PWA] Service Worker registered with scope:', reg.scope);
+        }).catch((err) => {
+          console.warn('[PWA] Service Worker registration failed:', err);
+        });
+      });
+    }
+
+    // PWA Install Prompt Handler
+    let _deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _deferredInstallPrompt = e;
+      const btn = document.getElementById('pwa-install-btn');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+
+    window._installPwaApp = async () => {
+      if (_deferredInstallPrompt) {
+        _deferredInstallPrompt.prompt();
+        const choice = await _deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          UI.toast('App installed to your device!', 'success');
+        }
+        _deferredInstallPrompt = null;
+        const btn = document.getElementById('pwa-install-btn');
+        if (btn) btn.style.display = 'none';
+      } else {
+        UI.toast('To install: tap your browser menu (⋮ or Share) and select "Add to Home screen".', 'info');
+      }
+    };
+
+    // Network Status Listeners
+    function updateOnlineStatus() {
+      const isOnline = navigator.onLine;
+      const badge = document.getElementById('pwa-network-badge');
+      if (badge) {
+        badge.style.color = isOnline ? '#16a34a' : '#d97706';
+        badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${isOnline ? '#16a34a' : '#d97706'};"></span> \${isOnline ? 'Online' : 'Field Mode (Offline)'}`;
+      }
+      if (!isOnline) {
+        if (window.UI) UI.toast('You are now in Offline Field Mode. Cached patient records are accessible.', 'warning');
+      } else {
+        if (window.UI) UI.toast('Internet connection restored. Synchronized with server.', 'success');
+      }
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+  </script>
 </body>
 </html>

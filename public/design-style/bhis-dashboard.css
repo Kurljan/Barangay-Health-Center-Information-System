@@ -1,0 +1,1771 @@
+/* ================================================================
+   BHIS DESIGN SYSTEM — Barangay Health Center Dashboard & Modern Shell
+   Barangay Health Information System (BHIS)
+   ================================================================ */
+
+:root {
+  /* System Brand Colors */
+  --bhis-primary: #0e382c;
+  --bhis-primary-dark: #09261e;
+  --bhis-primary-light: #165342;
+  --bhis-accent: #105e45;
+  --bhis-teal: #34a873;
+  --bhis-teal-light: #e8f7f0;
+  --bhis-teal-badge: #a7f3d0;
+
+  /* Theme compatibility tokens */
+  --donezo-forest: #0e382c;
+  --donezo-forest-dark: #09261e;
+  --donezo-forest-light: #165342;
+  --donezo-emerald: #105e45;
+  --donezo-mint: #34a873;
+  --donezo-mint-subtle: #48c78e;
+  --donezo-mint-light: #e8f7f0;
+  --donezo-mint-badge: #a7f3d0;
+  
+  --donezo-bg: #f4f6f8;
+  --donezo-canvas: #eef2f5;
+  --donezo-card: #ffffff;
+  --donezo-card-hover: #fafbfc;
+  --donezo-border: #eef1f4;
+  --donezo-border-strong: #e2e8f0;
+
+  --donezo-text-main: #111827;
+  --donezo-text-muted: #6b7280;
+  --donezo-text-subtle: #9ca3af;
+  --donezo-text-light: #f9fafb;
+
+  --donezo-radius-sm: 8px;
+  --donezo-radius-md: 14px;
+  --donezo-radius-lg: 20px;
+  --donezo-radius-xl: 26px;
+  --donezo-radius-pill: 9999px;
+
+  --donezo-shadow-card: 0 4px 20px -2px rgba(17, 24, 39, 0.04), 0 2px 6px -1px rgba(17, 24, 39, 0.02);
+  --donezo-shadow-hover: 0 10px 25px -4px rgba(17, 24, 39, 0.08), 0 4px 10px -2px rgba(17, 24, 39, 0.04);
+  --donezo-shadow-spotlight: 0 12px 30px -4px rgba(14, 56, 44, 0.22);
+}
+
+/* Background & Shell */
+body {
+  background-color: var(--donezo-bg) !important;
+  color: var(--donezo-text-main);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Top App Container / Layout */
+#app-shell {
+  background: var(--donezo-bg);
+}
+
+/* Sidebar Donezo Redesign */
+#sidebar {
+  background: #ffffff !important;
+  border-right: 1px solid var(--donezo-border) !important;
+  width: 250px;
+  box-shadow: 2px 0 16px rgba(0, 0, 0, 0.02);
+  display: flex;
+  flex-direction: column;
+}
+
+.donezo-sidebar-header {
+  padding: 24px 24px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.donezo-logo-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--donezo-forest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--donezo-forest);
+  position: relative;
+  box-shadow: 0 2px 8px rgba(14, 56, 44, 0.1);
+  flex-shrink: 0;
+}
+
+.donezo-logo-badge svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--donezo-forest);
+  stroke-width: 2.3;
+}
+
+.donezo-brand-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--donezo-text-main);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.donezo-nav-section {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 16px 24px 6px;
+}
+
+.donezo-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 24px;
+  color: #64748b;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  transition: all 0.2s ease;
+}
+
+.donezo-nav-item .nav-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.donezo-nav-item svg {
+  width: 18px;
+  height: 18px;
+  color: #94a3b8;
+  transition: color 0.2s ease;
+}
+
+.donezo-nav-item:hover {
+  color: var(--donezo-text-main);
+}
+.donezo-nav-item:hover svg {
+  color: var(--donezo-forest);
+}
+
+.donezo-nav-item.active {
+  color: var(--donezo-forest);
+  font-weight: 600;
+}
+
+.donezo-nav-item.active svg {
+  color: var(--donezo-forest);
+}
+
+.donezo-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 22px;
+  background: var(--donezo-forest);
+  border-radius: 0 4px 4px 0;
+}
+
+.donezo-pill-badge {
+  background: var(--donezo-forest);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--donezo-radius-pill);
+  line-height: 1.2;
+}
+
+/* Sidebar Promo Card */
+.donezo-sidebar-promo {
+  margin: auto 16px 20px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #09261e url('assets/photos/dark_green_wave.jpg') center center / cover no-repeat;
+  color: #ffffff;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(9, 38, 30, 0.35);
+}
+
+.donezo-sidebar-promo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(9, 38, 30, 0.45) 0%, rgba(9, 38, 30, 0.85) 100%);
+  z-index: 1;
+}
+
+.donezo-promo-content {
+  position: relative;
+  z-index: 2;
+}
+
+.donezo-promo-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.donezo-promo-icon svg {
+  width: 14px;
+  height: 14px;
+  stroke: #ffffff;
+}
+
+.donezo-promo-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.donezo-promo-sub {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 12px;
+}
+
+.donezo-promo-btn {
+  display: block;
+  width: 100%;
+  background: var(--donezo-forest);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: var(--donezo-radius-pill);
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.donezo-promo-btn:hover {
+  background: #061c16;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* ================================================================
+   TOP HEADER NAVBAR
+   ================================================================ */
+.donezo-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 36px 12px;
+  background: transparent;
+}
+
+.donezo-search-box {
+  background: #ffffff;
+  border: 1px solid var(--donezo-border);
+  border-radius: var(--donezo-radius-pill);
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 340px;
+  max-width: 100%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
+  transition: all 0.2s ease;
+}
+
+.donezo-search-box:focus-within {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.donezo-search-box svg {
+  width: 17px;
+  height: 17px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.donezo-search-input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.84rem;
+  color: var(--donezo-text-main);
+  flex: 1;
+  min-width: 0;
+}
+
+.donezo-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.donezo-search-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #94a3b8;
+  background: #f1f5f9;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.donezo-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.donezo-icon-circle-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--donezo-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4b5563;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.donezo-icon-circle-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: var(--donezo-text-main);
+}
+
+.donezo-icon-circle-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.donezo-badge-dot {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 1.5px solid #ffffff;
+}
+
+.donezo-user-chip {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--donezo-radius-pill);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+
+.donezo-user-chip:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.donezo-user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fed7aa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #9a3412;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.donezo-user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.donezo-user-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.donezo-user-meta .name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--donezo-text-main);
+  line-height: 1.2;
+}
+
+.donezo-user-meta .email {
+  font-size: 0.72rem;
+  color: var(--donezo-text-muted);
+}
+
+/* ================================================================
+   DASHBOARD HEADER & ACTIONS
+   ================================================================ */
+.donezo-dash-wrapper {
+  padding: 12px 36px 36px;
+  max-width: 1540px;
+  margin: 0 auto;
+}
+
+.donezo-dash-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.donezo-dash-title h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.1rem;
+  font-weight: 700;
+  color: var(--donezo-text-main);
+  letter-spacing: -0.025em;
+  margin: 0 0 4px;
+  line-height: 1.1;
+}
+
+.donezo-dash-title p {
+  font-size: 0.88rem;
+  color: var(--donezo-text-muted);
+  margin: 0;
+}
+
+.donezo-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.donezo-btn-primary {
+  background: var(--donezo-forest);
+  color: #ffffff !important;
+  border: none;
+  border-radius: var(--donezo-radius-pill);
+  padding: 11px 22px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(14, 56, 44, 0.2);
+  transition: all 0.2s ease;
+}
+
+.donezo-btn-primary:hover {
+  background: #09261e;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(14, 56, 44, 0.28);
+}
+
+.donezo-btn-primary svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+
+.donezo-btn-secondary {
+  background: #ffffff;
+  color: var(--donezo-text-main) !important;
+  border: 1.5px solid #111827;
+  border-radius: var(--donezo-radius-pill);
+  padding: 10px 22px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.donezo-btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #000000;
+}
+
+/* ================================================================
+   ROW 1: 4 METRIC / KPI CARDS
+   ================================================================ */
+.donezo-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.donezo-metric-card {
+  border-radius: var(--donezo-radius-lg);
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 154px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+}
+
+.donezo-metric-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Spotlight Card (Deep Forest Green) */
+.donezo-metric-spotlight {
+  background: linear-gradient(135deg, #0e382c 0%, #155541 100%);
+  color: #ffffff;
+  box-shadow: var(--donezo-shadow-spotlight);
+}
+
+.donezo-metric-spotlight .metric-top-label {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.donezo-metric-spotlight .metric-arrow-btn {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.donezo-metric-spotlight .metric-arrow-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.donezo-metric-spotlight .metric-value {
+  color: #ffffff;
+}
+
+.donezo-metric-spotlight .metric-trend {
+  color: #6ee7b7;
+  font-size: 0.74rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* White Metric Cards */
+.donezo-metric-white {
+  background: #ffffff;
+  border: 1px solid var(--donezo-border);
+  box-shadow: var(--donezo-shadow-card);
+}
+
+.donezo-metric-white .metric-top-label {
+  color: var(--donezo-text-main);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.donezo-metric-white .metric-arrow-btn {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #111827;
+}
+
+.donezo-metric-white .metric-arrow-btn:hover {
+  background: #f1f5f9;
+}
+
+.donezo-metric-white .metric-value {
+  color: var(--donezo-text-main);
+}
+
+.donezo-metric-white .metric-trend {
+  color: #10b981;
+  font-size: 0.74rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.donezo-metric-white .metric-trend-muted {
+  color: var(--donezo-text-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+.metric-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.metric-arrow-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.metric-arrow-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.metric-value {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 12px 0 14px;
+  letter-spacing: -0.03em;
+}
+
+.metric-trend svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* ================================================================
+   ROW 2 & ROW 3: DASHBOARD GRID LAYOUTS
+   ================================================================ */
+.donezo-grid-3col {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.donezo-card-panel {
+  background: #ffffff;
+  border: 1px solid var(--donezo-border);
+  border-radius: var(--donezo-radius-lg);
+  padding: 22px 24px;
+  box-shadow: var(--donezo-shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+
+.donezo-panel-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--donezo-text-main);
+  margin: 0;
+}
+
+.donezo-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.donezo-pill-btn-sm {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: var(--donezo-text-main);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: var(--donezo-radius-pill);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.donezo-pill-btn-sm:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+/* ================================================================
+   CUSTOM BAR CHART (Project Analytics)
+   ================================================================ */
+.donezo-chart-wrapper {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 165px;
+  padding: 10px 6px 0;
+  margin-top: 8px;
+}
+
+.donezo-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  justify-content: flex-end;
+  position: relative;
+  flex: 1;
+}
+
+.donezo-bar-container {
+  width: 38px;
+  height: 130px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+}
+
+.donezo-bar {
+  width: 100%;
+  border-radius: var(--donezo-radius-pill);
+  transition: height 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+/* Striped Pattern Bar */
+.donezo-bar-striped {
+  background: repeating-linear-gradient(
+    45deg,
+    #ffffff,
+    #ffffff 4px,
+    #e2e8f0 4px,
+    #e2e8f0 6px
+  );
+  border: 1.5px solid #cbd5e1;
+}
+
+/* Solid Deep Green Bar */
+.donezo-bar-forest {
+  background: var(--donezo-forest);
+  box-shadow: 0 4px 12px rgba(14, 56, 44, 0.2);
+}
+
+/* Vibrant Mint Bar */
+.donezo-bar-mint {
+  background: #48c78e;
+  box-shadow: 0 4px 12px rgba(72, 199, 142, 0.25);
+}
+
+.donezo-chart-tooltip {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #105e45;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--donezo-radius-pill);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  white-space: nowrap;
+}
+
+.donezo-chart-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+/* ================================================================
+   REMINDERS CARD
+   ================================================================ */
+.donezo-reminder-content {
+  margin: 12px 0 20px;
+}
+
+.donezo-reminder-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--donezo-forest);
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+
+.donezo-reminder-time {
+  font-size: 0.8rem;
+  color: var(--donezo-text-muted);
+}
+
+.donezo-btn-action-full {
+  width: 100%;
+  background: var(--donezo-forest);
+  color: #ffffff !important;
+  border: none;
+  border-radius: var(--donezo-radius-pill);
+  padding: 12px 20px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(14, 56, 44, 0.15);
+}
+
+.donezo-btn-action-full:hover {
+  background: #09261e;
+  box-shadow: 0 6px 16px rgba(14, 56, 44, 0.25);
+}
+
+.donezo-btn-action-full svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ================================================================
+   PROJECT LIST (5 Items with Colorful Custom Icons)
+   ================================================================ */
+.donezo-project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.donezo-project-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.donezo-project-item:hover {
+  transform: translateX(3px);
+}
+
+.donezo-project-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.donezo-project-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+
+.donezo-project-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.donezo-project-info .title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--donezo-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.donezo-project-info .due {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+/* ================================================================
+   TEAM COLLABORATION
+   ================================================================ */
+.donezo-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.donezo-team-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.donezo-team-item:hover {
+  background: #f8fafc;
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+
+.donezo-team-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.donezo-team-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.donezo-team-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.donezo-team-info .name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--donezo-text-main);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.donezo-team-info .task {
+  font-size: 0.7rem;
+  color: #64748b;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.donezo-status-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--donezo-radius-pill);
+  flex-shrink: 0;
+}
+
+.status-completed {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.status-inprogress {
+  background: #fefce8;
+  color: #ca8a04;
+  border: 1px solid #fef08a;
+}
+
+.status-pending {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+/* ================================================================
+   PROJECT PROGRESS (Semi-Circular Donut Gauge)
+   ================================================================ */
+.donezo-progress-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+
+.donezo-gauge-container {
+  position: relative;
+  width: 190px;
+  height: 100px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.donezo-gauge-svg {
+  width: 190px;
+  height: 100px;
+  overflow: visible;
+}
+
+.donezo-gauge-data {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.donezo-gauge-percent {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--donezo-text-main);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.donezo-gauge-label {
+  font-size: 0.72rem;
+  color: var(--donezo-text-muted);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.donezo-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.donezo-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.legend-dot-completed {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--donezo-forest);
+}
+
+.legend-dot-progress {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--donezo-mint);
+}
+
+.legend-dot-pending {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  border: 1px dashed #94a3b8;
+}
+
+/* ================================================================
+   TIME TRACKER CARD (Dark Green Waves)
+   ================================================================ */
+.donezo-time-tracker {
+  background: #09261e url('assets/photos/dark_green_wave.jpg') center center / cover no-repeat !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 28px rgba(9, 38, 30, 0.45) !important;
+  position: relative;
+  overflow: hidden;
+  border: none !important;
+}
+
+.donezo-time-tracker::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(9, 38, 30, 0.4) 0%, rgba(9, 38, 30, 0.8) 100%);
+  z-index: 1;
+}
+
+.donezo-time-tracker > * {
+  position: relative;
+  z-index: 2;
+}
+
+.donezo-time-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.donezo-time-digits {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-align: center;
+  margin: 18px 0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.donezo-time-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.donezo-time-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.donezo-btn-pause {
+  background: #ffffff;
+  color: var(--donezo-forest);
+}
+
+.donezo-btn-pause:hover {
+  background: #f1f5f9;
+  transform: scale(1.05);
+}
+
+.donezo-btn-stop {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.donezo-btn-stop:hover {
+  background: #b91c1c;
+  transform: scale(1.05);
+}
+
+.donezo-time-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ================================================================
+   ADMIN QUICK ACTION & SEARCH MODALS
+   ================================================================ */
+.donezo-modal-card {
+  background: #ffffff;
+  border-radius: var(--donezo-radius-xl);
+  padding: 28px 32px;
+  max-width: 580px;
+  width: 92%;
+  box-shadow: 0 20px 40px -8px rgba(0, 0, 0, 0.15);
+  animation: donezoModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes donezoModalIn {
+  from { opacity: 0; transform: scale(0.96) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.donezo-quick-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.donezo-action-tile {
+  background: #f8fafc;
+  border: 1px solid var(--donezo-border);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+
+.donezo-action-tile:hover {
+  background: #ffffff;
+  border-color: var(--donezo-forest);
+  box-shadow: 0 4px 16px rgba(14, 56, 44, 0.08);
+  transform: translateY(-2px);
+}
+
+.donezo-action-tile-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.donezo-action-tile-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--donezo-text-main);
+}
+
+.donezo-action-tile-desc {
+  font-size: 0.72rem;
+  color: var(--donezo-text-muted);
+  line-height: 1.35;
+}
+
+/* Alerts / Notification Drawer */
+.donezo-alerts-drawer {
+  position: absolute;
+  top: 72px;
+  right: 36px;
+  width: 380px;
+  background: #ffffff;
+  border: 1px solid var(--donezo-border);
+  border-radius: var(--donezo-radius-lg);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
+  z-index: 1000;
+  padding: 18px 20px;
+  animation: donezoModalIn 0.2s ease;
+}
+
+.donezo-alert-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--donezo-border);
+  font-size: 0.8rem;
+}
+
+.donezo-alert-item:last-child {
+  border-bottom: none;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1200px) {
+  .donezo-metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .donezo-grid-3col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .donezo-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+  .donezo-topbar {
+    padding: 16px 20px 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .donezo-search-box {
+    width: 100%;
+  }
+  .donezo-dash-wrapper {
+    padding: 12px 20px 24px;
+  }
+  .donezo-dash-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}
+
+/* ================================================================
+   BHIS SYSTEM ADMIN DASHBOARD — Infrastructure & User Presence
+   ================================================================ */
+
+.admin-dash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.admin-dash-title-block h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--med-forest, #0e382c);
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.admin-dash-title-block p {
+  font-size: 0.85rem;
+  color: var(--med-text-muted, #5a7369);
+  margin: 0;
+}
+
+.admin-shield-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  margin-bottom: 6px;
+}
+
+.admin-view-switcher {
+  display: inline-flex;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.admin-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.admin-view-btn.active {
+  background: #ffffff;
+  color: var(--med-forest, #0e382c);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+}
+
+.admin-telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1024px) {
+  .admin-telemetry-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-telemetry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-telemetry-card {
+  background: #ffffff;
+  border: 1px solid var(--med-card-border, #e2e8f0);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 16px rgba(14, 56, 44, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-telemetry-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(14, 56, 44, 0.08);
+}
+
+.admin-telemetry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.admin-telemetry-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
+.admin-telemetry-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--med-text-muted, #5a7369);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.admin-telemetry-val {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--med-text-main, #142820);
+  margin-bottom: 4px;
+}
+
+.admin-telemetry-sub {
+  font-size: 0.75rem;
+  color: var(--med-text-muted, #5a7369);
+}
+
+.admin-service-strip {
+  background: #ffffff;
+  border: 1px solid var(--med-card-border, #e2e8f0);
+  border-radius: 16px;
+  padding: 14px 20px;
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  box-shadow: 0 4px 16px rgba(14, 56, 44, 0.03);
+}
+
+.admin-services-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.admin-service-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--med-text-main, #142820);
+}
+
+.admin-service-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-service-pill.active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.admin-service-pill.disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  display: inline-block;
+  box-shadow: 0 0 0 rgba(16, 185, 129, 0.4);
+  animation: pulseLive 2s infinite;
+}
+
+@keyframes pulseLive {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.admin-presence-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 992px) {
+  .admin-presence-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-card-presence {
+  background: #ffffff;
+  border: 1px solid var(--med-card-border, #e2e8f0);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 4px 16px rgba(14, 56, 44, 0.04);
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-presence-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-presence-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--med-text-main, #142820);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.admin-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.admin-user-row.is-online {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.admin-user-row:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.admin-user-row.is-online:hover {
+  background: #ffffff;
+  border-color: #86efac;
+}
+
+.admin-user-info-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-user-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.admin-user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.avatar-online-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  background: #10b981;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+}
+
+.admin-user-text {
+  min-width: 0;
+}
+
+.admin-user-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-user-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.user-status-online {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #15803d;
+  background: #dcfce7;
+  border: 1px solid #bbf7d0;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.user-status-offline {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-audit-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.admin-audit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+
+.admin-audit-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+.admin-audit-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-audit-title {
+  color: #1e293b;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+
+.admin-audit-time {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.admin-clinical-strip {
+  background: #ffffff;
+  border: 1px solid var(--med-card-border, #e2e8f0);
+  border-radius: 18px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 16px rgba(14, 56, 44, 0.04);
+}
+
+.admin-clinical-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+@media (max-width: 992px) {
+  .admin-clinical-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-clinical-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-clinical-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.admin-clinical-box:hover {
+  background: #ffffff;
+  border-color: var(--med-forest, #0e382c);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(14, 56, 44, 0.08);
+}

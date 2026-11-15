@@ -11,14 +11,21 @@ const userSchema = new mongoose.Schema({
   contact:            { type: String, default: '' },
   status:             { type: String, default: 'Active', enum: ['Active', 'Archived'] },
   lastLogin:          { type: Date, default: null },
+  lastActive:         { type: Date, default: null },
+  isOnline:           { type: Boolean, default: false },
   profilePhoto:       { type: String, default: null },  // base64 data URL or null
   mustChangePassword: { type: Boolean, default: false }, // force change on next login
+  isFirstLogin:       { type: Boolean, default: false },
+  isOtpVerified:      { type: Boolean, default: false },
+  isGoogleVerified:   { type: Boolean, default: false },
+  googleId:           { type: String, default: null },
+  googleEmail:        { type: String, default: null, trim: true, lowercase: true },
 }, { timestamps: true });
 
 // Hash password before saving
 userSchema.pre('save', async function (next) {
   if (!this.isModified('passwordHash')) return next();
-  this.passwordHash = await bcrypt.hash(this.passwordHash, 4);
+  this.passwordHash = await bcrypt.hash(this.passwordHash, 10);
   next();
 });
 

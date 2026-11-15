@@ -8,7 +8,7 @@ const auditLogSchema = new mongoose.Schema({
   action:   {
     type: String,
     required: true,
-    enum: ['login', 'logout', 'create', 'update', 'delete', 'view', 'export', 'archive', 'restore', 'reset_password', 'upload'],
+    enum: ['login', 'logout', 'create', 'update', 'edit', 'delete', 'view', 'export', 'archive', 'restore', 'reset_password', 'upload'],
   },
   target:   { type: String, required: true },    // e.g. "User: maria", "Prenatal: Liza Fernandez"
   details:  { type: String, default: '' },        // optional extra info

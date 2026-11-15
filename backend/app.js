@@ -1,0 +1,84 @@
+'use strict';
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+require('dotenv').config();
+
+const express = require('express');
+const cors = require('cors');
+
+const { apiRouter } = require('./routers');
+const { errorHandler, securityHeaders } = require('./middleware');
+
+const app = express();
+
+// ── Global Security & Utility Middleware ───────────────────────
+app.use(securityHeaders);
+
+// Restrict CORS with credentials support
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5001',
+  'http://127.0.0.1:5001',
+  process.env.APP_URL,
+].filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+    return callback(new Error('Blocked by CORS policy'));
+  },
+  credentials: true,
+}));
+
+app.use(express.json({ limit: '2mb' })); // Standard API payload limit (scoped 25mb allowed on /api/reports)
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Debug request logging
+app.use((req, res, next) => {
+  console.log(`[API REQ] ${req.method} ${req.url}`);
+  next();
+});
+
+// ── Root API Info & Health Check ──────────────────────────────
+app.get('/', (req, res) => {
+  res.json({
+    status: 'online',
+    system: 'Barangay Health Information System (BHIS) REST API',
+    endpoints: {
+      auth: '/api/auth',
+      users: '/api/users',
+      prenatal: '/api/prenatal',
+      children: '/api/children',
+      vaccines: '/api/vaccines',
+      reports: '/api/reports',
+      settings: '/api/settings',
+      audit: '/api/audit',
+    },
+  });
+});
+
+// ── Mount API Routers ─────────────────────────────────────────
+app.use('/api', apiRouter);
+
+// ── 404 Handler for Unmatched API Routes ──────────────────────
+app.use('*', (req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+
+// ── Global Error Handler ──────────────────────────────────────
+app.use(errorHandler);
+
+// If run directly (e.g., `node app.js`), connect DB and listen
+if (require.main === module) {
+  const connectDB = require('./config/db');
+  connectDB();
+  const PORT = process.env.API_PORT || process.env.PORT || 5001;
+  app.listen(PORT, () => {
+    console.log(`🚀 BHIS REST API running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

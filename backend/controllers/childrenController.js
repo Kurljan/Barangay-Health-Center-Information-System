@@ -1,0 +1,366 @@
+'use strict';
+const Child = require('../models/Child');
+const { createAuditLog } = require('../middleware/audit');
+const { escapeRegex } = require('../utils/regexHelper');
+const { syncChildVaccineScheduleToGoogle } = require('../utils/googleCalendar');
+const { triggerAutoDriveBackup } = require('../utils/googleDrive');
+
+/**
+ * Get all child immunization records with filters and pagination
+ * GET /api/children
+ */
+async function getChildren(req, res) {
+  try {
+    const { search = '', page = 1, limit = 20, archived = 'false' } = req.query;
+    const filter = archived === 'true' ? { archived: true } : { archived: { $ne: true } };
+    if (search && search.trim()) {
+      const safePattern = escapeRegex(search.trim());
+      const re = new RegExp(safePattern, 'i');
+      filter.$or = [
+        { name: re },
+        { firstName: re },
+        { lastName: re },
+        { middleName: re },
+        { motherName: re },
+        { address: re },
+        { purok: re }
+      ];
+    }
+
+    const [total, records] = await Promise.all([
+      Child.countDocuments(filter),
+      Child.find(filter)
+        .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean()
+    ]);
+
+    res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Get single child record by ID
+ * GET /api/children/:id
+ */
+async function getChildById(req, res) {
+  try {
+    const record = await Child.findById(req.params.id)
+      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
+    if (!record) return res.status(404).json({ error: 'Record not found.' });
+    res.json({ record });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Register child for immunization tracking
+ * POST /api/children
+ */
+async function createChild(req, res) {
+  try {
+    const data = { ...req.body, createdBy: req.user.username };
+    if (!data.motherId || data.motherId === '' || data.motherId === 'null') {
+      data.motherId = null;
+    }
+    if (data.firstName || data.lastName) {
+      const parts = [data.firstName, data.middleName, data.lastName, data.suffix].filter(Boolean);
+      data.name = parts.join(' ').replace(/\s+/g, ' ').trim() || data.name;
+    }
+    const record = await Child.create(data);
+
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'create',
+      target: `Child: ${record.name}`,
+      details: 'Registered child for immunization tracking',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.status(201).json({ record });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Update child details
+ * PUT /api/children/:id
+ */
+async function updateChild(req, res) {
+  try {
+    const updateData = { ...req.body };
+    if (!updateData.motherId || updateData.motherId === '' || updateData.motherId === 'null') {
+      updateData.motherId = null;
+    }
+    if (updateData.firstName || updateData.lastName) {
+      const parts = [updateData.firstName, updateData.middleName, updateData.lastName, updateData.suffix].filter(Boolean);
+      updateData.name = parts.join(' ').replace(/\s+/g, ' ').trim() || updateData.name;
+    }
+    const record = await Child.findByIdAndUpdate(req.params.id, updateData, {
+      new: true,
+      runValidators: true,
+    }).populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
+    if (!record) return res.status(404).json({ error: 'Record not found.' });
+
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'update',
+      target: `Child: ${record.name}`,
+      details: 'Updated child details',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Delete child immunization record
+ * DELETE /api/children/:id
+ */
+async function deleteChild(req, res) {
+  try {
+    const record = await Child.findByIdAndDelete(req.params.id);
+    if (!record) return res.status(404).json({ error: 'Record not found.' });
+
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'delete',
+      target: `Child: ${record.name}`,
+      details: 'Deleted child immunization record',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ message: 'Record deleted.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Sync entire vaccine log array for child
+ * PUT /api/children/:id/vaccines
+ */
+async function syncVaccines(req, res) {
+  try {
+    const record = await Child.findByIdAndUpdate(
+      req.params.id,
+      { vaccines: req.body.vaccines },
+      { new: true }
+    );
+    if (!record) return res.status(404).json({ error: 'Child not found.' });
+
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'update',
+      target: `Child Vaccines: ${record.name}`,
+      details: 'Updated immunization record',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Schedule or update vaccine appointment dose
+ * POST /api/children/:id/schedule
+ */
+async function addOrUpdateSchedule(req, res) {
+  try {
+    const { vaccineId, dose, date, scheduledTime, venue, givenBy, remarks, status = 'Scheduled' } = req.body;
+    if (!vaccineId || dose == null || !date) {
+      return res.status(400).json({ error: 'Vaccine, dose number, and scheduled appointment date are required.' });
+    }
+
+    const child = await Child.findById(req.params.id);
+    if (!child) return res.status(404).json({ error: 'Child not found.' });
+
+    const idx = child.vaccines.findIndex(v =>
+      (v.vaccineId === vaccineId || String(v.vaccineId).toLowerCase() === String(vaccineId).toLowerCase()) &&
+      Number(v.dose) === Number(dose)
+    );
+
+    const scheduleItem = {
+      vaccineId: String(vaccineId),
+      dose: Number(dose),
+      date: String(date),
+      status: status || 'Scheduled',
+      scheduledTime: scheduledTime || '',
+      venue: venue || 'Barangay Health Center',
+      givenBy: givenBy || '',
+      remarks: remarks || '',
+      lotNumber: req.body.lotNumber || '',
+      site: req.body.site || ''
+    };
+
+    let actionLabel = 'Scheduled';
+    if (idx > -1) {
+      // Update existing dose
+      actionLabel = 'Updated schedule for';
+      child.vaccines[idx].date = scheduleItem.date;
+      child.vaccines[idx].status = scheduleItem.status;
+      child.vaccines[idx].scheduledTime = scheduleItem.scheduledTime;
+      child.vaccines[idx].venue = scheduleItem.venue;
+      if (givenBy) child.vaccines[idx].givenBy = scheduleItem.givenBy;
+      if (remarks !== undefined) child.vaccines[idx].remarks = scheduleItem.remarks;
+      if (scheduleItem.lotNumber) child.vaccines[idx].lotNumber = scheduleItem.lotNumber;
+      if (scheduleItem.site) child.vaccines[idx].site = scheduleItem.site;
+    } else {
+      child.vaccines.push(scheduleItem);
+    }
+
+    await child.save();
+
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: idx > -1 ? 'update' : 'create',
+      target: `Child Schedule: ${child.name}`,
+      details: `${actionLabel} vaccine ${vaccineId} Dose ${dose} on ${date}`,
+    });
+
+    // Auto-sync to Google Calendar & Google Tasks when a child vaccine dose is scheduled
+    let calendarSync = null;
+    if (scheduleItem.status === 'Scheduled' && scheduleItem.date) {
+      try {
+        calendarSync = await syncChildVaccineScheduleToGoogle(child, scheduleItem);
+      } catch (e) {
+        console.warn('[Google Calendar] Child vaccine schedule sync warning:', e.message);
+      }
+    }
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record: child, calendarSync });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Cancel a vaccine appointment schedule
+ * DELETE /api/children/:id/schedule/:vaccineId/:dose
+ */
+async function cancelSchedule(req, res) {
+  try {
+    const { id, vaccineId, dose } = req.params;
+    const child = await Child.findById(id);
+    if (!child) return res.status(404).json({ error: 'Child not found.' });
+
+    const initialLen = child.vaccines.length;
+    child.vaccines = child.vaccines.filter(v =>
+      !(
+        (v.vaccineId === vaccineId || String(v.vaccineId).toLowerCase() === String(vaccineId).toLowerCase()) &&
+        Number(v.dose) === Number(dose) &&
+        v.status === 'Scheduled'
+      )
+    );
+
+    if (child.vaccines.length !== initialLen) {
+      await child.save();
+      await createAuditLog({
+        userId: req.user._id,
+        username: req.user.username,
+        role: req.user.role,
+        action: 'delete',
+        target: `Child Schedule: ${child.name}`,
+        details: `Cancelled vaccine schedule for ${vaccineId} Dose ${dose}`,
+      });
+    }
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record: child, message: 'Schedule cancelled successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Archive child record
+ * PUT /api/children/:id/archive
+ */
+async function archiveChild(req, res) {
+  try {
+    const record = await Child.findByIdAndUpdate(
+      req.params.id,
+      { archived: true },
+      { new: true }
+    );
+    if (!record) return res.status(404).json({ error: 'Child record not found.' });
+
+    createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'archive',
+      target: `Child: ${record.name}`,
+      details: 'Archived child immunization record',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record, message: 'Child record archived successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+/**
+ * Restore archived child record
+ * PUT /api/children/:id/restore
+ */
+async function restoreChild(req, res) {
+  try {
+    const record = await Child.findByIdAndUpdate(
+      req.params.id,
+      { archived: false },
+      { new: true }
+    );
+    if (!record) return res.status(404).json({ error: 'Child record not found.' });
+
+    createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'restore',
+      target: `Child: ${record.name}`,
+      details: 'Restored child immunization record back to active registry',
+    });
+
+    triggerAutoDriveBackup(req.user);
+    res.json({ record, message: 'Child record restored successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+module.exports = {
+  getChildren,
+  getChildById,
+  createChild,
+  updateChild,
+  deleteChild,
+  syncVaccines,
+  addOrUpdateSchedule,
+  cancelSchedule,
+  archiveChild,
+  restoreChild,
+};

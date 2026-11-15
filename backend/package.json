@@ -5,7 +5,10 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "api": "node server.js --api-only",
+    "client": "node server.js --frontend-only",
+    "frontend": "node server.js --frontend-only"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
