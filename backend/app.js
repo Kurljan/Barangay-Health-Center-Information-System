@@ -21,6 +21,7 @@ const allowedOrigins = [
   'http://localhost:5001',
   'http://127.0.0.1:5001',
   process.env.APP_URL,
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
 ].filter(Boolean);
 
 app.use(cors({

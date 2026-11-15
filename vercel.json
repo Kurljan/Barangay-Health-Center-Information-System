@@ -1,0 +1,35 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/staff",
+      "destination": "/staff.html"
+    },
+    {
+      "source": "/staff/",
+      "destination": "/staff.html"
+    },
+    {
+      "source": "/staff/index.html",
+      "destination": "/staff.html"
+    },
+    {
+      "source": "/staff/login",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/((?!api/|assets/|bootstrap-5\\.3\\.8-dist/|css/|design-style/|js/|team/|app\\.css|app\\.js|app\\.html|chart\\.min\\.js|index\\.html|manifest\\.json|staff\\.html|sw\\.js).*)",
+      "destination": "/app.html"
+    }
+  ]
+}

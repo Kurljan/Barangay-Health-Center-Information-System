@@ -62,6 +62,14 @@ const HARDCODED_API_DEFAULTS = {
  * Writes a map of KEY -> value directly into backend/.env and process.env
  */
 function writeEnvVars(envMap) {
+  for (const [key, val] of Object.entries(envMap)) {
+    if (val === undefined || val === null) continue;
+    process.env[key] = String(val);
+  }
+
+  // Vercel serverless filesystem is read-only; skip writing .env on disk in Vercel
+  if (process.env.VERCEL) return;
+
   const envPath = path.join(__dirname, '..', '.env');
   if (!fs.existsSync(envPath)) return;
   let content = fs.readFileSync(envPath, 'utf8');
@@ -75,7 +83,6 @@ function writeEnvVars(envMap) {
     } else {
       content += `\n${key}=${strVal}`;
     }
-    process.env[key] = strVal;
   }
 
   fs.writeFileSync(envPath, content, 'utf8');
