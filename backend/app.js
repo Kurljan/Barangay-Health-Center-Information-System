@@ -48,6 +48,28 @@ app.use(cors({
 app.use(express.json({ limit: '2mb' })); // Standard API payload limit (scoped 25mb allowed on /api/reports)
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
+// Ensure MongoDB is connected (serverless-safe; no-op when already connected)
+let dbConnPromise = null;
+app.use(async (req, res, next) => {
+  try {
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState === 1) return next();
+    if (!process.env.MONGO_URI) {
+      return res.status(500).json({ error: 'MONGO_URI environment variable is not configured.' });
+    }
+    if (!dbConnPromise) {
+      dbConnPromise = mongoose
+        .connect(process.env.MONGO_URI, { maxPoolSize: 10, serverSelectionTimeoutMS: 8000, connectTimeoutMS: 8000 })
+        .catch((err) => { dbConnPromise = null; throw err; });
+    }
+    await dbConnPromise;
+    return next();
+  } catch (err) {
+    console.error('DB connection failed:', err.message);
+    return res.status(500).json({ error: 'Database connection failed: ' + err.message });
+  }
+});
+
 // Debug request logging
 app.use((req, res, next) => {
   console.log(`[API REQ] ${req.method} ${req.url}`);
