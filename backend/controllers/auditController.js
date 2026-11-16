@@ -1,5 +1,6 @@
 'use strict';
 const AuditLog = require('../models/AuditLog');
+const User = require('../models/User');
 const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 
@@ -31,13 +32,14 @@ async function getAuditLogs(req, res) {
       }
     }
 
-    const [total, logs, summaryFacet] = await Promise.all([
+    const [total, rawLogs, usersList, summaryFacet] = await Promise.all([
       AuditLog.countDocuments(filter),
       AuditLog.find(filter)
         .sort({ timestamp: -1 })
         .skip((page - 1) * limit)
         .limit(Number(limit))
         .lean(),
+      User.find({}).select('_id username name').lean().catch(() => []),
       AuditLog.aggregate([
         {
           $group: {
@@ -56,6 +58,20 @@ async function getAuditLogs(req, res) {
         }
       ]).catch(() => [])
     ]);
+
+    const nameById = new Map();
+    const nameByUsername = new Map();
+    (usersList || []).forEach(u => {
+      if (u._id && u.name) nameById.set(String(u._id), u.name);
+      if (u.username && u.name) nameByUsername.set(String(u.username).toLowerCase(), u.name);
+    });
+    const logs = (rawLogs || []).map(l => ({
+      ...l,
+      userFullName:
+        (l.userId && nameById.get(String(l.userId))) ||
+        (l.username && nameByUsername.get(String(l.username).toLowerCase())) ||
+        '',
+    }));
 
     const summary = (summaryFacet && summaryFacet[0]) || {
       totalAll: total,
@@ -155,13 +171,14 @@ async function getMyActivityLogs(req, res) {
 
     const filter = clauses.length === 1 ? ownerScope : { $and: clauses };
 
-    const [total, logs, summaryFacet] = await Promise.all([
+    const [total, rawLogs, usersList, summaryFacet] = await Promise.all([
       AuditLog.countDocuments(filter),
       AuditLog.find(filter)
         .sort({ timestamp: -1 })
         .skip((page - 1) * limit)
         .limit(Number(limit))
         .lean(),
+      User.find({}).select('_id username name').lean().catch(() => []),
       AuditLog.aggregate([
         { $match: ownerScope },
         {
@@ -181,6 +198,20 @@ async function getMyActivityLogs(req, res) {
         }
       ]).catch(() => [])
     ]);
+
+    const nameById = new Map();
+    const nameByUsername = new Map();
+    (usersList || []).forEach(u => {
+      if (u._id && u.name) nameById.set(String(u._id), u.name);
+      if (u.username && u.name) nameByUsername.set(String(u.username).toLowerCase(), u.name);
+    });
+    const logs = (rawLogs || []).map(l => ({
+      ...l,
+      userFullName:
+        (l.userId && nameById.get(String(l.userId))) ||
+        (l.username && nameByUsername.get(String(l.username).toLowerCase())) ||
+        '',
+    }));
 
     const summary = (summaryFacet && summaryFacet[0]) || {
       totalAll: total,

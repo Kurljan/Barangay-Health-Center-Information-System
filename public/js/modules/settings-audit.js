@@ -238,7 +238,7 @@ Object.assign(window.Pages, {
           <td>
             <span style="font-weight:700;color:#0f172a;font-size:0.86rem;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
               @${esc(l.username)}
-            </span>
+            </span>${l.userFullName ? `<span style="font-size:0.8rem;color:#475569;font-weight:500;margin-left:6px;">— ${esc(l.userFullName)}</span>` : ''}
           </td>
           <td>
             <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;font-size:0.74rem;font-weight:600;background:${userTheme.bg};color:${userTheme.text};border:1px solid ${userTheme.border};">
