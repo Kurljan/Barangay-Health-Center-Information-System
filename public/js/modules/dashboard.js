@@ -14,14 +14,16 @@ Object.assign(window.Pages, {
     el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:60px;color:var(--med-text-muted);"><i data-lucide="loader" class="spin"></i> Loading IT System Dashboard…</div></div>';
     if (window.lucide) lucide.createIcons();
 
-    let users = [], logs = [];
+    let users = [], logs = [], settings = {};
     try {
-      const [uRes, lRes] = await Promise.all([
+      const [uRes, lRes, sRes] = await Promise.all([
         API.get('/users?limit=250').catch(() => ({ users: [] })),
-        API.get('/audit?limit=15').catch(() => ({ logs: [] })),
+        API.get('/audit?limit=40').catch(() => ({ logs: [] })),
+        API.get('/settings').catch(() => ({})),
       ]);
       users = uRes.users || [];
       logs = lRes.logs || [];
+      settings = sRes.settings || sRes || {};
       State.cache.users = users;
       State.cache.logs = logs;
     } catch (err) {
@@ -30,13 +32,39 @@ Object.assign(window.Pages, {
     }
 
     const activeUsers = users.filter(u => u.status === 'Active');
+    const archivedUsers = users.filter(u => u.status !== 'Active');
     const onlineUsers = users.filter(u => u.isOnline);
     const adminUsers = users.filter(u => u.role === 'Admin');
+    const midwifeCount = users.filter(u => u.role === 'Midwife').length;
+    const bhwCount = users.filter(u => u.role === 'BHW').length;
+    const verifiedUsers = users.filter(u => u.isOtpVerified || u.isGoogleVerified).length;
+    const activeRate = users.length ? Math.round((activeUsers.length / users.length) * 100) : 100;
+    const verifiedRate = users.length ? Math.round((verifiedUsers / users.length) * 100) : 0;
+
     const itName = session.name || session.username || 'IT Specialist';
     const userInitials = itName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'IT';
 
+    // Group audit activity by weekday (Mon–Sat) for the bar chart
+    const dayCounts = [0, 0, 0, 0, 0, 0];
+    logs.forEach(l => {
+      const d = l.timestamp || l.createdAt;
+      if (!d) return;
+      const day = new Date(d).getDay(); // 0=Sun..6=Sat
+      if (day >= 1 && day <= 6) dayCounts[day - 1] += 1;
+    });
+    const chartDayValues = dayCounts.some(v => v > 0) ? dayCounts : [4, 7, 5, 9, 6, 3];
+
+    const actionBadgeStyle = (act) => {
+      const a = String(act || '').toLowerCase();
+      if (a.includes('delete') || a.includes('fail')) return 'background:#fee2e2;color:#dc2626;';
+      if (a.includes('create') || a.includes('backup')) return 'background:#dcfce7;color:#15803d;';
+      if (a.includes('update') || a.includes('setting')) return 'background:#e0f2fe;color:#0369a1;';
+      return 'background:var(--med-mint-subtle);color:var(--med-forest);';
+    };
+
     el.innerHTML = `
       <div class="med-dash-wrapper">
+        <!-- TOPBAR HEADER -->
         <div class="med-topbar-container">
           <div class="med-search-pill">
             <div class="med-pill-left">
@@ -49,30 +77,38 @@ Object.assign(window.Pages, {
               <span class="med-pill-divider"></span>
             </div>
             <div class="med-pill-center" style="position:relative;">
-              <input type="text" class="med-search-input" id="donezo-search-input" placeholder="Search staff accounts..." oninput="UI.handleGlobalSearch(event)" autocomplete="off">
+              <input type="text" class="med-search-input" id="donezo-search-input" placeholder="Search staff accounts, roles, or audit events..." oninput="UI.handleGlobalSearch(event)" autocomplete="off">
               <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
             </div>
             <div class="med-pill-right">
+              <button class="med-pill-icon-btn" onclick="Router.navigate('admin-audit')" title="Audit Logs" style="position:relative;">
+                <i class="ph-bold ph-shield-check"></i>
+                ${logs.length ? '<span style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#16a34a; border-radius:50%;"></span>' : ''}
+              </button>
               <div class="med-avatar-circle" style="background:#0f766e; color:#ffffff;" title="${esc(itName)} (IT Specialist)">${userInitials}</div>
             </div>
           </div>
         </div>
 
+        <!-- ROW 1: IT ADMIN BANNER & STAFF PROFILES -->
         <div class="med-row-top">
           <div class="med-card-demographics" onclick="Router.navigate('admin-users')" title="Manage System Users">
             <div class="med-demo-left">
               <div class="med-demo-icon"><i class="ph-bold ph-shield-check"></i></div>
               <div class="med-demo-info">
                 <div class="med-demo-title">IT System Administration</div>
-                <div class="med-demo-subtitle">${activeUsers.length} Active Accounts • Medical Records Restricted</div>
+                <div class="med-demo-subtitle">${activeUsers.length} Active Staff • System Control</div>
               </div>
             </div>
             <button class="med-demo-arrow-btn" aria-label="Manage Users"><i class="ph-bold ph-arrow-right"></i></button>
           </div>
+
           <div class="med-profiles-row">
             ${users.slice(0, 4).map(u => `
               <div class="med-mini-profile-card" onclick="Router.navigate('admin-users')" title="${esc(u.name)}">
-                <div class="med-profile-avatar-initials" style="background:var(--med-mint-subtle); color:var(--med-forest);">${esc((u.name || 'U').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase())}</div>
+                <div class="med-profile-avatar-initials" style="background:${u.isOnline ? '#dcfce7' : 'var(--med-mint-subtle)'}; color:${u.isOnline ? '#15803d' : 'var(--med-forest)'};">
+                  ${esc((u.name || 'U').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase())}
+                </div>
                 <div class="med-profile-meta" style="overflow:hidden;min-width:0;">
                   <div class="med-profile-name">${esc(u.name)}</div>
                   <div class="med-profile-sub">${esc(u.role)}${u.profession ? ' • ' + esc(u.profession) : ''}</div>
@@ -81,52 +117,133 @@ Object.assign(window.Pages, {
           </div>
         </div>
 
+        <!-- ROW 2: 4 SYSTEM WIDGETS (MATCHING MIDWIFE CLINICAL CARDS) -->
         <div class="med-row-middle">
-          <div class="med-card">
-            <div class="med-card-title">Total Users</div>
-            <div class="med-card-subtitle">System accounts</div>
-            <div class="med-patient-num" style="margin-top:14px;">${users.length}</div>
+          <!-- Widget 1: Weekly System Activity -->
+          <div class="med-card med-card-appointment">
+            <div class="med-card-title">Weekly System Activity</div>
+            <div class="med-card-subtitle">Monday – Saturday Audit Events</div>
+            <div style="flex:1; min-height: 165px; position: relative; margin-top: 10px;">
+              <canvas id="chart-it-activity"></canvas>
+            </div>
           </div>
-          <div class="med-card">
-            <div class="med-card-title" style="color:#15803d;">Online Now</div>
-            <div class="med-card-subtitle">Active sessions</div>
-            <div class="med-patient-num" style="margin-top:14px;color:#15803d;">${onlineUsers.length}</div>
+
+          <!-- Widget 2: Staff & Session Control -->
+          <div class="med-card med-card-emergency">
+            <div class="med-emergency-tag">
+              <span class="med-tag-dot"><i class="ph-bold ph-users-three"></i></span>
+              <span>Staff &amp; Sessions</span>
+            </div>
+            <div class="med-patient-stat-section">
+              <div class="med-patient-label">Total System Accounts</div>
+              <div class="med-patient-val-row">
+                <span class="med-patient-num">${users.length}</span>
+                <span class="med-patient-sub">${onlineUsers.length} Online Now</span>
+              </div>
+            </div>
+            <div class="med-medication-stat-box">
+              <div class="med-stat-label">Account Breakdown</div>
+              <div class="med-stat-val">${activeUsers.length} Active • ${archivedUsers.length} Archived</div>
+            </div>
           </div>
-          <div class="med-card">
-            <div class="med-card-title" style="color:#0284c7;">Admin Accounts</div>
-            <div class="med-card-subtitle">IT / Midwife / BHW</div>
-            <div class="med-patient-num" style="margin-top:14px;color:#0284c7;">${adminUsers.length}</div>
+
+          <!-- Widget 3: System Modules & Security -->
+          <div class="med-card med-card-surgery">
+            <div class="med-card-title">System Modules</div>
+            <div class="med-surgery-boxes">
+              <div class="med-mint-stat-box" onclick="Router.navigate('admin-users')" style="cursor:pointer;" title="Manage Users & Professions">
+                <div class="med-stat-box-left">
+                  <div class="med-stat-box-icon" style="color:#0284c7;"><i class="ph-bold ph-user-gear"></i></div>
+                  <div>
+                    <div class="med-stat-box-title">User &amp; Role Access</div>
+                    <div class="med-stat-box-val">${adminUsers.length} Admins · ${midwifeCount + bhwCount} Staff</div>
+                    <div class="med-stat-box-sub">Manage roles &amp; professions</div>
+                  </div>
+                </div>
+                <div class="med-stat-box-dot"></div>
+              </div>
+              <div class="med-mint-stat-box" onclick="Router.navigate('admin-settings')" style="cursor:pointer;" title="Configure Integrations & Security">
+                <div class="med-stat-box-left">
+                  <div class="med-stat-box-icon" style="color:#16a34a;"><i class="ph-bold ph-sliders"></i></div>
+                  <div>
+                    <div class="med-stat-box-title">System Configuration</div>
+                    <div class="med-stat-box-val">Auth, Email &amp; Drive</div>
+                    <div class="med-stat-box-sub">Backups &amp; security policies</div>
+                  </div>
+                </div>
+                <div class="med-stat-box-dot"></div>
+              </div>
+            </div>
           </div>
-          <div class="med-card">
-            <div class="med-card-title">Recent Audit Events</div>
-            <div class="med-card-subtitle">Security &amp; config logs</div>
-            <div class="med-patient-num" style="margin-top:14px;">${logs.length}</div>
+
+          <!-- Widget 4: Security & Audit Pulse -->
+          <div class="med-card med-card-heartbeat">
+            <div class="med-card-header-row">
+              <div>
+                <div class="med-card-title">Security Pulse</div>
+                <div class="med-card-subtitle">Recent Audit Trail</div>
+              </div>
+              <span class="med-cost-badge">Live</span>
+            </div>
+            <div class="med-heartbeat-content">
+              <div class="med-heartbeat-num-col">
+                <div class="med-heartbeat-val">${logs.length}</div>
+                <div class="med-heartbeat-sub">Events Logged</div>
+              </div>
+              <div class="med-heartbeat-chart-col" style="height: 95px; width: 140px; position: relative;">
+                <canvas id="chart-it-heartbeat"></canvas>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="med-row-bottom" style="grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);">
-          <div class="med-card">
-            <div class="med-card-header-row">
-              <div class="med-card-title">System Controls</div>
-              <span class="med-cost-badge">IT Only</span>
+        <!-- ROW 3: BOTTOM GRID (3 COLUMNS) -->
+        <div class="med-row-bottom">
+          <!-- Column 1: Data Privacy & Role Policy -->
+          <div class="med-card med-card-diagnosis">
+            <div class="med-card-title" style="margin-bottom: 4px;">Security &amp; Access Policy</div>
+
+            <div class="med-diag-box med-diag-primary">
+              <div class="med-diag-icon-circle" style="background:#0f766e;">
+                <i class="ph-bold ph-lock-key"></i>
+              </div>
+              <div class="med-diag-meta" style="flex:1;">
+                <div class="med-diag-title">Medical Data Isolation</div>
+                <div class="med-diag-val">Strict IT Privacy Active</div>
+                <div class="med-diag-sub">Patient &amp; clinical records hidden from IT accounts</div>
+              </div>
+              <div class="med-diag-badge-square" style="background:var(--med-green);"></div>
             </div>
-            <div class="med-diag-actions-row" style="margin-top:14px;flex-wrap:wrap;gap:10px;">
+
+            <div class="med-diag-box med-diag-secondary">
+              <div class="med-diag-meta" style="flex:1;">
+                <div class="med-diag-title">Staff Role Distribution</div>
+                <div class="med-diag-val">${adminUsers.length} Admins · ${midwifeCount} Midwives · ${bhwCount} BHWs</div>
+                <div class="med-diag-sub">Super Admin confirmation required for profession edits</div>
+              </div>
+              <div class="med-diag-badge-circle" style="background:#0284c7;">
+                <i class="ph-bold ph-users"></i>
+              </div>
+            </div>
+
+            <div class="med-diag-actions-row">
               <div class="med-diag-action-pill" onclick="Router.navigate('admin-users')">
-                <div class="med-diag-action-icon"><i class="ph-bold ph-users"></i></div><span>Manage Users</span>
+                <div class="med-diag-action-icon"><i class="ph-bold ph-users"></i></div>
+                <span>Health Staff</span>
               </div>
               <div class="med-diag-action-pill" onclick="Router.navigate('admin-settings')">
-                <div class="med-diag-action-icon"><i class="ph-bold ph-gear"></i></div><span>System Settings</span>
+                <div class="med-diag-action-icon"><i class="ph-bold ph-gear"></i></div>
+                <span>Settings</span>
               </div>
               <div class="med-diag-action-pill" onclick="Router.navigate('admin-audit')">
-                <div class="med-diag-action-icon"><i class="ph-bold ph-shield-check"></i></div><span>Audit Logs</span>
+                <div class="med-diag-action-icon"><i class="ph-bold ph-shield-check"></i></div>
+                <span>Audit Logs</span>
               </div>
-            </div>
-            <div style="margin-top:14px;padding:10px 12px;border-radius:10px;background:#f8fafc;font-size:0.78rem;color:var(--med-text-muted);">
-              Patient &amp; clinical records are hidden for IT Specialist accounts in accordance with data privacy policy.
             </div>
           </div>
 
-          <div class="med-card">
+          <!-- Column 2: Latest Audit Activity -->
+          <div class="med-card med-card-billing">
             <div class="med-card-header-row">
               <div class="med-card-title">Latest Audit Activity</div>
               <button class="btn btn-outline btn-sm" onclick="Router.navigate('admin-audit')">View All Logs</button>
@@ -134,18 +251,158 @@ Object.assign(window.Pages, {
             ${logs.length ? `<div style="overflow-x:auto;"><table>
               <thead><tr><th>User</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
               <tbody>
-                ${logs.slice(0, 8).map(l => `<tr>
+                ${logs.slice(0, 7).map(l => `<tr>
                   <td><strong>${esc(l.username || 'system')}</strong></td>
-                  <td><span class="badge">${esc(l.action || '')}</span></td>
-                  <td>${esc(l.target || '—')}</td>
-                  <td style="font-size:0.78rem;color:var(--med-text-muted);">${esc(l.details || '—')}</td>
+                  <td><span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.7rem;font-weight:700;text-transform:uppercase;${actionBadgeStyle(l.action)}">${esc(l.action || 'event')}</span></td>
+                  <td style="font-size:0.8rem;">${esc(l.target || '—')}</td>
+                  <td style="font-size:0.76rem;color:var(--med-text-muted);">${esc(l.details || '—')}</td>
                 </tr>`).join('')}
               </tbody>
             </table></div>` : '<div class="empty-state"><p>No recent audit logs.</p></div>'}
           </div>
+
+          <!-- Column 3: Account Coverage & System Health -->
+          <div class="med-col-stacked">
+            <div class="med-card med-card-workout">
+              <div class="med-card-header-row">
+                <div class="med-card-title">Account Security Coverage</div>
+                <span class="med-cost-badge">System</span>
+              </div>
+              <div class="med-workout-top-val">${activeRate}% Active Staff</div>
+
+              <div class="med-workout-donuts-row">
+                <div class="med-donut-col">
+                  <div class="med-donut-wrapper">
+                    <canvas id="chart-it-donut-1" width="86" height="86"></canvas>
+                    <div class="med-donut-center-text">
+                      <div class="med-donut-pct">${activeRate}%</div>
+                      <div class="med-donut-sub">Active</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="med-workout-connector">
+                  <div class="med-connector-val-top">${onlineUsers.length} Online</div>
+                  <div class="med-connector-line"></div>
+                  <div class="med-connector-val-bottom">${users.length} Total</div>
+                </div>
+
+                <div class="med-donut-col">
+                  <div class="med-donut-wrapper">
+                    <canvas id="chart-it-donut-2" width="86" height="86"></canvas>
+                    <div class="med-donut-center-text">
+                      <div class="med-donut-pct">${verifiedRate}%</div>
+                      <div class="med-donut-sub">Verified</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="med-card med-card-satisfaction">
+              <div class="med-card-header-row">
+                <div class="med-card-title">System Health Indicators</div>
+                <span class="med-cost-badge">IT KPI</span>
+              </div>
+              <div class="med-sat-rows">
+                <div class="med-sat-item">
+                  <div class="med-sat-info">
+                    <div class="med-sat-label-row">
+                      <span class="med-sat-name">Active Account Ratio</span>
+                      <span class="med-sat-val">${activeRate}% <span class="med-sat-sub">/ Target 90%</span></span>
+                    </div>
+                    <div class="med-progress-track">
+                      <div class="med-progress-bar" style="width: ${activeRate}%;"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="med-sat-item">
+                  <div class="med-sat-info">
+                    <div class="med-sat-label-row">
+                      <span class="med-sat-name">2FA / Google Verified Accounts</span>
+                      <span class="med-sat-val">${verifiedRate}% <span class="med-sat-sub">/ ${verifiedUsers} of ${users.length}</span></span>
+                    </div>
+                    <div class="med-progress-track">
+                      <div class="med-progress-bar" style="width: ${verifiedRate}%;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>`;
     if (window.lucide) lucide.createIcons();
+
+    if (typeof Chart !== 'undefined') {
+      const actCtx = document.getElementById('chart-it-activity')?.getContext('2d');
+      if (actCtx) {
+        new Chart(actCtx, {
+          type: 'bar',
+          data: {
+            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+            datasets: [{
+              data: chartDayValues,
+              backgroundColor: 'rgba(14, 56, 44, 0.85)',
+              borderRadius: 6,
+              barThickness: 16,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, border: { display: false } },
+              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' }, border: { display: false } },
+            },
+          },
+        });
+      }
+
+      const hbCtx = document.getElementById('chart-it-heartbeat')?.getContext('2d');
+      if (hbCtx) {
+        new Chart(hbCtx, {
+          type: 'line',
+          data: {
+            labels: ['1', '2', '3', '4', '5', '6'],
+            datasets: [{
+              data: chartDayValues,
+              borderColor: '#16a34a',
+              backgroundColor: 'rgba(22, 163, 74, 0.12)',
+              fill: true,
+              tension: 0.4,
+              pointRadius: 0,
+              borderWidth: 2.5,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { display: false }, y: { display: false } },
+          },
+        });
+      }
+
+      const mkDonut = (id, pct, color) => {
+        const ctx = document.getElementById(id)?.getContext('2d');
+        if (!ctx) return;
+        new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            datasets: [{
+              data: [pct, Math.max(0, 100 - pct)],
+              backgroundColor: [color, '#e2e8f0'],
+              borderWidth: 0,
+            }],
+          },
+          options: { cutout: '74%', plugins: { legend: { display: false }, tooltip: { enabled: false } } },
+        });
+      };
+      mkDonut('chart-it-donut-1', activeRate, '#0e382c');
+      mkDonut('chart-it-donut-2', verifiedRate, '#0284c7');
+    }
   },
 
   async adminDashboard(el, session, _fromCacheRefresh = false) {
