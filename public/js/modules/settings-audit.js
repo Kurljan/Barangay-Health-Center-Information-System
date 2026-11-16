@@ -3188,7 +3188,7 @@ Object.assign(window.Pages, {
               <tbody>
                 ${logs.map(l => `
                   <tr>
-                    <td style="white-space:nowrap;font-size:0.8rem;">${fmtDateTime(l.timestamp || l.createdAt)}</td>
+                    <td style="white-space:nowrap;font-size:0.8rem;">${fmtDT(l.timestamp || l.createdAt)}</td>
                     <td><span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.7rem;font-weight:700;text-transform:uppercase;${actionBadge(l.action)}">${esc(l.action || 'event')}</span></td>
                     <td style="font-size:0.84rem;font-weight:600;">${esc(l.target || '—')}</td>
                     <td style="font-size:0.8rem;color:var(--med-text-muted);">${esc(l.details || '—')}</td>
