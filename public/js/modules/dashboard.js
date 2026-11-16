@@ -2107,13 +2107,13 @@ Object.assign(window.Pages, {
   // BHW DASHBOARD
   // ──────────────────────────────────────────────────────────────
   async bhwDashboard(el, session) {
-    el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:40px;"><i data-lucide="loader"></i> Loading Dashboard…</div></div>';
+    el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:60px;color:var(--med-text-muted);"><i data-lucide="loader" class="spin"></i> Loading BHW Field Dashboard…</div></div>';
     if (window.lucide) lucide.createIcons();
 
     let children = [];
     try {
       const data = await API.get('/children?limit=1000');
-      children = (data.records || []).map(r => ({ ...r, id: String(r._id) }));
+      children = (data.records || []).filter(c => !c.archived).map(r => ({ ...r, id: String(r._id) }));
       State.cache.children = children;
     } catch (err) {
       el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error loading dashboard: ${esc(err.message)}</div></div>`;
@@ -2122,60 +2122,138 @@ Object.assign(window.Pages, {
 
     const overdueC = children.filter(c => Imm.isOverdue(c));
     const dueC = children.filter(c => Imm.scheduleRows(c).some(r => r.status === 'due'));
+    const ficC = children.filter(c => Imm.isFIC(c));
+    const bhwName = session.name || session.username || 'BHW';
+    const userInitials = bhwName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'BW';
+    const initialsOf = (n) => (n || 'C').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase();
+
+    // Overdue children grouped by purok for the field-visit planner
+    const byPurok = {};
+    overdueC.forEach(c => { const k = c.purok || 'Unassigned'; byPurok[k] = (byPurok[k] || 0) + 1; });
+    const purokRows = Object.entries(byPurok).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const maxPurok = purokRows.length ? purokRows[0][1] : 1;
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>Welcome back, ${esc(session.name)} 👋</h1>
-        <p>Here is your community health summary for today.</p>
-      </div>
-      <div class="page-content">
-        <div class="stats-grid">
-          <div class="stat-card teal">
-            <div class="stat-icon teal"><i data-lucide="users"></i></div>
-            <div class="stat-info"><div class="stat-value">${children.length}</div><div class="stat-label">Total Children Registered</div></div>
-          </div>
-          <div class="stat-card danger">
-            <div class="stat-icon danger"><i data-lucide="bell-ring"></i></div>
-            <div class="stat-info"><div class="stat-value">${overdueC.length}</div><div class="stat-label">Overdue Vaccines</div></div>
-          </div>
-          <div class="stat-card warning">
-            <div class="stat-icon warning"><i data-lucide="clock"></i></div>
-            <div class="stat-info"><div class="stat-value">${dueC.length}</div><div class="stat-label">Due Within 14 Days</div></div>
+      <div class="med-dash-wrapper">
+        <div class="med-topbar-container">
+          <div class="med-search-pill">
+            <div class="med-pill-left">
+              <div class="med-color-dots">
+                <span class="med-dot med-dot-green"></span>
+                <span class="med-dot med-dot-blue"></span>
+                <span class="med-dot med-dot-purple"></span>
+              </div>
+              <span class="med-pill-divider"></span>
+            </div>
+            <div class="med-pill-center" style="position:relative;">
+              <input type="text" class="med-search-input" id="donezo-search-input" placeholder="Search child, mother, or purok..." oninput="UI.handleGlobalSearch(event)" autocomplete="off">
+              <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
+            </div>
+            <div class="med-pill-right">
+              <button class="med-pill-icon-btn" onclick="Router.navigate('bhw-children')" title="Search Children" style="position:relative;">
+                <i class="ph-bold ph-bell"></i>
+                ${overdueC.length ? '<span style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
+              </button>
+              <div class="med-avatar-circle" style="background:#0284c7; color:#ffffff;" title="${esc(bhwName)} (BHW)">${userInitials}</div>
+            </div>
           </div>
         </div>
 
-        ${overdueC.length ? `
-          <div class="alert alert-danger">⚠️ <strong>${overdueC.length} child${overdueC.length > 1 ? 'ren' : ''}</strong> have overdue vaccines. Please notify their parents/guardians to visit the health center.</div>
-        ` : ''}
-
-        <div class="card">
-          <div class="section-header">
-            <span class="section-title">⚠️ Children with Overdue Vaccines</span>
-            <button class="btn btn-outline btn-sm" onclick="Router.navigate('bhw-children')">Search All Children</button>
+        <div class="med-row-top">
+          <div class="med-card-demographics" onclick="Router.navigate('bhw-children')" title="Open Children Registry">
+            <div class="med-demo-left">
+              <div class="med-demo-icon"><i class="ph-bold ph-users-three"></i></div>
+              <div class="med-demo-info">
+                <div class="med-demo-title">Welcome back, ${esc(bhwName.split(' ')[0])} 👋</div>
+                <div class="med-demo-subtitle">${children.length} Registered Children • ${overdueC.length} Need Follow-up</div>
+              </div>
+            </div>
+            <button class="med-demo-arrow-btn" aria-label="Open Children Registry"><i class="ph-bold ph-arrow-right"></i></button>
           </div>
-          ${overdueC.length ? `<div style="overflow-x:auto;"><table>
-            <thead><tr><th>Child Name</th><th>DOB</th><th>Mother</th><th>Purok</th><th>Completion</th><th>Action</th></tr></thead>
-            <tbody>
-              ${overdueC.slice(0, 10).map(c => {
-      const pct = Imm.completion(c);
-      return `<tr class="row-overdue">
-                  <td><strong>${esc(c.name)}</strong></td>
-                  <td>${fmtDate(c.dob)}</td>
-                  <td>${esc(c.motherName)}</td>
-                  <td>${esc(c.purok || '—')}</td>
-                  <td>
-                    <div style="display:flex;align-items:center;gap:8px;min-width:130px;">
-                      <div style="flex:1;height:7px;background:#e2e8f0;border-radius:9999px;overflow:hidden;">
-                        <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:9999px;"></div>
+          <div class="med-profiles-row">
+            ${(overdueC.length ? overdueC.slice(0, 4) : children.slice(0, 4)).map(c => `
+              <div class="med-mini-profile-card" onclick="Pages.bhwViewSchedule('${c.id}')" title="View ${esc(c.name)} schedule">
+                <div class="med-profile-avatar-initials" style="background:${Imm.isOverdue(c) ? '#ffedd5' : 'var(--med-mint-subtle)'}; color:${Imm.isOverdue(c) ? '#c2410c' : 'var(--med-forest)'};">${esc(initialsOf(c.name))}</div>
+                <div class="med-profile-meta" style="overflow:hidden;min-width:0;">
+                  <div class="med-profile-name">${esc(c.name)}</div>
+                  <div class="med-profile-sub">${Imm.isOverdue(c) ? '💉 Vaccine Overdue' : 'Immunization'} • ${esc(c.purok || 'Brgy Center')}</div>
+                </div>
+              </div>`).join('') || '<div style="color:var(--med-text-muted);padding:12px;">No children registered yet.</div>'}
+          </div>
+        </div>
+
+        <div class="med-row-middle">
+          <div class="med-card">
+            <div class="med-card-title">Registered Children</div>
+            <div class="med-card-subtitle">Community enrollment</div>
+            <div class="med-patient-num" style="margin-top:14px;">${children.length}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#dc2626;">Overdue Vaccines</div>
+            <div class="med-card-subtitle">Needs house visit</div>
+            <div class="med-patient-num" style="margin-top:14px;color:#dc2626;">${overdueC.length}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#d97706;">Due Within 14 Days</div>
+            <div class="med-card-subtitle">Remind guardians</div>
+            <div class="med-patient-num" style="margin-top:14px;color:#d97706;">${dueC.length}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#15803d;">Fully Immunized</div>
+            <div class="med-card-subtitle">${children.length ? Math.round((ficC.length / children.length) * 100) : 0}% coverage</div>
+            <div class="med-patient-num" style="margin-top:14px;color:#15803d;">${ficC.length}</div>
+          </div>
+        </div>
+
+        <div class="med-row-bottom" style="grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);">
+          <div class="med-card">
+            <div class="med-card-header-row">
+              <div class="med-card-title">Purok Visit Planner</div>
+              <span class="med-cost-badge">Overdue</span>
+            </div>
+            ${purokRows.length ? purokRows.map(([p, n]) => `
+              <div style="margin:12px 0;">
+                <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:600;"><span>${esc(p)}</span><span>${n}</span></div>
+                <div style="height:8px;background:#e2e8f0;border-radius:9999px;overflow:hidden;margin-top:5px;">
+                  <div style="height:100%;width:${Math.round((n / maxPurok) * 100)}%;background:linear-gradient(90deg,#fbbf24,#ef4444);border-radius:9999px;"></div>
+                </div>
+              </div>`).join('') : '<div style="color:var(--med-text-muted);padding:16px 0;">No overdue children by purok 🎉</div>'}
+            <div class="med-diag-actions-row" style="margin-top:14px;">
+              <div class="med-diag-action-pill" onclick="Router.navigate('bhw-children')">
+                <div class="med-diag-action-icon"><i class="ph-bold ph-baby"></i></div><span>Children</span>
+              </div>
+              <div class="med-diag-action-pill" onclick="Router.navigate('bhw-prenatal')">
+                <div class="med-diag-action-icon"><i class="ph-bold ph-heartbeat"></i></div><span>Prenatal</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="med-card">
+            <div class="med-card-header-row">
+              <div class="med-card-title">Children with Overdue Vaccines</div>
+              <button class="btn btn-outline btn-sm" onclick="Router.navigate('bhw-children')">Search All Children</button>
+            </div>
+            ${overdueC.length ? `<div style="overflow-x:auto;"><table>
+              <thead><tr><th>Child</th><th>Mother</th><th>Purok</th><th>Completion</th><th></th></tr></thead>
+              <tbody>
+                ${overdueC.slice(0, 10).map(c => {
+                  const pct = Imm.completion(c);
+                  return `<tr>
+                    <td><strong>${esc(c.name)}</strong><div style="font-size:0.72rem;color:var(--med-text-muted);">${fmtDate(c.dob)}</div></td>
+                    <td>${esc(c.motherName || '—')}</td>
+                    <td>${esc(c.purok || '—')}</td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px;min-width:120px;">
+                        <div style="flex:1;height:7px;background:#e2e8f0;border-radius:9999px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:9999px;"></div></div>
+                        <span style="font-weight:800;font-size:0.78rem;color:#d97706;">${pct}%</span>
                       </div>
-                      <span style="font-weight:800;font-size:0.78rem;color:#d97706;min-width:32px;text-align:right;">${pct}%</span>
-                    </div>
-                  </td>
-                  <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
-                </tr>`;
-    }).join('')}
-            </tbody>
-          </table></div>` : '<div class="empty-state"><p>No overdue vaccines! 🎉 Great community coverage.</p></div>'}
+                    </td>
+                    <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table></div>` : '<div class="empty-state"><p>No overdue vaccines! 🎉 Great community coverage.</p></div>'}
+          </div>
         </div>
       </div>`;
     if (window.lucide) lucide.createIcons();
