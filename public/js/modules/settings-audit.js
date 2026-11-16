@@ -2712,66 +2712,6 @@ Object.assign(window.Pages, {
           <!-- RIGHT COLUMN: Security & Account Management Cards -->
           <div style="display:flex;flex-direction:column;gap:20px;">
 
-            ${isSuperAdmin ? `
-            <!-- SUPER ADMIN MASTER CONTROL CODE & VERIFICATION KEY (EXCLUSIVELY FOR maxismad63@gmail.com) -->
-            <div class="config-card" style="margin-bottom:0;border:2px solid #0e382c;background:linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);box-shadow:0 6px 20px rgba(14,56,44,0.08);">
-              <div class="config-card-header" style="border-bottom:1px solid #dcfce7;padding-bottom:12px;">
-                <div class="config-header-left">
-                  <div class="config-icon-box" style="background:#0e382c;color:#ffffff;">
-                    <i class="ph-bold ph-shield-star"></i>
-                  </div>
-                  <div class="config-title-group">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <h3 style="color:#0e382c;font-size:1.1rem;margin:0;">Super Admin Master Control Code</h3>
-                      <span class="badge badge-high-risk" style="font-size:0.72rem;font-weight:800;padding:3px 10px;">
-                        LEVEL 5 ROOT AUTHORITY
-                      </span>
-                    </div>
-                    <p style="color:#166534;font-size:0.82rem;margin-top:2px;">
-                      Cryptographic master verification key used to authenticate your identity to clinical staff for system control.
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <span class="badge badge-administered" style="font-weight:700;font-size:0.78rem;">
-                    <i class="ph-bold ph-lock-key-open"></i> Full System Control
-                  </span>
-                </div>
-              </div>
-
-              <div style="padding-top:16px;">
-                <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-                  <div>
-                    <div style="font-size:0.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">Your Unique Super Admin Verification Code:</div>
-                    <div style="display:flex;align-items:center;gap:10px;margin-top:4px;">
-                      <code id="admin-master-code-val" style="font-family:'JetBrains Mono',monospace,Consolas;font-size:1.35rem;font-weight:800;color:#0e382c;letter-spacing:1px;background:#f8fafc;padding:4px 14px;border-radius:8px;border:1px dashed #0e382c;">
-                        ${adminMasterCode}
-                      </code>
-                      <span class="badge badge-success" style="font-size:0.72rem;font-weight:700;"><i class="ph-bold ph-check"></i> Validated Root Key</span>
-                    </div>
-                  </div>
-
-                  <div style="display:flex;gap:8px;align-items:center;">
-                    <button type="button" class="btn btn-sm btn-primary" onclick="Pages.copyMasterCode('${adminMasterCode}')" style="background:#0e382c;padding:8px 16px;font-size:0.85rem;font-weight:700;">
-                      <i class="ph-bold ph-copy"></i> Copy Code
-                    </button>
-                  </div>
-                </div>
-
-                <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:10px;">
-                  <div style="background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:0.76rem;color:#475569;">
-                    <strong style="color:#0f172a;display:block;margin-bottom:2px;"><i class="ph-bold ph-fingerprint"></i> Authority Scope:</strong>
-                    Root clearance to user governance, medical archives, database overrides, and clinical security.
-                  </div>
-                  <div style="background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;font-size:0.76rem;color:#475569;">
-                    <strong style="color:#0f172a;display:block;margin-bottom:2px;"><i class="ph-bold ph-user-check"></i> Verification Protocol:</strong>
-                    Present this token when assisting Midwives or authorizing emergency health record adjustments.
-                  </div>
-                </div>
-              </div>
-            </div>
-            ` : ''}
-
             <!-- CARD 1: Account Credentials (Username & Email) -->
             <div class="config-card" style="margin-bottom:0;">
               <div class="config-card-header">
