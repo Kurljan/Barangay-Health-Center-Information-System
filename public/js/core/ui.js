@@ -357,9 +357,10 @@ const UI = {
       return;
     }
 
+    const canReadMed = window.Permissions ? Permissions.has('canReadMedical') : true;
     const users = State.cache.users || [];
-    const prenatal = State.cache.prenatal || [];
-    const children = State.cache.children || [];
+    const prenatal = canReadMed ? (State.cache.prenatal || []) : [];
+    const children = canReadMed ? (State.cache.children || []) : [];
 
     const matchedUsers = users.filter(u => (u.name || '').toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q)).slice(0, 3);
     const matchedPrenatal = prenatal.filter(p => (p.name || '').toLowerCase().includes(q) || (p.address || '').toLowerCase().includes(q)).slice(0, 3);
@@ -862,14 +863,23 @@ const UI = {
     const isAudit = current.includes('audit');
     const isProfile = current.includes('profile');
 
-    const prenatalCount = State.cache.prenatal?.length || '';
-    const overdueCount = (State.cache.children || []).filter(c => Imm.isOverdue(c)).length;
+    const canReadMed = window.Permissions ? Permissions.has('canReadMedical', session) : true;
+    const canManageSys = window.Permissions ? Permissions.has('canManageSystem', session) : (role === 'Admin');
+    const effProf = window.Permissions ? Permissions.effectiveProfession(session) : '';
+    const sidebarRoleEl = document.getElementById('sidebar-user-role');
+    if (sidebarRoleEl && role === 'Admin' && effProf) {
+      sidebarRoleEl.textContent = `Admin • ${effProf}`;
+    }
+
+    const prenatalCount = canReadMed ? (State.cache.prenatal?.length || '') : '';
+    const overdueCount = canReadMed ? (State.cache.children || []).filter(c => Imm.isOverdue(c)).length : 0;
 
     navEl.innerHTML = `
-      <div class="med-sidebar-section">Clinical Services</div>
+      <div class="med-sidebar-section">${canReadMed ? 'Clinical Services' : 'System Overview'}</div>
       <button class="med-sidebar-item ${isDash ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-dashboard' : (role === 'BHW' ? 'bhw-dashboard' : 'admin-dashboard')}');UI.closeSidebar()">
         <i class="ph-bold ph-browsers"></i> <span>Dashboard</span>
       </button>
+      ${canReadMed ? `
       <button class="med-sidebar-item ${isPrenatal ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-prenatal' : (role === 'BHW' ? 'bhw-prenatal' : 'admin-prenatal')}');UI.closeSidebar()">
         <i class="ph-bold ph-heartbeat"></i> <span>Prenatal Care</span>
         ${prenatalCount ? `<span style="background:var(--med-mint-subtle); color:var(--med-forest); font-size:0.68rem; font-weight:700; margin-left:auto; border-radius:12px; padding:2px 8px;">${prenatalCount}</span>` : ''}
@@ -883,9 +893,10 @@ const UI = {
         <i class="ph-bold ph-files"></i> <span>Health Reports</span>
       </button>
       ` : ''}
+      ` : ''}
 
       <div class="med-sidebar-section">Management</div>
-      ${role === 'Admin' ? `
+      ${canManageSys ? `
       <button class="med-sidebar-item ${isUsers ? 'active' : ''}" onclick="Router.navigate('admin-users');UI.closeSidebar()">
         <i class="ph-bold ph-users"></i> <span>Health Staff</span>
       </button>

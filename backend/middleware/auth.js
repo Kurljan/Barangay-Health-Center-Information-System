@@ -1,6 +1,7 @@
 'use strict';
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { getPermissions, getEffectiveProfession } = require('../utils/permissions');
 
 // Fast in-memory auth user cache to avoid hitting MongoDB Atlas on every parallel API call
 const USER_CACHE_TTL_MS = 30 * 1000; // 30 seconds
@@ -64,6 +65,8 @@ const protectRoute = async (req, res, next) => {
     }
 
     req.user = user;
+    req.user.effectiveProfession = getEffectiveProfession(user);
+    req.permissions = getPermissions(user);
 
     // Track user active presence (throttled to at most once per 60 seconds, non-blocking)
     const now = Date.now();
@@ -123,4 +126,24 @@ const optionalAuth = (req, res, next) => {
   next();
 };
 
-module.exports = { protectRoute, requireRole, optionalAuth, invalidateUserAuthCache };
+/*
+--requirePermission — Centralized permission-matrix guard.
+--Usage: requirePermission('canManageSystem') or requirePermission('canReadMedical')
+ */
+const requirePermission = (...perms) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Not authenticated.' });
+    }
+    const userPerms = req.permissions || getPermissions(req.user);
+    const allowed = perms.every(p => Boolean(userPerms[p]));
+    if (!allowed) {
+      return res.status(403).json({
+        error: `Access denied. Missing permission: ${perms.join(', ')}.`,
+      });
+    }
+    next();
+  };
+};
+
+module.exports = { protectRoute, requireRole, requirePermission, optionalAuth, invalidateUserAuthCache };

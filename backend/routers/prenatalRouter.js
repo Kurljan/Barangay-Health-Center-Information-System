@@ -1,22 +1,22 @@
 'use strict';
 const express = require('express');
 const prenatalController = require('../controllers/prenatalController');
-const { protectRoute, requireRole } = require('../middleware/auth');
+const { protectRoute, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(protectRoute);
 
-router.get('/', prenatalController.getPrenatalRecords);
-router.get('/:id', prenatalController.getPrenatalRecordById);
+router.get('/', requirePermission('canReadMedical'), prenatalController.getPrenatalRecords);
+router.get('/:id', requirePermission('canReadMedical'), prenatalController.getPrenatalRecordById);
 
-// Patient modification restricted to Midwife and Admin
-router.post('/', requireRole('Midwife', 'Admin'), prenatalController.createPrenatalRecord);
-router.put('/:id', requireRole('Midwife', 'Admin'), prenatalController.updatePrenatalRecord);
-router.post('/:id/visits', requireRole('Midwife', 'Admin'), prenatalController.addVisit);
-router.delete('/:id/visits/:visitId', requireRole('Midwife', 'Admin'), prenatalController.deleteVisit);
-router.put('/:id/archive', requireRole('Midwife', 'Admin'), prenatalController.archivePrenatalRecord);
+// Patient modification restricted to Midwife and Admin-Midwife
+router.post('/', requirePermission('canWriteMedical'), prenatalController.createPrenatalRecord);
+router.put('/:id', requirePermission('canWriteMedical'), prenatalController.updatePrenatalRecord);
+router.post('/:id/visits', requirePermission('canWriteMedical'), prenatalController.addVisit);
+router.delete('/:id/visits/:visitId', requirePermission('canWriteMedical'), prenatalController.deleteVisit);
+router.put('/:id/archive', requirePermission('canWriteMedical'), prenatalController.archivePrenatalRecord);
 
-// Permanent deletion is strictly Admin-only
-router.delete('/:id', requireRole('Admin'), prenatalController.deletePrenatalRecord);
+// Permanent deletion strictly Admin-Midwife
+router.delete('/:id', requirePermission('canDeleteMedical'), prenatalController.deletePrenatalRecord);
 
 module.exports = router;

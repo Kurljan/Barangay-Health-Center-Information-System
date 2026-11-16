@@ -3,7 +3,7 @@
    Barangay Kibalabag Health Information System
    ========================================================================== */
 
-const CACHE_NAME = 'bhis-pwa-v3';
+const CACHE_NAME = 'bhis-pwa-v4';
 const API_CACHE_NAME = 'bhis-api-cache-v1';
 
 const APP_SHELL = [

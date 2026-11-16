@@ -188,6 +188,14 @@ const Router = {
       return;
     }
 
+    // Block medical routes for IT Specialist Admins
+    const medicalRoutes = ['admin-prenatal', 'admin-immunization', 'admin-scheduler', 'admin-reports', 'admin-archives'];
+    if (medicalRoutes.includes(target) && window.Permissions && !Permissions.has('canReadMedical', session)) {
+      if (window.UI && UI.toast) UI.toast('Medical records are restricted for IT Specialist accounts.', 'warning');
+      this.navigate('admin-dashboard');
+      return;
+    }
+
     this.currentRoute = target;
     document.getElementById('login-page').style.display = 'none';
     document.getElementById('app-shell').style.display = 'flex';
@@ -216,11 +224,27 @@ const Router = {
       case 'admin-users': Pages.adminUsers(el, session); break;
       case 'admin-audit': Pages.adminAudit(el, session); break;
       case 'admin-settings': Pages.adminSettings(el, session); break;
-      case 'admin-prenatal': Pages.prenatalPage(el, session, rk); break;
-      case 'admin-immunization': Pages.immunizationPage(el, session, rk); break;
-      case 'admin-scheduler': Pages.schedulerPage(el, session, 'admin-immunization'); break;
+      case 'admin-prenatal':
+        if (window.Permissions && !Permissions.has('canWriteMedical', session)) Pages.bhwPrenatal(el, session);
+        else Pages.prenatalPage(el, session, rk);
+        break;
+      case 'admin-immunization':
+        if (window.Permissions && !Permissions.has('canWriteMedical', session)) Pages.bhwChildren(el, session);
+        else Pages.immunizationPage(el, session, rk);
+        break;
+      case 'admin-scheduler':
+        if (window.Permissions && !Permissions.has('canWriteMedical', session)) {
+          if (window.UI && UI.toast) UI.toast('Read-only medical mode: scheduler editing is disabled for Admin (BHW).', 'warning');
+          Pages.bhwChildren(el, session);
+        } else {
+          Pages.schedulerPage(el, session, 'admin-immunization');
+        }
+        break;
       case 'admin-reports': Pages.reportsPage(el, session, rk); break;
-      case 'admin-archives': State.prenatal.activeTab = 'archives'; Pages.prenatalPage(el, session, 'admin-prenatal'); break;
+      case 'admin-archives':
+        if (window.Permissions && !Permissions.has('canWriteMedical', session)) Pages.bhwPrenatal(el, session);
+        else { State.prenatal.activeTab = 'archives'; Pages.prenatalPage(el, session, 'admin-prenatal'); }
+        break;
       case 'admin-profile': Pages.profilePage(el, session); break;
       case 'midwife-dashboard': Pages.midwifeDashboard(el, session); break;
       case 'midwife-prenatal': Pages.prenatalPage(el, session, rk); break;

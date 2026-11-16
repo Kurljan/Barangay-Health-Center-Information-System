@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const usersController = require('../controllers/usersController');
-const { protectRoute, requireRole } = require('../middleware/auth');
+const { protectRoute, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -10,7 +10,7 @@ router.get('/staff', protectRoute, async (req, res, next) => {
   try {
     const User = require('../models/User');
     const staff = await User.find({ status: 'Active' })
-      .select('name role username contact email')
+      .select('name role profession username contact email')
       .sort({ role: 1, name: 1 })
       .lean();
     res.json({ success: true, staff: staff || [] });
@@ -19,12 +19,13 @@ router.get('/staff', protectRoute, async (req, res, next) => {
   }
 });
 
-// Full User management below is strictly Admin-only
-router.use(protectRoute, requireRole('Admin'));
+// Full User management below is strictly system-admin only
+router.use(protectRoute, requirePermission('canManageSystem'));
 
 router.get('/', usersController.getUsers);
 router.post('/', usersController.createUser);
 router.put('/:id', usersController.updateUser);
+router.post('/:id/confirm-profession', usersController.confirmProfessionChange);
 router.put('/:id/status', usersController.toggleUserStatus);
 router.put('/:id/reset-password', usersController.resetPassword);
 router.post('/:id/temp-password', usersController.generateTempPassword);

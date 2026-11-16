@@ -14,6 +14,22 @@ const { getActiveConfig, invalidateConfigCache } = require('../utils/configHelpe
 const Settings = require('../models/Settings');
 const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
 const { sendSms, normalizePhone } = require('../utils/sms');
+const { ADMIN_PROFESSIONS, getEffectiveProfession, getPermissions } = require('../utils/permissions');
+
+function formatUserPayload(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    username: user.username,
+    email: user.email || '',
+    role: user.role,
+    profession: getEffectiveProfession(user),
+    permissions: getPermissions(user),
+    contact: user.contact || '',
+    profilePhoto: user.profilePhoto || null,
+    mustChangePassword: user.mustChangePassword || false,
+  };
+}
 
 function maskPhone(phone) {
   if (!phone) return '';
@@ -37,7 +53,7 @@ async function register(req, res) {
       return res.status(403).json({ error: 'Access denied. Only Administrators can register new accounts.' });
     }
 
-    const { name, username, email, password, role, contact } = req.body;
+    const { name, username, email, password, role, profession, contact } = req.body;
     if (!name || !username || !email || !password) {
       return res.status(400).json({ error: 'Name, username, email, and password are required.' });
     }
@@ -69,6 +85,9 @@ async function register(req, res) {
 
     const allowedRoles = ['Midwife', 'BHW', 'Admin'];
     const assignedRole = allowedRoles.includes(role) ? role : 'Midwife';
+    const assignedProfession = assignedRole === 'Admin'
+      ? (ADMIN_PROFESSIONS.includes(profession) ? profession : 'Midwife')
+      : '';
 
     const user = await User.create({
       name: name.trim(),
@@ -76,6 +95,7 @@ async function register(req, res) {
       email: cleanEmail,
       passwordHash: password,
       role: assignedRole,
+      profession: assignedProfession,
       contact: contact ? contact.trim() : '',
       isFirstLogin: true,
       isOtpVerified: false,
@@ -227,16 +247,7 @@ async function login(req, res) {
     res.json({
       token,
       mustChangePassword: user.mustChangePassword || false,
-      user: {
-        id: user._id,
-        name: user.name,
-        username: user.username,
-        email: user.email || '',
-        role: user.role,
-        contact: user.contact,
-        profilePhoto: user.profilePhoto || null,
-        mustChangePassword: user.mustChangePassword || false,
-      },
+      user: formatUserPayload(user),
     });
   } catch (err) {
     console.error(err);
@@ -402,16 +413,7 @@ async function googleLogin(req, res) {
         return res.json({
           token: jwtToken,
           mustChangePassword: user.mustChangePassword || false,
-          user: {
-            id: user._id,
-            name: user.name,
-            username: user.username,
-            email: user.email || '',
-            role: user.role,
-            contact: user.contact,
-            profilePhoto: user.profilePhoto || null,
-            mustChangePassword: user.mustChangePassword || false,
-          },
+          user: formatUserPayload(user),
         });
       } else {
         // Google is verified, but OTP still required
@@ -472,16 +474,7 @@ async function googleLogin(req, res) {
     res.json({
       token: jwtToken,
       mustChangePassword: user.mustChangePassword || false,
-      user: {
-        id: user._id,
-        name: user.name,
-        username: user.username,
-        email: user.email || '',
-        role: user.role,
-        contact: user.contact,
-        profilePhoto: user.profilePhoto || null,
-        mustChangePassword: user.mustChangePassword || false,
-      },
+      user: formatUserPayload(user),
     });
   } catch (err) {
     console.error('Google Auth Error:', err);
@@ -622,16 +615,7 @@ async function verifyFirstLoginOtp(req, res) {
         verified: true,
         complete: true,
         token,
-        user: {
-          id: user._id,
-          name: user.name,
-          username: user.username,
-          email: user.email || '',
-          role: user.role,
-          contact: user.contact,
-          profilePhoto: user.profilePhoto || null,
-          mustChangePassword: user.mustChangePassword || false,
-        },
+        user: formatUserPayload(user),
       });
     }
 
@@ -707,16 +691,7 @@ async function verifyFirstLoginGoogle(req, res) {
         verified: true,
         complete: true,
         token: jwtToken,
-        user: {
-          id: user._id,
-          name: user.name,
-          username: user.username,
-          email: user.email || '',
-          role: user.role,
-          contact: user.contact,
-          profilePhoto: user.profilePhoto || null,
-          mustChangePassword: user.mustChangePassword || false,
-        },
+        user: formatUserPayload(user),
       });
     }
 
@@ -1259,15 +1234,7 @@ async function updateProfile(req, res) {
 
     res.json({
       message: 'Profile information updated successfully.',
-      user: {
-        id: user._id,
-        name: user.name,
-        username: user.username,
-        email: user.email || '',
-        role: user.role,
-        contact: user.contact || '',
-        profilePhoto: user.profilePhoto || null,
-      }
+      user: formatUserPayload(user),
     });
   } catch (err) {
     console.error(err);

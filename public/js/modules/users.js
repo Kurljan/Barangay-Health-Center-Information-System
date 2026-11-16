@@ -491,7 +491,7 @@ Object.assign(window.Pages, {
           <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
             <label style="border:1.5px solid #e2e8f0;border-radius:10px;padding:12px;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;gap:10px;background:#f8fafc;"
                    onmouseover="this.style.borderColor='#93c5fd'" onmouseout="if(!this.querySelector('input').checked)this.style.borderColor='#e2e8f0'">
-              <input type="radio" name="cu-role-radio" value="Admin" required onchange="document.querySelectorAll('.role-card-pick').forEach(el=>el.style.borderColor='#e2e8f0');this.closest('label').style.borderColor='#2563eb';" style="margin:0;">
+              <input type="radio" name="cu-role-radio" value="Admin" required onchange="document.querySelectorAll('.role-card-pick').forEach(el=>el.style.borderColor='#e2e8f0');this.closest('label').style.borderColor='#2563eb';document.getElementById('cu-profession-wrap').style.display='block';" style="margin:0;">
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#1e40af;display:flex;align-items:center;gap:4px;">
                   <i class="ph-bold ph-shield-check"></i> Admin
@@ -502,7 +502,7 @@ Object.assign(window.Pages, {
 
             <label style="border:1.5px solid #e2e8f0;border-radius:10px;padding:12px;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;gap:10px;background:#f8fafc;"
                    onmouseover="this.style.borderColor='#86efac'" onmouseout="if(!this.querySelector('input').checked)this.style.borderColor='#e2e8f0'">
-              <input type="radio" name="cu-role-radio" value="Midwife" required checked onchange="document.querySelectorAll('.role-card-pick').forEach(el=>el.style.borderColor='#e2e8f0');this.closest('label').style.borderColor='#16a34a';" style="margin:0;">
+              <input type="radio" name="cu-role-radio" value="Midwife" required checked onchange="document.querySelectorAll('.role-card-pick').forEach(el=>el.style.borderColor='#e2e8f0');this.closest('label').style.borderColor='#16a34a';document.getElementById('cu-profession-wrap').style.display='none';" style="margin:0;">
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#065f46;display:flex;align-items:center;gap:4px;">
                   <i class="ph-bold ph-heartbeat"></i> Midwife
@@ -513,7 +513,7 @@ Object.assign(window.Pages, {
 
             <label style="border:1.5px solid #e2e8f0;border-radius:10px;padding:12px;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;gap:10px;background:#f8fafc;"
                    onmouseover="this.style.borderColor='#fde68a'" onmouseout="if(!this.querySelector('input').checked)this.style.borderColor='#e2e8f0'">
-              <input type="radio" name="cu-role-radio" value="BHW" required onchange="document.querySelectorAll('.role-card-pick').forEach(el=>el.style.borderColor='#e2e8f0');this.closest('label').style.borderColor='#d97706';" style="margin:0;">
+              <input type="radio" name="cu-role-radio" value="BHW" required onchange="document.querySelectorAll('.role-card-pick').forEach(el=>el.style.borderColor='#e2e8f0');this.closest('label').style.borderColor='#d97706';document.getElementById('cu-profession-wrap').style.display='none';" style="margin:0;">
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#92400e;display:flex;align-items:center;gap:4px;">
                   <i class="ph-bold ph-identification-card"></i> BHW
@@ -522,6 +522,15 @@ Object.assign(window.Pages, {
               </div>
             </label>
           </div>
+        </div>
+
+        <div class="form-group" id="cu-profession-wrap" style="display:none;margin-bottom:16px;">
+          <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Admin Profession <span class="req">*</span></label>
+          <select class="form-control" id="cu-profession" style="border-radius:8px;">
+            <option value="Midwife">Midwife (Full System + Read/Write Medical)</option>
+            <option value="IT Specialist">IT Specialist (Full System Only — No Medical Access)</option>
+            <option value="BHW">BHW (Full System + Read-Only Medical)</option>
+          </select>
         </div>
 
         <div class="form-row">
@@ -568,17 +577,19 @@ Object.assign(window.Pages, {
     const password = document.getElementById('cu-pw').value;
     const roleRadio = document.querySelector('input[name="cu-role-radio"]:checked');
     const role = roleRadio ? roleRadio.value : '';
+    const profession = role === 'Admin' ? (document.getElementById('cu-profession')?.value || 'Midwife') : '';
     const contact = document.getElementById('cu-contact').value.trim();
     const email = (document.getElementById('cu-email')?.value || '').trim();
 
     if (!role) { UI.toast('Please select a staff role.', 'error'); return; }
     if (!email) { UI.toast('Please enter a Gmail address for OTP and Google login verification.', 'error'); return; }
 
-    UI.confirm('Create Staff Account', `Create account for "${name}" (${role})? A welcome notification and verification OTP will be sent to ${email}.`, async () => {
+    const roleLabel = role === 'Admin' ? `${role} • ${profession}` : role;
+    UI.confirm('Create Staff Account', `Create account for "${name}" (${roleLabel})? A welcome notification and verification OTP will be sent to ${email}.`, async () => {
       const btn = e.target.querySelector('[type="submit"]');
       if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Creating Account...'; }
       try {
-        const res = await API.post('/users', { name, username, password, role, contact, email, status: 'Active' });
+        const res = await API.post('/users', { name, username, password, role, profession, contact, email, status: 'Active' });
         State.cache.allUsers = null; // Clear cached metrics to refresh counts
         UI.closeModal();
         UI.toast(res.message || `Health staff "${name}" registered successfully!`, 'success');
@@ -619,7 +630,7 @@ Object.assign(window.Pages, {
           <label style="font-weight:600;font-size:0.85rem;color:#1e293b;display:block;margin-bottom:8px;">System Role <span class="req">*</span></label>
           <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
             <label style="border:1.5px solid ${u.role === 'Admin' ? '#2563eb' : '#e2e8f0'};border-radius:10px;padding:12px;cursor:pointer;display:flex;align-items:center;gap:10px;background:#f8fafc;">
-              <input type="radio" name="eu-role-radio" value="Admin" ${u.role === 'Admin' ? 'checked' : ''} required style="margin:0;">
+              <input type="radio" name="eu-role-radio" value="Admin" ${u.role === 'Admin' ? 'checked' : ''} required onchange="document.getElementById('eu-profession-wrap').style.display='block';" style="margin:0;">
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#1e40af;display:flex;align-items:center;gap:4px;">
                   <i class="ph-bold ph-shield-check"></i> Admin
@@ -629,7 +640,7 @@ Object.assign(window.Pages, {
             </label>
 
             <label style="border:1.5px solid ${u.role === 'Midwife' ? '#16a34a' : '#e2e8f0'};border-radius:10px;padding:12px;cursor:pointer;display:flex;align-items:center;gap:10px;background:#f8fafc;">
-              <input type="radio" name="eu-role-radio" value="Midwife" ${u.role === 'Midwife' ? 'checked' : ''} required style="margin:0;">
+              <input type="radio" name="eu-role-radio" value="Midwife" ${u.role === 'Midwife' ? 'checked' : ''} required onchange="document.getElementById('eu-profession-wrap').style.display='none';" style="margin:0;">
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#065f46;display:flex;align-items:center;gap:4px;">
                   <i class="ph-bold ph-heartbeat"></i> Midwife
@@ -639,7 +650,7 @@ Object.assign(window.Pages, {
             </label>
 
             <label style="border:1.5px solid ${u.role === 'BHW' ? '#d97706' : '#e2e8f0'};border-radius:10px;padding:12px;cursor:pointer;display:flex;align-items:center;gap:10px;background:#f8fafc;">
-              <input type="radio" name="eu-role-radio" value="BHW" ${u.role === 'BHW' ? 'checked' : ''} required style="margin:0;">
+              <input type="radio" name="eu-role-radio" value="BHW" ${u.role === 'BHW' ? 'checked' : ''} required onchange="document.getElementById('eu-profession-wrap').style.display='none';" style="margin:0;">
               <div>
                 <div style="font-weight:700;font-size:0.85rem;color:#92400e;display:flex;align-items:center;gap:4px;">
                   <i class="ph-bold ph-identification-card"></i> BHW
@@ -648,6 +659,17 @@ Object.assign(window.Pages, {
               </div>
             </label>
           </div>
+        </div>
+
+        <div class="form-group" id="eu-profession-wrap" style="display:${u.role === 'Admin' ? 'block' : 'none'};margin-bottom:16px;">
+          <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">
+            Admin Profession <span style="font-size:0.74rem;color:#64748b;font-weight:400;">(Requires Super Admin IT confirmation to change)</span>
+          </label>
+          <select class="form-control" id="eu-profession" style="border-radius:8px;">
+            <option value="Midwife" ${(u.profession || 'Midwife') === 'Midwife' ? 'selected' : ''}>Midwife (Full System + Read/Write Medical)</option>
+            <option value="IT Specialist" ${u.profession === 'IT Specialist' ? 'selected' : ''}>IT Specialist (Full System Only — No Medical Access)</option>
+            <option value="BHW" ${u.profession === 'BHW' ? 'selected' : ''}>BHW (Full System + Read-Only Medical)</option>
+          </select>
         </div>
 
         <div class="form-row">
@@ -676,6 +698,7 @@ Object.assign(window.Pages, {
     const name = document.getElementById('eu-name').value.trim();
     const roleRadio = document.querySelector('input[name="eu-role-radio"]:checked');
     const role = roleRadio ? roleRadio.value : '';
+    const profession = role === 'Admin' ? (document.getElementById('eu-profession')?.value || 'Midwife') : '';
     const contact = document.getElementById('eu-contact').value.trim();
     const email = (document.getElementById('eu-email')?.value || '').trim();
 
@@ -683,14 +706,50 @@ Object.assign(window.Pages, {
     const origHtml = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Saving...'; }
     try {
-      await API.put('/users/' + userId, { name, role, contact, email });
+      const res = await API.put('/users/' + userId, { name, role, profession, contact, email });
       State.cache.allUsers = null; // Clear metrics cache
       UI.closeModal();
-      UI.toast('Staff account updated successfully!', 'success');
+      if (res && res.pendingSuperAdminApproval) {
+        this.showConfirmProfessionModal(userId, res.requestedProfession, res.message);
+      } else {
+        UI.toast('Staff account updated successfully!', 'success');
+      }
       await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
     } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-check"></i> Save Changes'; }
+    }
+  },
+
+  showConfirmProfessionModal(userId, requestedProfession, msg) {
+    UI.openModal('Super Admin (IT) Confirmation Required', `
+      <div style="padding:6px 0;">
+        <p style="font-size:0.88rem;color:#334155;margin-bottom:12px;">
+          ${esc(msg || `Changing Admin profession to "${requestedProfession}" requires Super Admin (IT) confirmation.`)}
+        </p>
+        <div class="form-group">
+          <label style="font-weight:600;font-size:0.85rem;">Super Admin Confirmation Code or Master Control Code</label>
+          <input type="text" class="form-control" id="prof-confirm-code" placeholder="6-digit code or BHIS-MASTER-..." autocomplete="off">
+        </div>
+        <div class="modal-footer" style="padding-top:14px;border-top:1px solid #f1f5f9;margin-top:14px;">
+          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Confirm Later</button>
+          <button type="button" class="btn btn-dark" style="background:#0e382c;border-color:#0e382c;" onclick="Pages.submitProfessionConfirmation('${userId}')">Verify &amp; Apply</button>
+        </div>
+      </div>
+    `);
+  },
+
+  async submitProfessionConfirmation(userId) {
+    const code = (document.getElementById('prof-confirm-code')?.value || '').trim();
+    if (!code) { UI.toast('Please enter the confirmation code.', 'error'); return; }
+    try {
+      const res = await API.post('/users/' + userId + '/confirm-profession', { code });
+      State.cache.allUsers = null;
+      UI.closeModal();
+      UI.toast(res.message || 'Profession updated!', 'success');
+      await Pages._usersPage(document.getElementById('main-content'), Auth.getSession(), State.users.page);
+    } catch (err) {
+      UI.toast('Confirmation failed: ' + err.message, 'error');
     }
   },
 

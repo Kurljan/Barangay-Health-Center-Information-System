@@ -10,7 +10,148 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   // ADMIN DASHBOARD — System & Security Operations with Clinical Services Handoff
   // ──────────────────────────────────────────────────────────────
+  async adminItDashboard(el, session) {
+    el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:60px;color:var(--med-text-muted);"><i data-lucide="loader" class="spin"></i> Loading IT System Dashboard…</div></div>';
+    if (window.lucide) lucide.createIcons();
+
+    let users = [], logs = [];
+    try {
+      const [uRes, lRes] = await Promise.all([
+        API.get('/users?limit=250').catch(() => ({ users: [] })),
+        API.get('/audit?limit=15').catch(() => ({ logs: [] })),
+      ]);
+      users = uRes.users || [];
+      logs = lRes.logs || [];
+      State.cache.users = users;
+      State.cache.logs = logs;
+    } catch (err) {
+      el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error loading dashboard: ${esc(err.message)}</div></div>`;
+      return;
+    }
+
+    const activeUsers = users.filter(u => u.status === 'Active');
+    const onlineUsers = users.filter(u => u.isOnline);
+    const adminUsers = users.filter(u => u.role === 'Admin');
+    const itName = session.name || session.username || 'IT Specialist';
+    const userInitials = itName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'IT';
+
+    el.innerHTML = `
+      <div class="med-dash-wrapper">
+        <div class="med-topbar-container">
+          <div class="med-search-pill">
+            <div class="med-pill-left">
+              <div class="med-color-dots">
+                <span class="med-dot med-dot-green"></span>
+                <span class="med-dot med-dot-blue"></span>
+                <span class="med-dot med-dot-purple"></span>
+              </div>
+              <button class="med-pill-icon-btn" onclick="Router.navigate('admin-settings')" title="System Settings"><i class="ph-bold ph-gear"></i></button>
+              <span class="med-pill-divider"></span>
+            </div>
+            <div class="med-pill-center" style="position:relative;">
+              <input type="text" class="med-search-input" id="donezo-search-input" placeholder="Search staff accounts..." oninput="UI.handleGlobalSearch(event)" autocomplete="off">
+              <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
+            </div>
+            <div class="med-pill-right">
+              <div class="med-avatar-circle" style="background:#0f766e; color:#ffffff;" title="${esc(itName)} (IT Specialist)">${userInitials}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="med-row-top">
+          <div class="med-card-demographics" onclick="Router.navigate('admin-users')" title="Manage System Users">
+            <div class="med-demo-left">
+              <div class="med-demo-icon"><i class="ph-bold ph-shield-check"></i></div>
+              <div class="med-demo-info">
+                <div class="med-demo-title">IT System Administration</div>
+                <div class="med-demo-subtitle">${activeUsers.length} Active Accounts • Medical Records Restricted</div>
+              </div>
+            </div>
+            <button class="med-demo-arrow-btn" aria-label="Manage Users"><i class="ph-bold ph-arrow-right"></i></button>
+          </div>
+          <div class="med-profiles-row">
+            ${users.slice(0, 4).map(u => `
+              <div class="med-mini-profile-card" onclick="Router.navigate('admin-users')" title="${esc(u.name)}">
+                <div class="med-profile-avatar-initials" style="background:var(--med-mint-subtle); color:var(--med-forest);">${esc((u.name || 'U').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase())}</div>
+                <div class="med-profile-meta" style="overflow:hidden;min-width:0;">
+                  <div class="med-profile-name">${esc(u.name)}</div>
+                  <div class="med-profile-sub">${esc(u.role)}${u.profession ? ' • ' + esc(u.profession) : ''}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="med-row-middle">
+          <div class="med-card">
+            <div class="med-card-title">Total Users</div>
+            <div class="med-card-subtitle">System accounts</div>
+            <div class="med-patient-num" style="margin-top:14px;">${users.length}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#15803d;">Online Now</div>
+            <div class="med-card-subtitle">Active sessions</div>
+            <div class="med-patient-num" style="margin-top:14px;color:#15803d;">${onlineUsers.length}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#0284c7;">Admin Accounts</div>
+            <div class="med-card-subtitle">IT / Midwife / BHW</div>
+            <div class="med-patient-num" style="margin-top:14px;color:#0284c7;">${adminUsers.length}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title">Recent Audit Events</div>
+            <div class="med-card-subtitle">Security &amp; config logs</div>
+            <div class="med-patient-num" style="margin-top:14px;">${logs.length}</div>
+          </div>
+        </div>
+
+        <div class="med-row-bottom" style="grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);">
+          <div class="med-card">
+            <div class="med-card-header-row">
+              <div class="med-card-title">System Controls</div>
+              <span class="med-cost-badge">IT Only</span>
+            </div>
+            <div class="med-diag-actions-row" style="margin-top:14px;flex-wrap:wrap;gap:10px;">
+              <div class="med-diag-action-pill" onclick="Router.navigate('admin-users')">
+                <div class="med-diag-action-icon"><i class="ph-bold ph-users"></i></div><span>Manage Users</span>
+              </div>
+              <div class="med-diag-action-pill" onclick="Router.navigate('admin-settings')">
+                <div class="med-diag-action-icon"><i class="ph-bold ph-gear"></i></div><span>System Settings</span>
+              </div>
+              <div class="med-diag-action-pill" onclick="Router.navigate('admin-audit')">
+                <div class="med-diag-action-icon"><i class="ph-bold ph-shield-check"></i></div><span>Audit Logs</span>
+              </div>
+            </div>
+            <div style="margin-top:14px;padding:10px 12px;border-radius:10px;background:#f8fafc;font-size:0.78rem;color:var(--med-text-muted);">
+              Patient &amp; clinical records are hidden for IT Specialist accounts in accordance with data privacy policy.
+            </div>
+          </div>
+
+          <div class="med-card">
+            <div class="med-card-header-row">
+              <div class="med-card-title">Latest Audit Activity</div>
+              <button class="btn btn-outline btn-sm" onclick="Router.navigate('admin-audit')">View All Logs</button>
+            </div>
+            ${logs.length ? `<div style="overflow-x:auto;"><table>
+              <thead><tr><th>User</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+              <tbody>
+                ${logs.slice(0, 8).map(l => `<tr>
+                  <td><strong>${esc(l.username || 'system')}</strong></td>
+                  <td><span class="badge">${esc(l.action || '')}</span></td>
+                  <td>${esc(l.target || '—')}</td>
+                  <td style="font-size:0.78rem;color:var(--med-text-muted);">${esc(l.details || '—')}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table></div>` : '<div class="empty-state"><p>No recent audit logs.</p></div>'}
+          </div>
+        </div>
+      </div>`;
+    if (window.lucide) lucide.createIcons();
+  },
+
   async adminDashboard(el, session, _fromCacheRefresh = false) {
+    if (window.Permissions && !Permissions.has('canReadMedical', session)) {
+      return this.adminItDashboard(el, session);
+    }
     const hasCachedData = Array.isArray(State.cache.users) && State.cache.users.length > 0 && Array.isArray(State.cache.prenatal);
 
     let users = State.cache.users || [];
