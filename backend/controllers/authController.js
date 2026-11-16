@@ -177,7 +177,8 @@ async function login(req, res) {
             purpose: 'FIRST_LOGIN',
             expiresAt,
           });
-          sendOtpEmail({
+          // Must be awaited: serverless (Vercel) freezes the function after the response is sent
+          await sendOtpEmail({
             to: user.email,
             name: user.name,
             otp,
