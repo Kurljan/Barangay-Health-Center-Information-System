@@ -1,0 +1,324 @@
+/* ==========================================================================
+   BHIS — Dedicated Mobile Interface Design
+   Pure responsive CSS for phones & small tablets (<= 768px / <= 480px)
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── Login Screen ── */
+  #login-page {
+    padding: 16px 14px env(safe-area-inset-bottom, 20px);
+    align-items: flex-start;
+  }
+
+  .login-container {
+    max-width: 100%;
+    margin: 12px auto;
+  }
+
+  .login-top-nav {
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  .login-nav-link {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+
+  .login-card {
+    padding: 24px 18px;
+    border-radius: 20px;
+  }
+
+  .login-card .form-control,
+  .maternal-input,
+  .maternal-select,
+  .maternal-textarea,
+  .form-control {
+    font-size: 16px !important; /* Prevents iOS Safari auto-zoom */
+    min-height: 44px;
+  }
+
+  /* ── App Shell & Slide-Over Sidebar ── */
+  #app-shell {
+    display: block;
+    min-height: 100dvh;
+  }
+
+  #sidebar-toggle {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    z-index: 1200;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #0e382c;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 6px 18px rgba(14, 56, 44, 0.25);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #sidebar-toggle svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  #sidebar {
+    width: min(82vw, 290px) !important;
+    border-radius: 0 20px 20px 0;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.22);
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .med-sidebar-item {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+  }
+
+  #main-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding: 64px 12px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: 100dvh;
+  }
+
+  /* ── Top Search Pill & Notifications ── */
+  .med-dash-wrapper {
+    padding: 0 !important;
+    gap: 14px !important;
+  }
+
+  .med-topbar-container {
+    margin-bottom: 10px;
+  }
+
+  .med-search-pill {
+    flex-wrap: wrap;
+    border-radius: 16px !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  .med-pill-left {
+    gap: 8px;
+  }
+
+  .med-pill-center {
+    order: 3;
+    flex: 1 1 100% !important;
+    width: 100%;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 8px;
+  }
+
+  .med-search-input {
+    width: 100%;
+    font-size: 15px !important;
+  }
+
+  .med-pill-right {
+    margin-left: auto;
+  }
+
+  #donezo-notif-dropdown {
+    position: fixed !important;
+    top: 66px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+
+  /* ── Dashboard Grids & Cards ── */
+  .med-row-top,
+  .med-row-middle,
+  .med-row-bottom {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .med-profiles-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .med-card,
+  .med-card-demographics {
+    padding: 16px !important;
+    border-radius: 16px !important;
+  }
+
+  .med-patient-num,
+  .med-heartbeat-val {
+    font-size: 1.75rem !important;
+  }
+
+  .med-diag-actions-row {
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+
+  .med-diag-action-pill {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  /* ── Hero Headers & Filter Toolbars ── */
+  .prenatal-hero {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 14px !important;
+    padding: 18px 16px !important;
+    border-radius: 16px !important;
+  }
+
+  .prenatal-title {
+    font-size: 1.35rem !important;
+    line-height: 1.25;
+  }
+
+  .prenatal-hero .btn-prenatal-primary,
+  .prenatal-hero > div:last-child {
+    width: 100%;
+  }
+
+  .prenatal-hero .btn-prenatal-primary {
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  /* Horizontal scrollable tabs */
+  .prenatal-tabs,
+  .maternal-tabs {
+    display: flex !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+
+  .prenatal-tabs::-webkit-scrollbar,
+  .maternal-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .prenatal-tab-item,
+  .maternal-tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-height: 40px;
+  }
+
+  /* ── Forms & Tables ── */
+  .form-row,
+  .form-row-3,
+  .profile-grid,
+  .stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .config-card,
+  .maternal-form-card,
+  .card {
+    padding: 16px !important;
+    border-radius: 14px !important;
+  }
+
+  table {
+    font-size: 0.82rem;
+  }
+
+  table th,
+  table td {
+    padding: 10px 8px !important;
+    white-space: nowrap;
+  }
+
+  /* ── Modals as Mobile Sheets ── */
+  #modal-overlay {
+    padding: 8px !important;
+    align-items: flex-end !important;
+  }
+
+  #modal-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh !important;
+    border-radius: 20px 20px 14px 14px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-header,
+  .modal-footer {
+    position: sticky;
+    background: #ffffff;
+    z-index: 5;
+  }
+
+  .modal-header {
+    top: 0;
+  }
+
+  .modal-footer {
+    bottom: 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* ── Toasts ── */
+  #toast-container {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    top: auto !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .med-profiles-row {
+    grid-template-columns: 1fr !important;
+  }
+
+  .med-workout-donuts-row {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .med-workout-connector {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .med-connector-line {
+    display: none;
+  }
+
+  .modal-footer {
+    flex-direction: column-reverse !important;
+    gap: 8px !important;
+  }
+
+  .modal-footer > button,
+  .modal-footer > a {
+    width: 100% !important;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
