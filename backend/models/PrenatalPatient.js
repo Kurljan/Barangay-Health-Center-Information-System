@@ -96,7 +96,7 @@ const prenatalSchema = new mongoose.Schema({
   address:            { type: String, default: '' },
   purok:              { type: String, default: '' },
   socioEconomicStatus:{ type: String, enum: ['NHTS', 'Non-NHTS', ''], default: '' },
-  ageCategory:        { type: String, enum: ['10-14 y/o', '15-19 y/o', '20-49 y/o', ''], default: '' },
+  ageCategory:        { type: String, enum: ['10-14 y/o', '15-19 y/o', '20-49 y/o', '50+ y/o', ''], default: '' },
 
   // ── Section 2: Obstetric History ──
   lmp:                { type: String },                        // Last Menstrual Period (ISO date)

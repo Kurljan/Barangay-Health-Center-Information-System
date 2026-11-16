@@ -1651,12 +1651,13 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   calcAgeCategory(age) {
     const a = parseInt(age, 10);
-    if (!a || isNaN(a) || a <= 0) {
+    if (!a || isNaN(a) || a < 10) {
       return { category: '' };
     }
     if (a < 15) return { category: '10-14 y/o' };
     if (a <= 19) return { category: '15-19 y/o' };
-    return { category: '20-49 y/o' };
+    if (a <= 49) return { category: '20-49 y/o' };
+    return { category: '50+ y/o' };
   },
 
   handleAgeInput(val, pfx) {
@@ -3120,7 +3121,7 @@ Object.assign(window.Pages, {
           <div class="form-row" style="margin-bottom:0;">
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Blood Pressure (mmHg) <span class="req">*</span></label>
-              <input type="text" class="maternal-input" id="lv-bp" required placeholder="120/80">
+              <input type="text" inputmode="numeric" maxlength="7" class="maternal-input" id="lv-bp" required placeholder="120/80" oninput="this.value=this.value.replace(/[^0-9/]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Weight (kg) <span class="req">*</span></label>
@@ -3278,10 +3279,41 @@ Object.assign(window.Pages, {
     }
 
     const session = Auth.getSession() || {};
+    const bpVal = (document.getElementById('lv-bp')?.value || '').trim();
+    if (!/^\d{2,3}\/\d{2,3}$/.test(bpVal)) {
+      UI.toast('Blood Pressure must be numbers in systolic/diastolic format (e.g. 120/80).', 'error');
+      document.getElementById('lv-bp')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
+      return;
+    }
     const aogVal = parseInt(document.getElementById('lv-aog').value) || 0;
     const wtVal = parseFloat(document.getElementById('lv-weight').value) || 0;
     const fhVal = parseInt(document.getElementById('lv-fh').value) || 0;
     const fhrVal = parseInt(document.getElementById('lv-fhr').value) || 0;
+    if (aogVal < 0 || aogVal > 45) {
+      UI.toast('AOG (weeks) must be between 0 and 45.', 'error');
+      document.getElementById('lv-aog')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
+      return;
+    }
+    if (wtVal < 25 || wtVal > 200) {
+      UI.toast('Weight (kg) must be between 25 and 200.', 'error');
+      document.getElementById('lv-weight')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
+      return;
+    }
+    if (fhVal < 0 || fhVal > 55) {
+      UI.toast('Fundal Height (cm) must be between 0 and 55.', 'error');
+      document.getElementById('lv-fh')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
+      return;
+    }
+    if (fhrVal < 60 || fhrVal > 220) {
+      UI.toast('Fetal Heart Rate (bpm) must be between 60 and 220.', 'error');
+      document.getElementById('lv-fhr')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
+      return;
+    }
     const ifaTabs = parseInt(document.getElementById('lv-ifa-tabs')?.value) || 0;
     const calcTabs = parseInt(document.getElementById('lv-calc-tabs')?.value) || 0;
     const iodineGiven = !!document.getElementById('lv-iodine-chk')?.checked;
