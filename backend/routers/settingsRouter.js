@@ -6,6 +6,7 @@ const { protectRoute, requireRole, optionalAuth } = require('../middleware/auth'
 const router = express.Router();
 
 router.get('/', optionalAuth, settingsController.getSettings);
+router.post('/verify-api-pin', protectRoute, requireRole('Admin'), settingsController.verifyApiPin);
 router.put('/', protectRoute, requireRole('Admin'), settingsController.updateSettings);
 router.post('/request-env-otp', protectRoute, requireRole('Admin'), settingsController.requestEnvOtp);
 router.post('/confirm-env-request', protectRoute, requireRole('Admin'), settingsController.confirmEnvRequest);

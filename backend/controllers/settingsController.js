@@ -404,6 +404,31 @@ async function requestEnvOtp(req, res) {
 }
 
 /**
+ * Verify Super Admin PIN before entering API & Cloud Integrations tab
+ * POST /api/settings/verify-api-pin (Admin only)
+ */
+async function verifyApiPin(req, res) {
+  try {
+    const { pin } = req.body || {};
+    const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim();
+    if (!pin || String(pin).trim() !== suPin) {
+      return res.status(403).json({ error: 'Invalid Super Admin PIN. Access to API & Cloud Integrations denied.' });
+    }
+    await createAuditLog({
+      userId: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'update',
+      target: 'System Settings: API & Cloud Integrations',
+      details: 'Unlocked API & Cloud Integrations tab using Super Admin PIN',
+    }).catch(() => {});
+    return res.json({ verified: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+}
+
+/**
  * Update health center, barangay, and API configuration
  * PUT /api/settings (Admin only)
  */
@@ -421,12 +446,13 @@ async function updateSettings(req, res) {
       'emailEnabled', 'emailHost', 'emailPort', 'emailSecure', 'emailUser', 'emailPass', 'emailFrom', 'appUrl',
       'smsEnabled', 'smsApiKey', 'smsSenderName',
       'reCaptchaEnabled', 'reCaptchaSiteKey', 'reCaptchaSecretKey',
-      'googleCalendarEnabled', 'googleCalendarId', 'googleCalendarClientId', 'googleCalendarClientSecret', 'googleCalendarRefreshToken', 'googleCalendarAccessToken'
+      'googleCalendarEnabled', 'googleCalendarId', 'googleCalendarClientId', 'googleCalendarClientSecret', 'googleCalendarRefreshToken', 'googleCalendarAccessToken',
+      'googleDriveEnabled', 'googleDriveFolderId'
     ].some(k => body[k] !== undefined);
 
     if (hasEnvChanges) {
       const suEmail = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
-      const suPin = (process.env.SU_PIN || '123456').trim();
+      const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim();
       const userEmail = (req.user.email || '').trim().toLowerCase();
       const isSuperAdmin = req.user.role === 'Admin' && userEmail === suEmail;
 
@@ -510,6 +536,25 @@ async function updateSettings(req, res) {
     await settings.save();
     if (hasEnvChanges) {
       syncEnvFile(body);
+      // Always notify Super Admin / IT Specialist when API & Cloud Integration settings are modified
+      try {
+        const suEmail = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
+        const User = require('../models/User');
+        const itAdmins = await User.find({ role: 'Admin', profession: 'IT Specialist', status: 'Active' }).select('email').lean();
+        const recipients = Array.from(new Set([suEmail, ...itAdmins.map(u => (u.email || '').trim().toLowerCase()).filter(Boolean)]));
+        const changeSummary = summarizeChanges(body);
+        const mailer = await require('../utils/mailer').getMailer();
+        if (mailer && recipients.length) {
+          await mailer.sendMail({
+            from: process.env.EMAIL_FROM || `BHIS System <${suEmail}>`,
+            to: recipients.join(','),
+            subject: '[BHIS Security Alert] API & Cloud Integration Settings Modified',
+            text: `API & Cloud Integration settings were modified by ${req.user.name || req.user.username} (${req.user.email || req.user.username}).\n\nChanges:\n${(changeSummary || []).join('\n') || 'Configuration updated.'}`,
+          }).catch(() => {});
+        }
+      } catch (notifyErr) {
+        console.warn('IT/Super Admin notification error:', notifyErr.message);
+      }
     }
     invalidateConfigCache();
 
@@ -1434,6 +1479,7 @@ async function cleanupGoogleTests(req, res) {
 
 module.exports = {
   getSettings,
+  verifyApiPin,
   updateSettings,
   testEmailConfig,
   testSmsConfig,
