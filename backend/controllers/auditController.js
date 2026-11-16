@@ -125,8 +125,79 @@ async function createManualAuditLog(req, res) {
   }
 }
 
+/**
+ * Get dedicated activity logs for the currently logged-in user
+ * GET /api/audit/me
+ */
+async function getMyActivityLogs(req, res) {
+  try {
+    const { search = '', action = 'all', dateFrom, dateTo, page = 1, limit = 30 } = req.query;
+    const ownerScope = { $or: [{ userId: req.user._id }, { username: req.user.username }] };
+    const clauses = [ownerScope];
+
+    if (action !== 'all') clauses.push({ action });
+
+    if (search && search.trim()) {
+      const re = new RegExp(escapeRegex(search.trim()), 'i');
+      clauses.push({ $or: [{ target: re }, { details: re }, { action: re }] });
+    }
+
+    if (dateFrom || dateTo) {
+      const ts = {};
+      if (dateFrom) {
+        ts.$gte = new Date(dateFrom.includes('T') ? dateFrom : `${dateFrom}T00:00:00.000`);
+      }
+      if (dateTo) {
+        ts.$lte = new Date(dateTo.includes('T') ? dateTo : `${dateTo}T23:59:59.999`);
+      }
+      clauses.push({ timestamp: ts });
+    }
+
+    const filter = clauses.length === 1 ? ownerScope : { $and: clauses };
+
+    const [total, logs, summaryFacet] = await Promise.all([
+      AuditLog.countDocuments(filter),
+      AuditLog.find(filter)
+        .sort({ timestamp: -1 })
+        .skip((page - 1) * limit)
+        .limit(Number(limit))
+        .lean(),
+      AuditLog.aggregate([
+        { $match: ownerScope },
+        {
+          $group: {
+            _id: null,
+            totalAll: { $sum: 1 },
+            loginCount: {
+              $sum: { $cond: [{ $in: ['$action', ['login', 'logout']] }, 1, 0] }
+            },
+            clinicalCount: {
+              $sum: { $cond: [{ $in: ['$action', ['create', 'edit', 'update']] }, 1, 0] }
+            },
+            systemCount: {
+              $sum: { $cond: [{ $in: ['$action', ['delete', 'archive', 'export', 'view']] }, 1, 0] }
+            }
+          }
+        }
+      ]).catch(() => [])
+    ]);
+
+    const summary = (summaryFacet && summaryFacet[0]) || {
+      totalAll: total,
+      loginCount: 0,
+      clinicalCount: 0,
+      systemCount: 0
+    };
+
+    res.json({ logs, total, page: Number(page), pages: Math.ceil(total / limit), summary });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
 module.exports = {
   getAuditLogs,
+  getMyActivityLogs,
   clearAuditLogs,
   createManualAuditLog,
 };

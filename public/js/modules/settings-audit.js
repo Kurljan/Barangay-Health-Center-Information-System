@@ -3095,5 +3095,118 @@ Object.assign(window.Pages, {
   archivesPage(el, session, routeKey) {
     State.prenatal.activeTab = 'archives';
     Pages.prenatalPage(el, session, routeKey && routeKey.includes('midwife') ? 'midwife-prenatal' : 'admin-prenatal');
+  },
+
+  async myActivityLog(el, session, page = 1) {
+    State.myLog = State.myLog || { search: '', action: 'all', dateFrom: '', dateTo: '' };
+    el.innerHTML = '<div class="page-content"><div style="text-align:center;padding:60px;color:var(--med-text-muted);"><i data-lucide="loader" class="spin"></i> Loading My Activity Log…</div></div>';
+    if (window.lucide) lucide.createIcons();
+
+    const params = new URLSearchParams({ page, limit: 25 });
+    if (State.myLog.search) params.set('search', State.myLog.search);
+    if (State.myLog.action && State.myLog.action !== 'all') params.set('action', State.myLog.action);
+    if (State.myLog.dateFrom) params.set('dateFrom', State.myLog.dateFrom);
+    if (State.myLog.dateTo) params.set('dateTo', State.myLog.dateTo);
+
+    let data = { logs: [], total: 0, page: 1, pages: 1, summary: {} };
+    try {
+      data = await API.get('/audit/me?' + params.toString());
+    } catch (err) {
+      el.innerHTML = `<div class="page-content"><div class="alert alert-danger">Error loading your activity log: ${esc(err.message)}</div></div>`;
+      return;
+    }
+
+    const logs = data.logs || [];
+    const s = data.summary || {};
+    const actionBadge = (act) => {
+      const a = String(act || '').toLowerCase();
+      if (a.includes('delete') || a.includes('archive')) return 'background:#fee2e2;color:#dc2626;';
+      if (a.includes('create') || a.includes('login')) return 'background:#dcfce7;color:#15803d;';
+      if (a.includes('update') || a.includes('edit')) return 'background:#e0f2fe;color:#0369a1;';
+      return 'background:var(--med-mint-subtle);color:var(--med-forest);';
+    };
+
+    el.innerHTML = `
+      <div class="med-dash-wrapper">
+        <div class="prenatal-hero" style="margin-bottom:18px;">
+          <div>
+            <span class="prenatal-eyebrow"><i class="ph-bold ph-clock-counter-clockwise"></i> PERSONAL SYSTEM ACTIVITY</span>
+            <h1 class="prenatal-title">My Activity Log</h1>
+            <p class="prenatal-subtitle">Dedicated log of actions performed by <strong>${esc(session.name || session.username)}</strong> (@${esc(session.username)}).</p>
+          </div>
+        </div>
+
+        <div class="med-row-middle" style="margin-bottom:18px;">
+          <div class="med-card">
+            <div class="med-card-title">Total My Actions</div>
+            <div class="med-card-subtitle">All recorded events</div>
+            <div class="med-patient-num" style="margin-top:10px;">${s.totalAll || data.total || 0}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#15803d;">Logins &amp; Logouts</div>
+            <div class="med-card-subtitle">Session history</div>
+            <div class="med-patient-num" style="margin-top:10px;color:#15803d;">${s.loginCount || 0}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title" style="color:#0284c7;">Creates &amp; Edits</div>
+            <div class="med-card-subtitle">Records &amp; updates</div>
+            <div class="med-patient-num" style="margin-top:10px;color:#0284c7;">${s.clinicalCount || 0}</div>
+          </div>
+          <div class="med-card">
+            <div class="med-card-title">Views &amp; Exports</div>
+            <div class="med-card-subtitle">Reports &amp; archives</div>
+            <div class="med-patient-num" style="margin-top:10px;">${s.systemCount || 0}</div>
+          </div>
+        </div>
+
+        <div class="med-card">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input type="text" class="form-control" id="mylog-search" value="${esc(State.myLog.search)}" placeholder="Search target or details..." style="width:220px;">
+              <select class="form-control" id="mylog-action" style="width:150px;">
+                <option value="all" ${State.myLog.action === 'all' ? 'selected' : ''}>All Actions</option>
+                <option value="login" ${State.myLog.action === 'login' ? 'selected' : ''}>Login</option>
+                <option value="logout" ${State.myLog.action === 'logout' ? 'selected' : ''}>Logout</option>
+                <option value="create" ${State.myLog.action === 'create' ? 'selected' : ''}>Create</option>
+                <option value="update" ${State.myLog.action === 'update' ? 'selected' : ''}>Update</option>
+                <option value="delete" ${State.myLog.action === 'delete' ? 'selected' : ''}>Delete</option>
+                <option value="view" ${State.myLog.action === 'view' ? 'selected' : ''}>View</option>
+                <option value="export" ${State.myLog.action === 'export' ? 'selected' : ''}>Export</option>
+              </select>
+              <input type="date" class="form-control" id="mylog-from" value="${esc(State.myLog.dateFrom)}" style="width:145px;">
+              <input type="date" class="form-control" id="mylog-to" value="${esc(State.myLog.dateTo)}" style="width:145px;">
+              <button class="btn btn-dark btn-sm" style="background:#0e382c;border-color:#0e382c;" onclick="State.myLog.search=document.getElementById('mylog-search').value.trim();State.myLog.action=document.getElementById('mylog-action').value;State.myLog.dateFrom=document.getElementById('mylog-from').value;State.myLog.dateTo=document.getElementById('mylog-to').value;Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),1)">Filter</button>
+              <button class="btn btn-outline btn-sm" onclick="State.myLog={search:'',action:'all',dateFrom:'',dateTo:''};Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),1)">Reset</button>
+            </div>
+            <span style="font-size:0.8rem;color:var(--med-text-muted);">${data.total || 0} entries</span>
+          </div>
+
+          ${logs.length ? `
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Date &amp; Time</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+              <tbody>
+                ${logs.map(l => `
+                  <tr>
+                    <td style="white-space:nowrap;font-size:0.8rem;">${fmtDateTime(l.timestamp || l.createdAt)}</td>
+                    <td><span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.7rem;font-weight:700;text-transform:uppercase;${actionBadge(l.action)}">${esc(l.action || 'event')}</span></td>
+                    <td style="font-size:0.84rem;font-weight:600;">${esc(l.target || '—')}</td>
+                    <td style="font-size:0.8rem;color:var(--med-text-muted);">${esc(l.details || '—')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+            <span style="font-size:0.8rem;color:var(--med-text-muted);">Page ${data.page || 1} of ${data.pages || 1}</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-outline btn-sm" ${(data.page || 1) <= 1 ? 'disabled' : ''} onclick="Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),${(data.page || 1) - 1})">Previous</button>
+              <button class="btn btn-outline btn-sm" ${(data.page || 1) >= (data.pages || 1) ? 'disabled' : ''} onclick="Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),${(data.page || 1) + 1})">Next</button>
+            </div>
+          </div>
+          ` : '<div class="empty-state"><p>No activity records found for your account.</p></div>'}
+        </div>
+      </div>`;
+    if (window.lucide) lucide.createIcons();
   }
 });

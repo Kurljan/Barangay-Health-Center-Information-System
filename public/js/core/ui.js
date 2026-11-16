@@ -860,7 +860,8 @@ const UI = {
     const isUsers = current.includes('users');
     const isArchives = current.includes('archives');
     const isSettings = current.includes('settings');
-    const isAudit = current.includes('audit');
+    const isAudit = current === 'admin-audit';
+    const isMyLog = current.includes('my-log');
     const isProfile = current.includes('profile');
 
     const canReadMed = window.Permissions ? Permissions.has('canReadMedical', session) : true;
@@ -907,6 +908,9 @@ const UI = {
         <i class="ph-bold ph-shield-check"></i> <span>Audit Logs</span>
       </button>
       ` : ''}
+      <button class="med-sidebar-item ${isMyLog ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-my-log' : (role === 'BHW' ? 'bhw-my-log' : 'admin-my-log')}');UI.closeSidebar()">
+        <i class="ph-bold ph-clock-counter-clockwise"></i> <span>My Activity Log</span>
+      </button>
       <button class="med-sidebar-item ${isProfile ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-profile' : (role === 'BHW' ? 'bhw-profile' : 'admin-profile')}');UI.closeSidebar()">
         <i class="ph-bold ph-user-circle"></i> <span>My Profile</span>
       </button>

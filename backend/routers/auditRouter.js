@@ -6,7 +6,8 @@ const { protectRoute, requirePermission } = require('../middleware/auth');
 const router = express.Router();
 router.use(protectRoute);
 
-// Any authenticated health staff can submit client-side audit events (views, exports)
+// Any authenticated health staff can view their own dedicated activity log or submit manual audit events
+router.get('/me', auditController.getMyActivityLogs);
 router.post('/', auditController.createManualAuditLog);
 
 // Audit log viewing and clearing is strictly system-admin only

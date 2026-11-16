@@ -48,6 +48,7 @@ const ROUTES = {
   'admin-audit': ['Admin'],
   'admin-settings': ['Admin'],
   'admin-profile': ['Admin'],
+  'admin-my-log': ['Admin'],
   'midwife-dashboard': ['Midwife'],
   'midwife-prenatal': ['Midwife'],
   'midwife-immunization': ['Midwife'],
@@ -55,10 +56,12 @@ const ROUTES = {
   'midwife-reports': ['Midwife'],
   'midwife-archives': ['Midwife'],
   'midwife-profile': ['Midwife'],
+  'midwife-my-log': ['Midwife'],
   'bhw-dashboard': ['BHW'],
   'bhw-prenatal': ['BHW'],
   'bhw-children': ['BHW'],
   'bhw-profile': ['BHW'],
+  'bhw-my-log': ['BHW'],
 };
 
 // Ensure globals on window for cross-script access

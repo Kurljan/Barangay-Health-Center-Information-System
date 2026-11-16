@@ -246,6 +246,7 @@ const Router = {
         else { State.prenatal.activeTab = 'archives'; Pages.prenatalPage(el, session, 'admin-prenatal'); }
         break;
       case 'admin-profile': Pages.profilePage(el, session); break;
+      case 'admin-my-log': Pages.myActivityLog(el, session); break;
       case 'midwife-dashboard': Pages.midwifeDashboard(el, session); break;
       case 'midwife-prenatal': Pages.prenatalPage(el, session, rk); break;
       case 'midwife-immunization': Pages.immunizationPage(el, session, rk); break;
@@ -253,10 +254,12 @@ const Router = {
       case 'midwife-reports': Pages.reportsPage(el, session, rk); break;
       case 'midwife-archives': State.prenatal.activeTab = 'archives'; Pages.prenatalPage(el, session, 'midwife-prenatal'); break;
       case 'midwife-profile': Pages.profilePage(el, session); break;
+      case 'midwife-my-log': Pages.myActivityLog(el, session); break;
       case 'bhw-dashboard': Pages.bhwDashboard(el, session); break;
       case 'bhw-prenatal': Pages.bhwPrenatal(el, session); break;
       case 'bhw-children': Pages.bhwChildren(el, session); break;
       case 'bhw-profile': Pages.profilePage(el, session); break;
+      case 'bhw-my-log': Pages.myActivityLog(el, session); break;
       default: this.navigate(Auth.defaultRoute(session.role)); break;
     }
     if (window.lucide) lucide.createIcons();
