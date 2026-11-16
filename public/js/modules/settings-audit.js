@@ -1800,16 +1800,22 @@ Object.assign(window.Pages, {
   },
 
   promptApiPinAndSwitch() {
-    UI.openModal('Super Admin PIN Required', `
-      <form onsubmit="Pages.verifyApiPinSubmit(event)" style="padding:4px 0;">
-        <p style="font-size:0.88rem;color:#334155;margin-bottom:14px;">
-          Enter the Super Admin Master PIN to access <strong>API &amp; Cloud Integrations</strong>. Any changes made here will notify the Super Admin / IT Specialist.
-        </p>
-        <div class="form-group">
-          <label style="font-weight:600;font-size:0.85rem;">Super Admin PIN <span class="req">*</span></label>
-          <input type="password" class="form-control" id="api-tab-pin-input" required placeholder="Enter Super Admin PIN" autocomplete="off" autofocus>
+    UI.showModal(`
+      <div class="modal-header">
+        <h3>Super Admin PIN Required</h3>
+        <button type="button" class="modal-close" onclick="UI.closeModal()">&times;</button>
+      </div>
+      <form onsubmit="Pages.verifyApiPinSubmit(event)">
+        <div class="modal-body" style="padding:18px 20px;">
+          <p style="font-size:0.88rem;color:#334155;margin-bottom:14px;">
+            Enter the Super Admin Master PIN to access <strong>API &amp; Cloud Integrations</strong>. Any changes made here will notify the Super Admin / IT Specialist.
+          </p>
+          <div class="form-group">
+            <label style="font-weight:600;font-size:0.85rem;">Super Admin PIN <span class="req">*</span></label>
+            <input type="password" class="form-control" id="api-tab-pin-input" required placeholder="Enter Super Admin PIN" autocomplete="off" autofocus>
+          </div>
         </div>
-        <div class="modal-footer" style="padding-top:14px;border-top:1px solid #f1f5f9;margin-top:14px;">
+        <div class="modal-footer" style="padding:12px 20px;border-top:1px solid #f1f5f9;">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
           <button type="submit" class="btn btn-dark" id="api-tab-pin-btn" style="background:#0e382c;border-color:#0e382c;">Unlock Integrations</button>
         </div>

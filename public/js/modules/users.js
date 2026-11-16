@@ -722,8 +722,12 @@ Object.assign(window.Pages, {
   },
 
   showConfirmProfessionModal(userId, requestedProfession, msg) {
-    UI.openModal('Super Admin (IT) Confirmation Required', `
-      <div style="padding:6px 0;">
+    UI.showModal(`
+      <div class="modal-header">
+        <h3>Super Admin (IT) Confirmation Required</h3>
+        <button type="button" class="modal-close" onclick="UI.closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:18px 20px;">
         <p style="font-size:0.88rem;color:#334155;margin-bottom:12px;">
           ${esc(msg || `Changing Admin profession to "${requestedProfession}" requires Super Admin (IT) confirmation.`)}
         </p>
@@ -731,10 +735,10 @@ Object.assign(window.Pages, {
           <label style="font-weight:600;font-size:0.85rem;">Super Admin Confirmation Code or Master Control Code</label>
           <input type="text" class="form-control" id="prof-confirm-code" placeholder="6-digit code or BHIS-MASTER-..." autocomplete="off">
         </div>
-        <div class="modal-footer" style="padding-top:14px;border-top:1px solid #f1f5f9;margin-top:14px;">
-          <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Confirm Later</button>
-          <button type="button" class="btn btn-dark" style="background:#0e382c;border-color:#0e382c;" onclick="Pages.submitProfessionConfirmation('${userId}')">Verify &amp; Apply</button>
-        </div>
+      </div>
+      <div class="modal-footer" style="padding:12px 20px;border-top:1px solid #f1f5f9;">
+        <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Confirm Later</button>
+        <button type="button" class="btn btn-dark" style="background:#0e382c;border-color:#0e382c;" onclick="Pages.submitProfessionConfirmation('${userId}')">Verify &amp; Apply</button>
       </div>
     `);
   },
