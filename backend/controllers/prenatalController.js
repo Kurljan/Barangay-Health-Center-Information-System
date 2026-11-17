@@ -4,6 +4,7 @@ const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 const { syncPrenatalScheduleToGoogle } = require('../utils/googleCalendar');
 const { triggerAutoDriveBackup } = require('../utils/googleDrive');
+const { hydratePrenatalRecords } = require('../utils/normalizedSync');
 
 /**
  * Get all prenatal patient records with filters
@@ -52,7 +53,7 @@ async function getPrenatalRecords(req, res) {
 
     const filter = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
 
-    const [total, records] = await Promise.all([
+    const [total, rawRecords] = await Promise.all([
       Prenatal.countDocuments(filter),
       Prenatal.find(filter)
         .sort({ createdAt: -1 })
@@ -61,6 +62,7 @@ async function getPrenatalRecords(req, res) {
         .lean()
     ]);
 
+    const records = await hydratePrenatalRecords(rawRecords).catch(() => rawRecords);
     res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -73,9 +75,9 @@ async function getPrenatalRecords(req, res) {
  */
 async function getPrenatalRecordById(req, res) {
   try {
-    const record = await Prenatal.findById(req.params.id);
-    if (!record) return res.status(404).json({ error: 'Record not found.' });
-    await syncPrenatalCollections(record).catch(() => {});
+    const doc = await Prenatal.findById(req.params.id).lean();
+    if (!doc) return res.status(404).json({ error: 'Record not found.' });
+    const [record] = await hydratePrenatalRecords([doc]).catch(() => [doc]);
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });

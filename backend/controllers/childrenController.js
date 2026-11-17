@@ -4,6 +4,7 @@ const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 const { syncChildVaccineScheduleToGoogle } = require('../utils/googleCalendar');
 const { triggerAutoDriveBackup } = require('../utils/googleDrive');
+const { hydrateChildRecords } = require('../utils/normalizedSync');
 
 /**
  * Get all child immunization records with filters and pagination
@@ -27,7 +28,7 @@ async function getChildren(req, res) {
       ];
     }
 
-    const [total, records] = await Promise.all([
+    const [total, rawRecords] = await Promise.all([
       Child.countDocuments(filter),
       Child.find(filter)
         .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
@@ -37,6 +38,7 @@ async function getChildren(req, res) {
         .lean()
     ]);
 
+    const records = await hydrateChildRecords(rawRecords).catch(() => rawRecords);
     res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -49,10 +51,11 @@ async function getChildren(req, res) {
  */
 async function getChildById(req, res) {
   try {
-    const record = await Child.findById(req.params.id)
-      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
-    if (!record) return res.status(404).json({ error: 'Record not found.' });
-    await syncChildImmunizationRecords(record).catch(() => {});
+    const doc = await Child.findById(req.params.id)
+      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
+      .lean();
+    if (!doc) return res.status(404).json({ error: 'Record not found.' });
+    const [record] = await hydrateChildRecords([doc]).catch(() => [doc]);
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
