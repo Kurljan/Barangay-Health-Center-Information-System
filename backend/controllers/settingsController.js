@@ -152,7 +152,9 @@ function applySettingsBody(settings, body) {
   // 2. Google OAuth Integration
   if (body.googleAuthEnabled !== undefined) settings.googleAuthEnabled = Boolean(body.googleAuthEnabled);
   if (body.googleClientId !== undefined) settings.googleClientId = body.googleClientId.trim();
-  if (body.googleClientSecret !== undefined) settings.googleClientSecret = body.googleClientSecret.trim();
+  if (body.googleClientSecret !== undefined && !String(body.googleClientSecret).includes('••••')) {
+    settings.googleClientSecret = body.googleClientSecret.trim();
+  }
 
   // 3. Email / SMTP Service Integration
   if (body.emailEnabled !== undefined) settings.emailEnabled = Boolean(body.emailEnabled);
