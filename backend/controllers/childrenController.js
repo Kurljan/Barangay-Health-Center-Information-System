@@ -62,11 +62,21 @@ async function getChildById(req, res) {
  * Register child for immunization tracking
  * POST /api/children
  */
+const { resolvePurok, resolveMotherId, normalizeChildVaccines } = require('../utils/normalizer');
+
 async function createChild(req, res) {
   try {
     const data = { ...req.body, createdBy: req.user.username };
     if (!data.motherId || data.motherId === '' || data.motherId === 'null') {
-      data.motherId = null;
+      data.motherId = await resolveMotherId(data.motherName).catch(() => null);
+    }
+    if (data.purok || data.address) {
+      const { purokId, purokName } = await resolvePurok(data.purok || data.address).catch(() => ({}));
+      if (purokId) data.purokId = purokId;
+      if (purokName) data.purok = purokName;
+    }
+    if (Array.isArray(data.vaccines) && data.vaccines.length) {
+      data.vaccines = await normalizeChildVaccines(data.vaccines).catch(() => data.vaccines);
     }
     if (data.firstName || data.lastName) {
       const parts = [data.firstName, data.middleName, data.lastName, data.suffix].filter(Boolean);
@@ -98,7 +108,15 @@ async function updateChild(req, res) {
   try {
     const updateData = { ...req.body };
     if (!updateData.motherId || updateData.motherId === '' || updateData.motherId === 'null') {
-      updateData.motherId = null;
+      updateData.motherId = await resolveMotherId(updateData.motherName).catch(() => null);
+    }
+    if (updateData.purok || updateData.address) {
+      const { purokId, purokName } = await resolvePurok(updateData.purok || updateData.address).catch(() => ({}));
+      if (purokId) updateData.purokId = purokId;
+      if (purokName) updateData.purok = purokName;
+    }
+    if (Array.isArray(updateData.vaccines) && updateData.vaccines.length) {
+      updateData.vaccines = await normalizeChildVaccines(updateData.vaccines).catch(() => updateData.vaccines);
     }
     if (updateData.firstName || updateData.lastName) {
       const parts = [updateData.firstName, updateData.middleName, updateData.lastName, updateData.suffix].filter(Boolean);

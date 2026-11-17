@@ -2,11 +2,13 @@
 const mongoose = require('mongoose');
 
 const vaccineGivenSchema = new mongoose.Schema({
-  vaccineId: { type: String, required: true },  // e.g. 'bcg', 'hepb', 'pentavalent', or ObjectId
-  dose:      { type: Number, required: true },   // 1, 2, 3...
-  date:      { type: String, default: '' },   // ISO date given or scheduled
-  status:    { type: String, enum: ['Scheduled', 'Given'], default: 'Given' },
-  givenBy:   { type: String, default: '' },      // Vaccinator name / role
+  vaccineId:      { type: String, required: true },  // e.g. 'bcg', 'hepb', 'pentavalent', or ObjectId
+  vaccineRef:     { type: mongoose.Schema.Types.ObjectId, ref: 'Vaccine', default: null },
+  dose:           { type: Number, required: true },   // 1, 2, 3...
+  date:           { type: String, default: '' },   // ISO date given or scheduled
+  status:         { type: String, enum: ['Scheduled', 'Given'], default: 'Given' },
+  givenBy:        { type: String, default: '' },      // Vaccinator name / role
+  administeredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   lotNumber: { type: String, default: '' },      // Vaccine vial lot/batch number
   site:          { type: String, default: '' },      // Injection or administration site
   remarks:       { type: String, default: '' },      // Clinical notes / AEFI observations
@@ -26,6 +28,7 @@ const childSchema = new mongoose.Schema({
   motherId:    { type: mongoose.Schema.Types.ObjectId, ref: 'PrenatalPatient', default: null },
   address:     { type: String, default: '' },
   purok:       { type: String, default: '' },
+  purokId:     { type: mongoose.Schema.Types.ObjectId, ref: 'Purok', default: null },
   contact:     { type: String, default: '' },
   vaccines:    [vaccineGivenSchema],               // Array of doses actually given
   createdBy:   { type: String, required: true },

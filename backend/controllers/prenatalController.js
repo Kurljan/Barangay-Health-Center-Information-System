@@ -85,11 +85,18 @@ async function getPrenatalRecordById(req, res) {
  * Register new prenatal patient
  * POST /api/prenatal
  */
+const { resolvePurok } = require('../utils/normalizer');
+
 async function createPrenatalRecord(req, res) {
   try {
     const mi = req.body.middleInitial && req.body.middleInitial !== 'N/A' ? ` ${req.body.middleInitial}.` : '';
     const fullName = `${req.body.firstName || ''}${mi} ${req.body.lastName || ''}`.trim() || req.body.name;
     const data = { ...req.body, name: fullName, createdBy: req.user.username };
+    if (data.purok || data.address) {
+      const { purokId, purokName } = await resolvePurok(data.purok || data.address).catch(() => ({}));
+      if (purokId) data.purokId = purokId;
+      if (purokName && !data.purok) data.purok = purokName;
+    }
     const record = await Prenatal.create(data);
 
     await createAuditLog({
@@ -128,6 +135,12 @@ async function updatePrenatalRecord(req, res) {
     if (updateData.firstName || updateData.lastName) {
       const mi = updateData.middleInitial && updateData.middleInitial !== 'N/A' ? ` ${updateData.middleInitial}.` : '';
       updateData.name = `${updateData.firstName || ''}${mi} ${updateData.lastName || ''}`.trim();
+    }
+
+    if (updateData.purok || updateData.address) {
+      const { purokId, purokName } = await resolvePurok(updateData.purok || updateData.address).catch(() => ({}));
+      if (purokId) updateData.purokId = purokId;
+      if (purokName && !updateData.purok) updateData.purok = purokName;
     }
 
     const record = await Prenatal.findByIdAndUpdate(req.params.id, updateData, {

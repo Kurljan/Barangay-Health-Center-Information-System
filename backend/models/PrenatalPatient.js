@@ -95,6 +95,7 @@ const prenatalSchema = new mongoose.Schema({
   lastName:           { type: String, required: true, trim: true },
   address:            { type: String, default: '' },
   purok:              { type: String, default: '' },
+  purokId:            { type: mongoose.Schema.Types.ObjectId, ref: 'Purok', default: null },
   socioEconomicStatus:{ type: String, enum: ['NHTS', 'Non-NHTS', ''], default: '' },
   ageCategory:        { type: String, enum: ['10-14 y/o', '15-19 y/o', '20-49 y/o', '50+ y/o', ''], default: '' },
 
