@@ -2640,8 +2640,8 @@ Object.assign(window.Pages, {
   },
 
   async addToGoogleCalendarChildVaccine(childId, vaccineId, dose, existingSyncResult = null) {
-    const allChildren = State.cache.allChildren || State.cache.children || [];
-    const c = allChildren.find(x => x.id === childId || String(x._id) === childId);
+    const allChildren = [...(State.cache.allChildren || []), ...(State.cache.children || [])];
+    const c = allChildren.find(x => String(x.id || x._id) === String(childId));
     if (!c) {
       UI.toast('Child record not found.', 'error');
       return;
@@ -2649,9 +2649,17 @@ Object.assign(window.Pages, {
 
     const rows = Imm.scheduleRows(c);
     const doseNum = Number(dose);
-    const target = rows.find(r => (r.vaccineId === vaccineId || r.code === vaccineId) && Number(r.dose) === doseNum);
+    const vKey = String(vaccineId || '').toLowerCase();
+    const target = rows.find(r =>
+      (String(r.vaccineId || '').toLowerCase() === vKey || String(r.code || '').toLowerCase() === vKey) &&
+      Number(r.dose) === doseNum
+    );
 
-    const vObj = VACCINE_SCHEDULE.find(x => x.id === vaccineId || x._id === vaccineId || x.code === vaccineId);
+    const vObj = VACCINE_SCHEDULE.find(x =>
+      String(x.id || '').toLowerCase() === vKey ||
+      String(x._id || '').toLowerCase() === vKey ||
+      String(x.code || '').toLowerCase() === vKey
+    );
     const vaccineName = vObj ? vObj.name : (target ? target.vaccineName : 'Child Vaccine');
 
     let scheduleDate = '';

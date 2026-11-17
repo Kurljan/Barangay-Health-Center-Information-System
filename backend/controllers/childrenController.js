@@ -187,20 +187,22 @@ async function syncVaccines(req, res) {
       req.params.id,
       { vaccines: req.body.vaccines },
       { new: true }
-    );
+    ).lean();
     if (!record) return res.status(404).json({ error: 'Child not found.' });
+    await syncChildImmunizationRecords(record).catch(() => {});
+    const [hydrated] = await hydrateChildRecords([record]).catch(() => [record]);
 
     await createAuditLog({
       userId: req.user._id,
       username: req.user.username,
       role: req.user.role,
       action: 'update',
-      target: `Child Vaccines: ${record.name}`,
+      target: `Child Vaccines: ${hydrated.name || record.name || ''}`,
       details: 'Updated immunization record',
     });
 
     triggerAutoDriveBackup(req.user);
-    res.json({ record });
+    res.json({ record: hydrated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -219,6 +221,14 @@ async function addOrUpdateSchedule(req, res) {
 
     const child = await Child.findById(req.params.id);
     if (!child) return res.status(404).json({ error: 'Child not found.' });
+
+    // Hydrate existing 3NF immunization records if embedded array was pruned
+    if (!child.vaccines || !child.vaccines.length) {
+      const [hydratedDoc] = await hydrateChildRecords([child.toObject()]).catch(() => []);
+      if (hydratedDoc && Array.isArray(hydratedDoc.vaccines) && hydratedDoc.vaccines.length) {
+        child.vaccines = hydratedDoc.vaccines;
+      }
+    }
 
     const idx = child.vaccines.findIndex(v =>
       (v.vaccineId === vaccineId || String(v.vaccineId).toLowerCase() === String(vaccineId).toLowerCase()) &&
@@ -277,7 +287,8 @@ async function addOrUpdateSchedule(req, res) {
 
     triggerAutoDriveBackup(req.user);
     await syncChildImmunizationRecords(child).catch(() => {});
-    res.json({ record: child, calendarSync });
+    const [hydratedChild] = await hydrateChildRecords([child.toObject()]).catch(() => [child]);
+    res.json({ record: hydratedChild, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -292,6 +303,13 @@ async function cancelSchedule(req, res) {
     const { id, vaccineId, dose } = req.params;
     const child = await Child.findById(id);
     if (!child) return res.status(404).json({ error: 'Child not found.' });
+
+    if (!child.vaccines || !child.vaccines.length) {
+      const [hydratedDoc] = await hydrateChildRecords([child.toObject()]).catch(() => []);
+      if (hydratedDoc && Array.isArray(hydratedDoc.vaccines) && hydratedDoc.vaccines.length) {
+        child.vaccines = hydratedDoc.vaccines;
+      }
+    }
 
     const initialLen = child.vaccines.length;
     child.vaccines = child.vaccines.filter(v =>
