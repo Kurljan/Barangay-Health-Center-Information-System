@@ -152,8 +152,8 @@ const prenatalSchema = new mongoose.Schema({
   targetVisitLabel:    { type: String, default: '' },
 }, { timestamps: true });
 
-// Pre-save hook to ensure name field is always synchronized
-prenatalSchema.pre('save', function(next) {
+// Pre-validate hook to ensure name field is always synchronized
+prenatalSchema.pre('validate', function(next) {
   const mi = this.middleInitial && this.middleInitial !== 'N/A' ? ` ${this.middleInitial}.` : '';
   this.name = `${this.firstName || ''}${mi} ${this.lastName || ''}`.trim();
   if (this.para != null && this.gravida != null && Number(this.para) > Number(this.gravida)) {

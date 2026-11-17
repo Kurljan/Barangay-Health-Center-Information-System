@@ -17,7 +17,7 @@ const vaccineGivenSchema = new mongoose.Schema({
 }, { _id: true });
 
 const childSchema = new mongoose.Schema({
-  name:        { type: String, required: true, trim: true },
+  name:        { type: String, default: '', trim: true },
   firstName:   { type: String, trim: true, default: '' },
   middleName:  { type: String, trim: true, default: '' },
   lastName:    { type: String, trim: true, default: '' },
@@ -36,8 +36,8 @@ const childSchema = new mongoose.Schema({
   archived:    { type: Boolean, default: false },
 }, { timestamps: true });
 
-// Pre-save hook to ensure name field is always synchronized
-childSchema.pre('save', function(next) {
+// Pre-validate hook to ensure name field is always synchronized
+childSchema.pre('validate', function(next) {
   if (this.firstName || this.lastName) {
     const parts = [this.firstName, this.middleName, this.lastName, this.suffix].filter(Boolean);
     this.name = parts.join(' ').replace(/\s+/g, ' ').trim();
