@@ -21,10 +21,11 @@ const {
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
+const useEnv = args.includes('--use-env');
 const uriArg = args.find((a) => a.startsWith('--uri='));
 const targetUri = uriArg
   ? uriArg.slice('--uri='.length)
-  : (process.env.LOCAL_MONGO_URI || 'mongodb://127.0.0.1:27017/bhis_db');
+  : (useEnv ? process.env.MONGO_URI : (process.env.LOCAL_MONGO_URI || 'mongodb://127.0.0.1:27017/bhis_db'));
 
 async function run() {
   console.log(`Connecting to: ${targetUri.replace(/\/\/([^:]+):([^@]+)@/, '//***:***@')}`);
