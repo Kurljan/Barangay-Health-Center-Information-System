@@ -9,6 +9,7 @@ const vaccinesRouter = require('./vaccinesRouter');
 const reportsRouter = require('./reportsRouter');
 const settingsRouter = require('./settingsRouter');
 const auditRouter = require('./auditRouter');
+const concurrencyRouter = require('./concurrencyRouter');
 
 const router = express.Router();
 
@@ -20,6 +21,7 @@ router.use('/vaccines', vaccinesRouter);
 router.use('/reports', reportsRouter);
 router.use('/settings', settingsRouter);
 router.use('/audit', auditRouter);
+router.use('/concurrency', concurrencyRouter);
 
 module.exports = {
   apiRouter: router,

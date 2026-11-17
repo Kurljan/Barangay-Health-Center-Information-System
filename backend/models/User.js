@@ -49,4 +49,7 @@ userSchema.methods.toJSON = function () {
   return obj;
 };
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+userSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('User', userSchema);

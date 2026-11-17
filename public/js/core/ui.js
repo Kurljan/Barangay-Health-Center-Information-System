@@ -96,6 +96,7 @@ const UI = {
   },
 
   closeModal() {
+    if (window.Concurrency) Concurrency.release();
     document.getElementById('modal-overlay').style.display = 'none';
     document.getElementById('modal-container').innerHTML = '';
     UI._pendingConfirm = null;

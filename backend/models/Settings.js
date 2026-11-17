@@ -60,4 +60,7 @@ const settingsSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // Only ever one settings document in the collection (singleton pattern)
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+settingsSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('Settings', settingsSchema);

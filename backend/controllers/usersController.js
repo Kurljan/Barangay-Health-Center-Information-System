@@ -13,6 +13,7 @@ const {
   getEffectiveProfession,
   getExpectedMasterCode,
 } = require('../utils/permissions');
+const { assertTimestampWriteAllowed, commitWriteTimestamp } = require('../utils/timestampConcurrency');
 
 /**
  * Get all users with filters and pagination
@@ -120,7 +121,8 @@ async function verifySuperAdminCode(code) {
  */
 async function updateUser(req, res) {
   try {
-    const { name, contact, role, profession, email, status, superAdminCode } = req.body;
+    const { expectedWriteTS, name, contact, role, profession, email, status, superAdminCode } = req.body;
+    await assertTimestampWriteAllowed(User, req.params.id, req.user, expectedWriteTS);
     const targetUser = await User.findById(req.params.id).select('-passwordHash');
     if (!targetUser) return res.status(404).json({ error: 'User not found.' });
 
@@ -183,6 +185,7 @@ async function updateUser(req, res) {
       { new: true, runValidators: true, select: '-passwordHash' }
     );
     invalidateUserAuthCache(user._id);
+    await commitWriteTimestamp(User, user._id);
 
     createAuditLog({
       userId: req.user._id,
@@ -206,7 +209,7 @@ async function updateUser(req, res) {
 
     res.json({ user });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -242,6 +245,7 @@ async function confirmProfessionChange(req, res) {
     user.pendingProfession = { profession: '', codeHash: '', requestedBy: '', requestedAt: null, expiresAt: null };
     await user.save();
     invalidateUserAuthCache(user._id);
+    await commitWriteTimestamp(User, user._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -276,6 +280,7 @@ async function toggleUserStatus(req, res) {
     user.status = user.status === 'Active' ? 'Archived' : 'Active';
     await user.save({ validateBeforeSave: false });
     invalidateUserAuthCache(user._id);
+    await commitWriteTimestamp(User, user._id);
 
     createAuditLog({
       userId: req.user._id,
@@ -288,7 +293,7 @@ async function toggleUserStatus(req, res) {
 
     res.json({ user });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -380,6 +385,7 @@ async function deleteUser(req, res) {
 
     await user.deleteOne();
     invalidateUserAuthCache(user._id);
+    await commitWriteTimestamp(User, user._id);
 
     createAuditLog({
       userId: req.user._id,

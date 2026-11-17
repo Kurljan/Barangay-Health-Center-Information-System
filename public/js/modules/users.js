@@ -691,6 +691,7 @@ Object.assign(window.Pages, {
         </div>
       </form>`);
     if (window.lucide) lucide.createIcons();
+    if (window.Concurrency) Concurrency.acquire('users', userId, u.writeTS || u.updatedAt || null);
   },
 
   async updateUser(e, userId) {
@@ -706,7 +707,8 @@ Object.assign(window.Pages, {
     const origHtml = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Saving...'; }
     try {
-      const res = await API.put('/users/' + userId, { name, role, profession, contact, email });
+      const expectedWriteTS = window.Concurrency ? Concurrency.getExpectedWriteTS() : null;
+      const res = await API.put('/users/' + userId, { name, role, profession, contact, email, expectedWriteTS });
       State.cache.allUsers = null; // Clear metrics cache
       UI.closeModal();
       if (res && res.pendingSuperAdminApproval) {

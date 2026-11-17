@@ -11,4 +11,7 @@ const prenatalLabSchema = new mongoose.Schema({
 
 prenatalLabSchema.index({ patientId: 1, testKey: 1 }, { unique: true });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+prenatalLabSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('PrenatalLab', prenatalLabSchema);

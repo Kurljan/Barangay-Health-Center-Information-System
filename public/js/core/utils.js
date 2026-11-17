@@ -478,5 +478,53 @@ window.esc = esc;
 window.todayStr = todayStr;
 window.monthName = monthName;
 window.toDateInputValue = toDateInputValue;
+
+// ── Timestamp-Based Concurrency Control (FIFO) ──
+window.Concurrency = {
+  _lock: null,
+  _expectedWriteTS: null,
+
+  getExpectedWriteTS() {
+    return this._expectedWriteTS;
+  },
+
+  async acquire(resource, id, fallbackWriteTS = null) {
+    if (!resource || !id) return { acquired: true };
+    this._expectedWriteTS = fallbackWriteTS || null;
+    try {
+      const res = await API.post(`/concurrency/${resource}/${id}/acquire`, {});
+      this._lock = { resource, id };
+      if (res && res.writeTS) this._expectedWriteTS = res.writeTS;
+      return res;
+    } catch (err) {
+      this._lock = null;
+      const modal = document.getElementById('modal-container');
+      if (modal) {
+        const banner = document.createElement('div');
+        banner.className = 'alert alert-danger';
+        banner.style.cssText = 'margin:12px 20px 0;padding:10px 14px;border-radius:10px;font-size:0.84rem;font-weight:600;';
+        banner.textContent = `🔒 Read-Only (FIFO Timestamp): ${err.message || 'Another user viewed this record first and currently holds edit rights.'}`;
+        const form = modal.querySelector('form');
+        if (form) form.prepend(banner);
+        else modal.prepend(banner);
+        modal.querySelectorAll('button[type="submit"]').forEach(b => {
+          b.disabled = true;
+          b.title = 'Locked by earlier viewer (FIFO Timestamp)';
+        });
+      }
+      return { acquired: false, conflict: true, error: err.message };
+    }
+  },
+
+  async release() {
+    const cur = this._lock;
+    this._lock = null;
+    this._expectedWriteTS = null;
+    if (!cur) return;
+    try {
+      await API.delete(`/concurrency/${cur.resource}/${cur.id}/release`);
+    } catch (_) {}
+  },
+};
 window.rk_esc = rk_esc;
 window.GoogleCalendar = GoogleCalendar;

@@ -14,4 +14,7 @@ const prenatalObstetricSchema = new mongoose.Schema({
   remarks:                  { type: String, default: '' },
 }, { timestamps: true });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+prenatalObstetricSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('PrenatalObstetric', prenatalObstetricSchema);

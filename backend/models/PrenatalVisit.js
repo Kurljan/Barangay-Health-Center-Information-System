@@ -31,4 +31,7 @@ const prenatalVisitSchema = new mongoose.Schema({
   scheduledVisitNotes: { type: String, default: '' },
 }, { timestamps: true, strict: false });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+prenatalVisitSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('PrenatalVisit', prenatalVisitSchema);

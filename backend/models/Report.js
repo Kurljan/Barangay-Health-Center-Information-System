@@ -22,4 +22,7 @@ const reportSchema = new mongoose.Schema({
 reportSchema.index({ createdAt: -1 });
 reportSchema.index({ type: 1, program: 1, year: -1, month: -1 });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+reportSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('Report', reportSchema);

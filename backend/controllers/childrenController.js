@@ -5,6 +5,7 @@ const { escapeRegex } = require('../utils/regexHelper');
 const { syncChildVaccineScheduleToGoogle } = require('../utils/googleCalendar');
 const { triggerAutoDriveBackup } = require('../utils/googleDrive');
 const { hydrateChildRecords, syncChildImmunizationRecords, deleteChildCollections } = require('../utils/normalizedSync');
+const { assertTimestampWriteAllowed, commitWriteTimestamp } = require('../utils/timestampConcurrency');
 
 /**
  * Get all child immunization records with filters and pagination
@@ -41,7 +42,7 @@ async function getChildren(req, res) {
 
     res.json({ records, total, page: pNum, pages: Math.ceil(total / lNum) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -58,7 +59,7 @@ async function getChildById(req, res) {
     const [record] = await hydrateChildRecords([doc]).catch(() => [doc]);
     res.json({ record });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -88,6 +89,7 @@ async function createChild(req, res) {
     }
     const record = await Child.create(data);
     await syncChildImmunizationRecords(record).catch(() => {});
+    await commitWriteTimestamp(Child, record._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -102,7 +104,7 @@ async function createChild(req, res) {
     const [hydrated] = await hydrateChildRecords([record.toObject()]).catch(() => [record]);
     res.status(201).json({ record: hydrated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -112,7 +114,9 @@ async function createChild(req, res) {
  */
 async function updateChild(req, res) {
   try {
-    const updateData = { ...req.body };
+    const { expectedWriteTS, ...rawBody } = req.body || {};
+    await assertTimestampWriteAllowed(Child, req.params.id, req.user, expectedWriteTS);
+    const updateData = { ...rawBody };
     if (!updateData.motherId || updateData.motherId === '' || updateData.motherId === 'null') {
       updateData.motherId = await resolveMotherId(updateData.motherName).catch(() => null);
     }
@@ -134,6 +138,7 @@ async function updateChild(req, res) {
     }).populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
     if (!record) return res.status(404).json({ error: 'Record not found.' });
     await syncChildImmunizationRecords(record).catch(() => {});
+    await commitWriteTimestamp(Child, record._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -148,7 +153,7 @@ async function updateChild(req, res) {
     const [hydrated] = await hydrateChildRecords([record.toObject()]).catch(() => [record]);
     res.json({ record: hydrated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -158,6 +163,7 @@ async function updateChild(req, res) {
  */
 async function deleteChild(req, res) {
   try {
+    await assertTimestampWriteAllowed(Child, req.params.id, req.user);
     const record = await Child.findByIdAndDelete(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
     await deleteChildCollections(record._id).catch(() => {});
@@ -174,7 +180,7 @@ async function deleteChild(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ message: 'Record deleted.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -191,6 +197,7 @@ async function syncVaccines(req, res) {
     ).lean();
     if (!record) return res.status(404).json({ error: 'Child not found.' });
     await syncChildImmunizationRecords(record).catch(() => {});
+    await commitWriteTimestamp(Child, record._id);
     const [hydrated] = await hydrateChildRecords([record]).catch(() => [record]);
 
     await createAuditLog({
@@ -205,7 +212,7 @@ async function syncVaccines(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ record: hydrated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -215,7 +222,8 @@ async function syncVaccines(req, res) {
  */
 async function addOrUpdateSchedule(req, res) {
   try {
-    const { vaccineId, dose, date, scheduledTime, venue, givenBy, remarks, status = 'Scheduled' } = req.body;
+    const { expectedWriteTS, vaccineId, dose, date, scheduledTime, venue, givenBy, remarks, status = 'Scheduled' } = req.body;
+    await assertTimestampWriteAllowed(Child, req.params.id, req.user, expectedWriteTS);
     if (!vaccineId || dose == null || !date) {
       return res.status(400).json({ error: 'Vaccine, dose number, and scheduled appointment date are required.' });
     }
@@ -291,7 +299,7 @@ async function addOrUpdateSchedule(req, res) {
     const [hydratedChild] = await hydrateChildRecords([child.toObject()]).catch(() => [child]);
     res.json({ record: hydratedChild, calendarSync });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -337,7 +345,7 @@ async function cancelSchedule(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ record: child, message: 'Schedule cancelled successfully.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -366,7 +374,7 @@ async function archiveChild(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ record, message: 'Child record archived successfully.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -395,7 +403,7 @@ async function restoreChild(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ record, message: 'Child record restored successfully.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 

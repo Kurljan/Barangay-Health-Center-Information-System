@@ -176,4 +176,7 @@ prenatalSchema.index({ archived: 1, createdAt: -1 });
 prenatalSchema.index({ status: 1 });
 prenatalSchema.index({ name: 1 });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+prenatalSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('PrenatalPatient', prenatalSchema);

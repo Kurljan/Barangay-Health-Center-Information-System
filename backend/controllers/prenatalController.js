@@ -5,6 +5,7 @@ const { escapeRegex } = require('../utils/regexHelper');
 const { syncPrenatalScheduleToGoogle } = require('../utils/googleCalendar');
 const { triggerAutoDriveBackup } = require('../utils/googleDrive');
 const { hydratePrenatalRecords, syncPrenatalCollections, deletePrenatalCollections } = require('../utils/normalizedSync');
+const { assertTimestampWriteAllowed, commitWriteTimestamp } = require('../utils/timestampConcurrency');
 
 /**
  * Get all prenatal patient records with filters
@@ -84,6 +85,7 @@ async function createPrenatalRecord(req, res) {
     }
     const record = await Prenatal.create(data);
     await syncPrenatalCollections(record).catch(() => {});
+    await commitWriteTimestamp(Prenatal, record._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -107,7 +109,7 @@ async function createPrenatalRecord(req, res) {
     const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
     res.status(201).json({ record: hydrated, calendarSync });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -117,7 +119,9 @@ async function createPrenatalRecord(req, res) {
  */
 async function updatePrenatalRecord(req, res) {
   try {
-    const updateData = { ...req.body };
+    const { expectedWriteTS, ...rawBody } = req.body || {};
+    await assertTimestampWriteAllowed(Prenatal, req.params.id, req.user, expectedWriteTS);
+    const updateData = { ...rawBody };
     if (updateData.firstName || updateData.lastName) {
       const mi = updateData.middleInitial && updateData.middleInitial !== 'N/A' ? ` ${updateData.middleInitial}.` : '';
       updateData.name = `${updateData.firstName || ''}${mi} ${updateData.lastName || ''}`.trim();
@@ -135,6 +139,7 @@ async function updatePrenatalRecord(req, res) {
     });
     if (!record) return res.status(404).json({ error: 'Record not found.' });
     await syncPrenatalCollections(record).catch(() => {});
+    await commitWriteTimestamp(Prenatal, record._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -159,7 +164,7 @@ async function updatePrenatalRecord(req, res) {
     const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
     res.json({ record: hydrated, calendarSync });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -169,6 +174,8 @@ async function updatePrenatalRecord(req, res) {
  */
 async function addVisit(req, res) {
   try {
+    const { expectedWriteTS, ...visitBody } = req.body || {};
+    await assertTimestampWriteAllowed(Prenatal, req.params.id, req.user, expectedWriteTS);
     const record = await Prenatal.findById(req.params.id);
     if (!record) return res.status(404).json({ error: 'Patient not found.' });
 
@@ -179,7 +186,7 @@ async function addVisit(req, res) {
       }
     }
 
-    const visit = req.body;
+    const visit = visitBody;
     record.visits.push(visit);
 
     // Auto-sync schedule if provided
@@ -236,6 +243,7 @@ async function addVisit(req, res) {
 
     await record.save();
     await syncPrenatalCollections(record).catch(() => {});
+    await commitWriteTimestamp(Prenatal, record._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -259,7 +267,7 @@ async function addVisit(req, res) {
     const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
     res.status(201).json({ record: hydrated, calendarSync });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -269,6 +277,7 @@ async function addVisit(req, res) {
  */
 async function deleteVisit(req, res) {
   try {
+    await assertTimestampWriteAllowed(Prenatal, req.params.id, req.user);
     const record = await Prenatal.findById(req.params.id);
     if (!record) return res.status(404).json({ error: 'Patient not found.' });
 
@@ -282,6 +291,7 @@ async function deleteVisit(req, res) {
     record.visits = record.visits.filter(v => v._id.toString() !== req.params.visitId);
     await record.save();
     await syncPrenatalCollections(record).catch(() => {});
+    await commitWriteTimestamp(Prenatal, record._id);
 
     triggerAutoDriveBackup(req.user);
     const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
@@ -304,6 +314,7 @@ async function archivePrenatalRecord(req, res) {
     );
     if (!record) return res.status(404).json({ error: 'Record not found.' });
     await syncPrenatalCollections(record).catch(() => {});
+    await commitWriteTimestamp(Prenatal, record._id);
 
     await createAuditLog({
       userId: req.user._id,
@@ -327,6 +338,7 @@ async function archivePrenatalRecord(req, res) {
  */
 async function deletePrenatalRecord(req, res) {
   try {
+    await assertTimestampWriteAllowed(Prenatal, req.params.id, req.user);
     const record = await Prenatal.findByIdAndDelete(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
     await deletePrenatalCollections(record._id).catch(() => {});

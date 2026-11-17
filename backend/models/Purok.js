@@ -8,4 +8,7 @@ const purokSchema = new mongoose.Schema({
   aliases:  [{ type: String, trim: true }],
 }, { timestamps: true });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+purokSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('Purok', purokSchema);

@@ -2949,6 +2949,7 @@ Object.assign(window.Pages, {
         }
       }, 50);
     }
+    if (window.Concurrency) Concurrency.acquire('prenatal', patientId, p.writeTS || p.updatedAt || null);
   },
 
   // ──────────────────────────────────────────────────────────────
@@ -2960,6 +2961,9 @@ Object.assign(window.Pages, {
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
     const data = Pages._extractMaternalFormData('ep');
+    if (window.Concurrency && Concurrency.getExpectedWriteTS()) {
+      data.expectedWriteTS = Concurrency.getExpectedWriteTS();
+    }
     const customStatus = document.getElementById('ep-status')?.value;
     if (customStatus) data.status = customStatus;
 

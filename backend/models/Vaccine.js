@@ -18,4 +18,7 @@ const vaccineSchema = new mongoose.Schema({
   }]
 }, { timestamps: true });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+vaccineSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('Vaccine', vaccineSchema);

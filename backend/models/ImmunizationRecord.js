@@ -20,4 +20,7 @@ const immunizationRecordSchema = new mongoose.Schema({
 
 immunizationRecordSchema.index({ childId: 1, vaccineId: 1, dose: 1 });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+immunizationRecordSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('ImmunizationRecord', immunizationRecordSchema);

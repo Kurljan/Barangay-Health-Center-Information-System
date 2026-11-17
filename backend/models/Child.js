@@ -60,4 +60,7 @@ childSchema.set('toObject', { virtuals: true });
 childSchema.index({ archived: 1, createdAt: -1 });
 childSchema.index({ name: 1 });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+childSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('Child', childSchema);

@@ -2241,6 +2241,7 @@ Object.assign(window.Pages, {
       </form>`, { size: 'lg' });
 
     if (window.lucide) lucide.createIcons();
+    if (window.Concurrency) Concurrency.acquire('children', childId, c.writeTS || c.updatedAt || null);
   },
 
   async updateChild(e, childId, routeKey) {
@@ -2271,6 +2272,7 @@ Object.assign(window.Pages, {
       address: document.getElementById('ec-address').value.trim(),
       purok: document.getElementById('ec-purok').value.trim(),
       contact: document.getElementById('ec-contact')?.value.trim() || '',
+      expectedWriteTS: window.Concurrency ? Concurrency.getExpectedWriteTS() : null,
     };
 
     try {

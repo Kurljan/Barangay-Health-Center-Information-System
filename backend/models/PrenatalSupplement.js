@@ -11,4 +11,7 @@ const prenatalSupplementSchema = new mongoose.Schema({
 
 prenatalSupplementSchema.index({ patientId: 1, category: 1, label: 1 });
 
+const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
+prenatalSupplementSchema.plugin(timestampConcurrencyPlugin);
+
 module.exports = mongoose.model('PrenatalSupplement', prenatalSupplementSchema);
