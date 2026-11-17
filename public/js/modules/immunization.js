@@ -2639,9 +2639,15 @@ Object.assign(window.Pages, {
     }
   },
 
-  async addToGoogleCalendarChildVaccine(childId, vaccineId, dose, existingSyncResult = null) {
+  async addToGoogleCalendarChildVaccine(childId, vaccineId, dose, existingSyncResult = null, childObj = null) {
     const allChildren = [...(State.cache.allChildren || []), ...(State.cache.children || [])];
-    const c = allChildren.find(x => String(x.id || x._id) === String(childId));
+    let c = childObj || allChildren.find(x => String(x.id || x._id) === String(childId));
+    if (!c && childId) {
+      try {
+        const res = await API.get(`/children/${childId}`);
+        if (res && res.record) c = { ...res.record, id: String(res.record._id || childId) };
+      } catch (_) {}
+    }
     if (!c) {
       UI.toast('Child record not found.', 'error');
       return;
@@ -3150,17 +3156,18 @@ Object.assign(window.Pages, {
         'success'
       );
 
+      let savedChild = null;
       if (res && res.record) {
-        const updated = { ...res.record, id: String(res.record._id) };
+        savedChild = { ...res.record, id: String(res.record._id || targetChildId) };
         if (State.cache.children) {
           const idx = State.cache.children.findIndex(x => x.id === targetChildId);
-          if (idx > -1) State.cache.children[idx] = updated;
-          else State.cache.children.unshift(updated);
+          if (idx > -1) State.cache.children[idx] = savedChild;
+          else State.cache.children.unshift(savedChild);
         }
         if (State.cache.allChildren) {
           const idx = State.cache.allChildren.findIndex(x => x.id === targetChildId);
-          if (idx > -1) State.cache.allChildren[idx] = updated;
-          else State.cache.allChildren.unshift(updated);
+          if (idx > -1) State.cache.allChildren[idx] = savedChild;
+          else State.cache.allChildren.unshift(savedChild);
         }
       }
 
@@ -3173,7 +3180,7 @@ Object.assign(window.Pages, {
       }
 
       if (openGcal) {
-        setTimeout(() => Pages.addToGoogleCalendarChildVaccine(targetChildId, vaccineId, Number(dose), res?.calendarSync || null), 250);
+        setTimeout(() => Pages.addToGoogleCalendarChildVaccine(targetChildId, vaccineId, Number(dose), res?.calendarSync || null, savedChild), 250);
       }
     } catch (err) {
       UI.toast('Failed to save schedule: ' + err.message, 'error');
