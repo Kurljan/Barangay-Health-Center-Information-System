@@ -4,7 +4,7 @@ const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 const { syncPrenatalScheduleToGoogle } = require('../utils/googleCalendar');
 const { triggerAutoDriveBackup } = require('../utils/googleDrive');
-const { hydratePrenatalRecords } = require('../utils/normalizedSync');
+const { hydratePrenatalRecords, syncPrenatalCollections, deletePrenatalCollections } = require('../utils/normalizedSync');
 
 /**
  * Get all prenatal patient records with filters
@@ -71,7 +71,6 @@ async function getPrenatalRecordById(req, res) {
  * POST /api/prenatal
  */
 const { resolvePurok } = require('../utils/normalizer');
-const { syncPrenatalCollections } = require('../utils/normalizedSync');
 
 async function createPrenatalRecord(req, res) {
   try {
@@ -105,8 +104,8 @@ async function createPrenatalRecord(req, res) {
     }
 
     triggerAutoDriveBackup(req.user);
-    triggerAutoDriveBackup(req.user);
-    res.status(201).json({ record, calendarSync });
+    const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
+    res.status(201).json({ record: hydrated, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -157,7 +156,8 @@ async function updatePrenatalRecord(req, res) {
     }
 
     triggerAutoDriveBackup(req.user);
-    res.json({ record, calendarSync });
+    const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
+    res.json({ record: hydrated, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -171,6 +171,13 @@ async function addVisit(req, res) {
   try {
     const record = await Prenatal.findById(req.params.id);
     if (!record) return res.status(404).json({ error: 'Patient not found.' });
+
+    if (!record.visits || !record.visits.length) {
+      const [hDoc] = await hydratePrenatalRecords([record.toObject()]).catch(() => []);
+      if (hDoc && Array.isArray(hDoc.visits) && hDoc.visits.length) {
+        record.visits = hDoc.visits;
+      }
+    }
 
     const visit = req.body;
     record.visits.push(visit);
@@ -249,7 +256,8 @@ async function addVisit(req, res) {
     }
 
     triggerAutoDriveBackup(req.user);
-    res.status(201).json({ record, calendarSync });
+    const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
+    res.status(201).json({ record: hydrated, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -264,12 +272,20 @@ async function deleteVisit(req, res) {
     const record = await Prenatal.findById(req.params.id);
     if (!record) return res.status(404).json({ error: 'Patient not found.' });
 
+    if (!record.visits || !record.visits.length) {
+      const [hDoc] = await hydratePrenatalRecords([record.toObject()]).catch(() => []);
+      if (hDoc && Array.isArray(hDoc.visits) && hDoc.visits.length) {
+        record.visits = hDoc.visits;
+      }
+    }
+
     record.visits = record.visits.filter(v => v._id.toString() !== req.params.visitId);
     await record.save();
     await syncPrenatalCollections(record).catch(() => {});
 
     triggerAutoDriveBackup(req.user);
-    res.json({ record });
+    const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
+    res.json({ record: hydrated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -313,7 +329,7 @@ async function deletePrenatalRecord(req, res) {
   try {
     const record = await Prenatal.findByIdAndDelete(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
-    await syncPrenatalCollections(record).catch(() => {});
+    await deletePrenatalCollections(record._id).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,

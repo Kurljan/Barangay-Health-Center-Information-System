@@ -235,7 +235,7 @@ async function login(req, res) {
       { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
     );
 
-    createAuditLog({
+    await createAuditLog({
       userId: user._id,
       username: user.username,
       role: user.role,

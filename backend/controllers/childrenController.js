@@ -4,7 +4,7 @@ const { createAuditLog } = require('../middleware/audit');
 const { escapeRegex } = require('../utils/regexHelper');
 const { syncChildVaccineScheduleToGoogle } = require('../utils/googleCalendar');
 const { triggerAutoDriveBackup } = require('../utils/googleDrive');
-const { hydrateChildRecords } = require('../utils/normalizedSync');
+const { hydrateChildRecords, syncChildImmunizationRecords, deleteChildCollections } = require('../utils/normalizedSync');
 
 /**
  * Get all child immunization records with filters and pagination
@@ -67,7 +67,6 @@ async function getChildById(req, res) {
  * POST /api/children
  */
 const { resolvePurok, resolveMotherId, normalizeChildVaccines } = require('../utils/normalizer');
-const { syncChildImmunizationRecords } = require('../utils/normalizedSync');
 
 async function createChild(req, res) {
   try {
@@ -100,7 +99,8 @@ async function createChild(req, res) {
     });
 
     triggerAutoDriveBackup(req.user);
-    res.status(201).json({ record });
+    const [hydrated] = await hydrateChildRecords([record.toObject()]).catch(() => [record]);
+    res.status(201).json({ record: hydrated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -145,7 +145,8 @@ async function updateChild(req, res) {
     });
 
     triggerAutoDriveBackup(req.user);
-    res.json({ record });
+    const [hydrated] = await hydrateChildRecords([record.toObject()]).catch(() => [record]);
+    res.json({ record: hydrated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -159,7 +160,7 @@ async function deleteChild(req, res) {
   try {
     const record = await Child.findByIdAndDelete(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
-    await syncChildImmunizationRecords(record).catch(() => {});
+    await deleteChildCollections(record._id).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,

@@ -378,9 +378,28 @@ async function hydrateChildRecords(records) {
   });
 }
 
+async function deletePrenatalCollections(patientId) {
+  if (!patientId) return;
+  await Promise.all([
+    PrenatalVisit.deleteMany({ patientId }),
+    PrenatalSupplement.deleteMany({ patientId }),
+    PrenatalLab.deleteMany({ patientId }),
+    PrenatalDelivery.deleteMany({ patientId }),
+    PrenatalObstetric.deleteMany({ patientId }),
+    PrenatalSchedule.deleteMany({ patientId }),
+  ]);
+}
+
+async function deleteChildCollections(childId) {
+  if (!childId) return;
+  await ImmunizationRecord.deleteMany({ childId });
+}
+
 module.exports = {
   syncPrenatalCollections,
   syncChildImmunizationRecords,
   hydratePrenatalRecords,
   hydrateChildRecords,
+  deletePrenatalCollections,
+  deleteChildCollections,
 };

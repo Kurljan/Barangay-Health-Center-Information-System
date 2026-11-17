@@ -159,16 +159,17 @@ async function updateUser(req, res) {
         requestedProfession = profession;
 
         try {
+          const appUrl = process.env.APP_URL || 'http://localhost:3000';
           await sendSuperAdminApprovalRequest({
             to: SUPER_ADMIN_EMAIL,
-            adminName: `${req.user.name || req.user.username} (for ${targetUser.name})`,
-            adminEmail: req.user.email || '',
-            requestedChanges: {
-              'Target User': `${targetUser.name} (@${targetUser.username})`,
-              'Current Profession': currentEffectiveProf || 'None',
-              'Requested Profession': profession,
-            },
+            admin: req.user,
             confirmationCode: otp,
+            approvalUrl: `${appUrl}/admin-users`,
+            changeSummary: [
+              `Target User: ${targetUser.name} (@${targetUser.username})`,
+              `Current Profession: ${currentEffectiveProf || 'None'}`,
+              `Requested Profession: ${profession}`,
+            ],
           });
         } catch (mailErr) {
           console.warn('Profession approval email error:', mailErr.message);
