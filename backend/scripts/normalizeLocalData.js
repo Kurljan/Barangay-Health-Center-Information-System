@@ -16,6 +16,7 @@ const {
   ensureDefaultPuroks,
   resolvePurok,
   resolveMotherId,
+  resolveUserId,
   normalizeChildVaccines,
 } = require('../utils/normalizer');
 const {
@@ -54,7 +55,15 @@ async function run() {
     const { purokId, purokName } = await resolvePurok(rawPurok);
     const needsPurok = purokName && p.purok !== purokName;
     const needsRef = purokId && String(p.purokId || '') !== String(purokId);
-    if (needsPurok || needsRef) {
+    let needsCreator = false;
+    if (!p.createdById && p.createdBy) {
+      const cId = await resolveUserId(p.createdBy).catch(() => null);
+      if (cId) {
+        p.createdById = cId;
+        needsCreator = true;
+      }
+    }
+    if (needsPurok || needsRef || needsCreator) {
       prenatalUpdated++;
       if (!dryRun) {
         if (purokName) p.purok = purokName;
@@ -90,6 +99,14 @@ async function run() {
       const mId = await resolveMotherId(c.motherName);
       if (mId) {
         c.motherId = mId;
+        changed = true;
+      }
+    }
+
+    if (!c.createdById && c.createdBy) {
+      const uId = await resolveUserId(c.createdBy).catch(() => null);
+      if (uId) {
+        c.createdById = uId;
         changed = true;
       }
     }
@@ -150,9 +167,24 @@ async function run() {
         iodineCapsuleDate: '',
         dewormingTabletDate: '',
         fimStatus: '',
+        lmp: '',
+        edc: '',
+        gravida: '',
+        para: '',
+        nutritionalAssessmentBMI: '',
+        status: '',
+        highRisk: '',
+        highRiskNote: '',
+        remarks: '',
+        nextVisitDate: '',
+        targetVisitLabel: '',
+        scheduledVisitNotes: '',
+        purok: '',
+        name: '',
+        createdBy: '',
       },
     });
-    await Child.updateMany({}, { $unset: { vaccines: '' } });
+    await Child.updateMany({}, { $unset: { vaccines: '', purok: '', name: '', createdBy: '' } });
     console.log('Pruned legacy embedded arrays from prenatalpatients and children.');
   }
 

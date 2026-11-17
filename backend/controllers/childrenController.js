@@ -14,32 +14,32 @@ async function getChildren(req, res) {
   try {
     const { search = '', page = 1, limit = 20, archived = 'false' } = req.query;
     const filter = archived === 'true' ? { archived: true } : { archived: { $ne: true } };
+
+    const rawRecords = await Child.find(filter)
+      .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    let all = await hydrateChildRecords(rawRecords).catch(() => rawRecords);
     if (search && search.trim()) {
-      const safePattern = escapeRegex(search.trim());
-      const re = new RegExp(safePattern, 'i');
-      filter.$or = [
-        { name: re },
-        { firstName: re },
-        { lastName: re },
-        { middleName: re },
-        { motherName: re },
-        { address: re },
-        { purok: re }
-      ];
+      const q = search.trim().toLowerCase();
+      all = all.filter(r =>
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.firstName || '').toLowerCase().includes(q) ||
+        (r.lastName || '').toLowerCase().includes(q) ||
+        (r.middleName || '').toLowerCase().includes(q) ||
+        (r.motherName || '').toLowerCase().includes(q) ||
+        (r.address || '').toLowerCase().includes(q) ||
+        (r.purok || '').toLowerCase().includes(q)
+      );
     }
 
-    const [total, rawRecords] = await Promise.all([
-      Child.countDocuments(filter),
-      Child.find(filter)
-        .populate('motherId', 'name firstName lastName middleInitial address purok status delivery')
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(Number(limit))
-        .lean()
-    ]);
+    const total = all.length;
+    const pNum = Math.max(1, Number(page) || 1);
+    const lNum = Math.max(1, Number(limit) || 20);
+    const records = all.slice((pNum - 1) * lNum, pNum * lNum);
 
-    const records = await hydrateChildRecords(rawRecords).catch(() => rawRecords);
-    res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
+    res.json({ records, total, page: pNum, pages: Math.ceil(total / lNum) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -71,7 +71,7 @@ const { syncChildImmunizationRecords } = require('../utils/normalizedSync');
 
 async function createChild(req, res) {
   try {
-    const data = { ...req.body, createdBy: req.user.username };
+    const data = { ...req.body, createdBy: req.user.username, createdById: req.user._id };
     if (!data.motherId || data.motherId === '' || data.motherId === 'null') {
       data.motherId = await resolveMotherId(data.motherName).catch(() => null);
     }

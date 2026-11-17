@@ -31,7 +31,8 @@ const childSchema = new mongoose.Schema({
   purokId:     { type: mongoose.Schema.Types.ObjectId, ref: 'Purok', default: null },
   contact:     { type: String, default: '' },
   vaccines:    [vaccineGivenSchema],               // Array of doses actually given
-  createdBy:   { type: String, required: true },
+  createdBy:   { type: String, default: '' },
+  createdById: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   archived:    { type: Boolean, default: false },
 }, { timestamps: true });
 

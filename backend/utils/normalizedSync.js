@@ -3,7 +3,11 @@ const PrenatalVisit = require('../models/PrenatalVisit');
 const PrenatalSupplement = require('../models/PrenatalSupplement');
 const PrenatalLab = require('../models/PrenatalLab');
 const PrenatalDelivery = require('../models/PrenatalDelivery');
+const PrenatalObstetric = require('../models/PrenatalObstetric');
+const PrenatalSchedule = require('../models/PrenatalSchedule');
 const ImmunizationRecord = require('../models/ImmunizationRecord');
+const Purok = require('../models/Purok');
+const User = require('../models/User');
 const { resolveUserId, resolveVaccineRef } = require('./normalizer');
 
 async function syncPrenatalCollections(patient) {
@@ -126,6 +130,54 @@ async function syncPrenatalCollections(patient) {
       { upsert: true }
     );
   }
+  // 5. Obstetric & Risk Profile (only overwrite if present on patient doc)
+  if (
+    patient.lmp !== undefined ||
+    patient.edc !== undefined ||
+    patient.gravida !== undefined ||
+    patient.para !== undefined ||
+    patient.status !== undefined ||
+    patient.highRisk !== undefined
+  ) {
+    await PrenatalObstetric.updateOne(
+      { patientId },
+      {
+        $set: {
+          patientId,
+          lmp: patient.lmp || '',
+          edc: patient.edc || '',
+          gravida: patient.gravida != null ? Number(patient.gravida) : 1,
+          para: patient.para != null ? Number(patient.para) : 0,
+          nutritionalAssessmentBMI: patient.nutritionalAssessmentBMI || '',
+          status: patient.status || 'Active',
+          highRisk: Boolean(patient.highRisk),
+          highRiskNote: patient.highRiskNote || '',
+          remarks: patient.remarks || '',
+        },
+      },
+      { upsert: true }
+    );
+  }
+
+  // 6. Next Visit Schedule
+  if (
+    patient.nextVisitDate !== undefined ||
+    patient.targetVisitLabel !== undefined ||
+    patient.scheduledVisitNotes !== undefined
+  ) {
+    await PrenatalSchedule.updateOne(
+      { patientId },
+      {
+        $set: {
+          patientId,
+          nextVisitDate: patient.nextVisitDate || '',
+          targetVisitLabel: patient.targetVisitLabel || '',
+          scheduledVisitNotes: patient.scheduledVisitNotes || '',
+        },
+      },
+      { upsert: true }
+    );
+  }
 }
 
 async function syncChildImmunizationRecords(child) {
@@ -176,11 +228,18 @@ async function syncChildImmunizationRecords(child) {
 async function hydratePrenatalRecords(records) {
   if (!Array.isArray(records) || !records.length) return records;
   const ids = records.map((r) => r._id).filter(Boolean);
-  const [visits, supps, labs, deliveries] = await Promise.all([
+  const purokIds = records.map((r) => r.purokId).filter(Boolean);
+  const userIds = records.map((r) => r.createdById).filter(Boolean);
+
+  const [visits, supps, labs, deliveries, obstetrics, schedules, puroks, users] = await Promise.all([
     PrenatalVisit.find({ patientId: { $in: ids } }).sort({ date: 1, createdAt: 1 }).lean(),
     PrenatalSupplement.find({ patientId: { $in: ids } }).lean(),
     PrenatalLab.find({ patientId: { $in: ids } }).lean(),
     PrenatalDelivery.find({ patientId: { $in: ids } }).lean(),
+    PrenatalObstetric.find({ patientId: { $in: ids } }).lean(),
+    PrenatalSchedule.find({ patientId: { $in: ids } }).lean(),
+    purokIds.length ? Purok.find({ _id: { $in: purokIds } }).select('name').lean() : [],
+    userIds.length ? User.find({ _id: { $in: userIds } }).select('username').lean() : [],
   ]);
 
   const byId = (arr) => {
@@ -196,10 +255,45 @@ async function hydratePrenatalRecords(records) {
   const sMap = byId(supps);
   const lMap = byId(labs);
   const dMap = new Map(deliveries.map((d) => [String(d.patientId), d]));
+  const oMap = new Map(obstetrics.map((o) => [String(o.patientId), o]));
+  const schMap = new Map(schedules.map((s) => [String(s.patientId), s]));
+  const purokMap = new Map(puroks.map((p) => [String(p._id), p.name]));
+  const userMap = new Map(users.map((u) => [String(u._id), u.username]));
 
   return records.map((rec) => {
     const k = String(rec._id);
     const out = { ...rec };
+
+    if (!out.name && (out.firstName || out.lastName)) {
+      const mi = out.middleInitial && out.middleInitial !== 'N/A' ? ` ${out.middleInitial}.` : '';
+      out.name = `${out.firstName || ''}${mi} ${out.lastName || ''}`.trim();
+    }
+    if (!out.purok && out.purokId && purokMap.has(String(out.purokId))) {
+      out.purok = purokMap.get(String(out.purokId));
+    }
+    if (!out.createdBy && out.createdById && userMap.has(String(out.createdById))) {
+      out.createdBy = userMap.get(String(out.createdById));
+    }
+
+    const obs = oMap.get(k);
+    if (obs) {
+      if (out.lmp === undefined) out.lmp = obs.lmp;
+      if (out.edc === undefined) out.edc = obs.edc;
+      if (out.gravida === undefined) out.gravida = obs.gravida;
+      if (out.para === undefined) out.para = obs.para;
+      if (out.nutritionalAssessmentBMI === undefined) out.nutritionalAssessmentBMI = obs.nutritionalAssessmentBMI;
+      if (out.status === undefined) out.status = obs.status;
+      if (out.highRisk === undefined) out.highRisk = obs.highRisk;
+      if (out.highRiskNote === undefined) out.highRiskNote = obs.highRiskNote;
+      if (out.remarks === undefined) out.remarks = obs.remarks;
+    }
+
+    const sch = schMap.get(k);
+    if (sch) {
+      if (out.nextVisitDate === undefined) out.nextVisitDate = sch.nextVisitDate;
+      if (out.targetVisitLabel === undefined) out.targetVisitLabel = sch.targetVisitLabel;
+      if (out.scheduledVisitNotes === undefined) out.scheduledVisitNotes = sch.scheduledVisitNotes;
+    }
     if ((!out.visits || !out.visits.length) && vMap.has(k)) {
       out.visits = vMap.get(k).map((v) => ({ ...v, _id: v.legacySubId || v._id }));
     }
@@ -244,17 +338,39 @@ async function hydratePrenatalRecords(records) {
 async function hydrateChildRecords(records) {
   if (!Array.isArray(records) || !records.length) return records;
   const ids = records.map((r) => r._id).filter(Boolean);
-  const imms = await ImmunizationRecord.find({ childId: { $in: ids } }).lean();
+  const purokIds = records.map((r) => r.purokId).filter(Boolean);
+  const userIds = records.map((r) => r.createdById).filter(Boolean);
+
+  const [imms, puroks, users] = await Promise.all([
+    ImmunizationRecord.find({ childId: { $in: ids } }).lean(),
+    purokIds.length ? Purok.find({ _id: { $in: purokIds } }).select('name').lean() : [],
+    userIds.length ? User.find({ _id: { $in: userIds } }).select('username').lean() : [],
+  ]);
+
   const iMap = new Map();
   imms.forEach((item) => {
     const k = String(item.childId);
     if (!iMap.has(k)) iMap.set(k, []);
     iMap.get(k).push(item);
   });
+  const purokMap = new Map(puroks.map((p) => [String(p._id), p.name]));
+  const userMap = new Map(users.map((u) => [String(u._id), u.username]));
 
   return records.map((rec) => {
     const k = String(rec._id);
     const out = { ...rec };
+    if (!out.name && (out.firstName || out.lastName)) {
+      out.name = [out.firstName, out.middleName, out.lastName, out.suffix].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    }
+    if (!out.purok && out.purokId && purokMap.has(String(out.purokId))) {
+      out.purok = purokMap.get(String(out.purokId));
+    }
+    if (!out.createdBy && out.createdById && userMap.has(String(out.createdById))) {
+      out.createdBy = userMap.get(String(out.createdById));
+    }
+    if (!out.motherName && out.motherId && typeof out.motherId === 'object' && out.motherId.name) {
+      out.motherName = out.motherId.name;
+    }
     if ((!out.vaccines || !out.vaccines.length) && iMap.has(k)) {
       out.vaccines = iMap.get(k).map((v) => ({ ...v, _id: v.legacySubId || v._id }));
     }

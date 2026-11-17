@@ -13,57 +13,39 @@ const { hydratePrenatalRecords } = require('../utils/normalizedSync');
 async function getPrenatalRecords(req, res) {
   try {
     const { search = '', status = 'all', archived = 'false', page = 1, limit = 20 } = req.query;
-    const andClauses = [{ archived: archived === 'true' }];
+    const baseFilter = { archived: archived === 'true' };
+
+    const rawRecords = await Prenatal.find(baseFilter).sort({ createdAt: -1 }).lean();
+    let all = await hydratePrenatalRecords(rawRecords).catch(() => rawRecords);
 
     if (status === 'Active') {
-      andClauses.push({ status: 'Active' });
-      andClauses.push({ lmp: { $exists: true, $nin: ['', null] } });
+      all = all.filter(r => r.status === 'Active' && r.lmp);
     } else if (status === 'Pending' || status === 'pending') {
-      andClauses.push({ status: { $ne: 'Delivered' } });
-      andClauses.push({
-        $or: [
-          { lmp: null },
-          { lmp: { $exists: false } },
-          { lmp: '' }
-        ]
-      });
+      all = all.filter(r => r.status !== 'Delivered' && !r.lmp);
     } else if (status === 'High-Risk') {
-      andClauses.push({
-        $or: [
-          { status: 'High-Risk' },
-          { highRisk: true }
-        ]
-      });
+      all = all.filter(r => r.status === 'High-Risk' || r.highRisk === true);
     } else if (status !== 'all') {
-      andClauses.push({ status });
+      all = all.filter(r => r.status === status);
     }
 
     if (search && search.trim()) {
-      const searchRegex = new RegExp(escapeRegex(search.trim()), 'i');
-      andClauses.push({
-        $or: [
-          { name: searchRegex },
-          { firstName: searchRegex },
-          { lastName: searchRegex },
-          { familySerialNo: searchRegex },
-          { address: searchRegex },
-        ]
-      });
+      const q = search.trim().toLowerCase();
+      all = all.filter(r =>
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.firstName || '').toLowerCase().includes(q) ||
+        (r.lastName || '').toLowerCase().includes(q) ||
+        (r.familySerialNo || '').toLowerCase().includes(q) ||
+        (r.address || '').toLowerCase().includes(q) ||
+        (r.purok || '').toLowerCase().includes(q)
+      );
     }
 
-    const filter = andClauses.length > 1 ? { $and: andClauses } : andClauses[0];
+    const total = all.length;
+    const pNum = Math.max(1, Number(page) || 1);
+    const lNum = Math.max(1, Number(limit) || 20);
+    const records = all.slice((pNum - 1) * lNum, pNum * lNum);
 
-    const [total, rawRecords] = await Promise.all([
-      Prenatal.countDocuments(filter),
-      Prenatal.find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(Number(limit))
-        .lean()
-    ]);
-
-    const records = await hydratePrenatalRecords(rawRecords).catch(() => rawRecords);
-    res.json({ records, total, page: Number(page), pages: Math.ceil(total / limit) });
+    res.json({ records, total, page: pNum, pages: Math.ceil(total / lNum) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -95,7 +77,7 @@ async function createPrenatalRecord(req, res) {
   try {
     const mi = req.body.middleInitial && req.body.middleInitial !== 'N/A' ? ` ${req.body.middleInitial}.` : '';
     const fullName = `${req.body.firstName || ''}${mi} ${req.body.lastName || ''}`.trim() || req.body.name;
-    const data = { ...req.body, name: fullName, createdBy: req.user.username };
+    const data = { ...req.body, name: fullName, createdBy: req.user.username, createdById: req.user._id };
     if (data.purok || data.address) {
       const { purokId, purokName } = await resolvePurok(data.purok || data.address).catch(() => ({}));
       if (purokId) data.purokId = purokId;
