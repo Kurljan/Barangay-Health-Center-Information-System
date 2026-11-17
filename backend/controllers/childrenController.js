@@ -52,6 +52,7 @@ async function getChildById(req, res) {
     const record = await Child.findById(req.params.id)
       .populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncChildImmunizationRecords(record).catch(() => {});
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -63,6 +64,7 @@ async function getChildById(req, res) {
  * POST /api/children
  */
 const { resolvePurok, resolveMotherId, normalizeChildVaccines } = require('../utils/normalizer');
+const { syncChildImmunizationRecords } = require('../utils/normalizedSync');
 
 async function createChild(req, res) {
   try {
@@ -83,6 +85,7 @@ async function createChild(req, res) {
       data.name = parts.join(' ').replace(/\s+/g, ' ').trim() || data.name;
     }
     const record = await Child.create(data);
+    await syncChildImmunizationRecords(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -127,6 +130,7 @@ async function updateChild(req, res) {
       runValidators: true,
     }).populate('motherId', 'name firstName lastName middleInitial address purok status delivery');
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncChildImmunizationRecords(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -152,6 +156,7 @@ async function deleteChild(req, res) {
   try {
     const record = await Child.findByIdAndDelete(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncChildImmunizationRecords(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -268,6 +273,7 @@ async function addOrUpdateSchedule(req, res) {
     }
 
     triggerAutoDriveBackup(req.user);
+    await syncChildImmunizationRecords(child).catch(() => {});
     res.json({ record: child, calendarSync });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -295,6 +301,7 @@ async function cancelSchedule(req, res) {
 
     if (child.vaccines.length !== initialLen) {
       await child.save();
+      await syncChildImmunizationRecords(child).catch(() => {});
       await createAuditLog({
         userId: req.user._id,
         username: req.user.username,

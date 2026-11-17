@@ -18,10 +18,15 @@ const {
   resolveMotherId,
   normalizeChildVaccines,
 } = require('../utils/normalizer');
+const {
+  syncPrenatalCollections,
+  syncChildImmunizationRecords,
+} = require('../utils/normalizedSync');
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const useEnv = args.includes('--use-env');
+const prune = args.includes('--prune');
 const uriArg = args.find((a) => a.startsWith('--uri='));
 const targetUri = uriArg
   ? uriArg.slice('--uri='.length)
@@ -56,6 +61,9 @@ async function run() {
         if (purokId) p.purokId = purokId;
         await p.save();
       }
+    }
+    if (!dryRun) {
+      await syncPrenatalCollections(p);
     }
   }
 
@@ -107,6 +115,26 @@ async function run() {
         await c.save();
       }
     }
+    if (!dryRun) {
+      await syncChildImmunizationRecords(c);
+    }
+  }
+
+  if (!dryRun && prune) {
+    await PrenatalPatient.updateMany({}, {
+      $unset: {
+        visits: '',
+        ironFolic: '',
+        calcium: '',
+        tetanusDoses: '',
+        labScreenings: '',
+        delivery: '',
+        postpartumIron: '',
+        postpartumCheckups: '',
+      },
+    });
+    await Child.updateMany({}, { $unset: { vaccines: '' } });
+    console.log('Pruned legacy embedded arrays from prenatalpatients and children.');
   }
 
   console.log('--- Normalization Summary ---');

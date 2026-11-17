@@ -75,6 +75,7 @@ async function getPrenatalRecordById(req, res) {
   try {
     const record = await Prenatal.findById(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncPrenatalCollections(record).catch(() => {});
     res.json({ record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -86,6 +87,7 @@ async function getPrenatalRecordById(req, res) {
  * POST /api/prenatal
  */
 const { resolvePurok } = require('../utils/normalizer');
+const { syncPrenatalCollections } = require('../utils/normalizedSync');
 
 async function createPrenatalRecord(req, res) {
   try {
@@ -98,6 +100,7 @@ async function createPrenatalRecord(req, res) {
       if (purokName && !data.purok) data.purok = purokName;
     }
     const record = await Prenatal.create(data);
+    await syncPrenatalCollections(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -148,6 +151,7 @@ async function updatePrenatalRecord(req, res) {
       runValidators: true,
     });
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncPrenatalCollections(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -240,6 +244,7 @@ async function addVisit(req, res) {
     }
 
     await record.save();
+    await syncPrenatalCollections(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -277,6 +282,7 @@ async function deleteVisit(req, res) {
 
     record.visits = record.visits.filter(v => v._id.toString() !== req.params.visitId);
     await record.save();
+    await syncPrenatalCollections(record).catch(() => {});
 
     triggerAutoDriveBackup(req.user);
     res.json({ record });
@@ -297,6 +303,7 @@ async function archivePrenatalRecord(req, res) {
       { new: true }
     );
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncPrenatalCollections(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
@@ -322,6 +329,7 @@ async function deletePrenatalRecord(req, res) {
   try {
     const record = await Prenatal.findByIdAndDelete(req.params.id);
     if (!record) return res.status(404).json({ error: 'Record not found.' });
+    await syncPrenatalCollections(record).catch(() => {});
 
     await createAuditLog({
       userId: req.user._id,
