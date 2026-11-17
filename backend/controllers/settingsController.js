@@ -441,6 +441,24 @@ async function updateSettings(req, res) {
 
     const body = req.body || {};
 
+    // Validate API tokens / credentials before saving
+    if (body.googleClientId && String(body.googleClientId).trim() && !String(body.googleClientId).trim().endsWith('.apps.googleusercontent.com')) {
+      return res.status(400).json({ error: 'Invalid Google OAuth Client ID format (must end with .apps.googleusercontent.com).' });
+    }
+    const tokenFields = ['googleCalendarAccessToken', 'googleDriveAccessToken'];
+    for (const tf of tokenFields) {
+      if (body[tf] && String(body[tf]).trim()) {
+        try {
+          const vRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(String(body[tf]).trim())}`);
+          if (!vRes.ok) {
+            return res.status(400).json({ error: `Invalid or expired API token for ${tf}. Please re-authorize before saving.` });
+          }
+        } catch (vErr) {
+          return res.status(400).json({ error: `Unable to validate API token (${tf}): ${vErr.message}` });
+        }
+      }
+    }
+
     const hasEnvChanges = [
       'googleAuthEnabled', 'googleClientId', 'googleClientSecret',
       'emailEnabled', 'emailHost', 'emailPort', 'emailSecure', 'emailUser', 'emailPass', 'emailFrom', 'appUrl',

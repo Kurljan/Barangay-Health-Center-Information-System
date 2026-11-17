@@ -70,5 +70,17 @@ module.exports = {
     maxRequests: 15,
     message: 'Too many verification attempts. Please wait before trying again.',
   }),
+  // General API rate limit: 300 requests per 15 min per IP
+  apiLimiter: createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 300,
+    message: 'API rate limit exceeded. Please wait a few minutes and try again.',
+  }),
+  // Write/save rate limit: 60 mutations per minute per IP
+  writeLimiter: createRateLimiter({
+    windowMs: 60 * 1000,
+    maxRequests: 60,
+    message: 'Too many save/update requests. Please slow down and try again shortly.',
+  }),
 };
 

@@ -7,8 +7,24 @@
 const API = {
   _inFlightGets: new Map(),
 
+  isTokenValid(token) {
+    if (!token || typeof token !== 'string') return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    try {
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload && payload.exp && Date.now() >= payload.exp * 1000) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
   async req(endpoint, method = 'GET', body = null) {
-    const isGet = method.toUpperCase() === 'GET' && !body;
+    const upperMethod = method.toUpperCase();
+    const isGet = upperMethod === 'GET' && !body;
     if (isGet && this._inFlightGets.has(endpoint)) {
       return this._inFlightGets.get(endpoint);
     }
@@ -16,6 +32,18 @@ const API = {
     const exec = (async () => {
       const s = sessionStorage.getItem(STORAGE.SESSION);
       const token = s ? JSON.parse(s).token : null;
+
+      // Validate API token before any save/mutation on protected endpoints
+      const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(upperMethod);
+      const isPublicAuth = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/google') || endpoint.startsWith('/auth/verify') || endpoint.startsWith('/auth/resend') || endpoint.startsWith('/auth/forgot') || endpoint.startsWith('/auth/reset');
+      if (isWrite && !isPublicAuth && !this.isTokenValid(token)) {
+        sessionStorage.removeItem(STORAGE.SESSION);
+        if (window.Router && window.Router.navigate) {
+          window.Router.navigate('staff/login');
+        }
+        throw new Error('Invalid or expired API token. Please log in again before saving.');
+      }
+
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = 'Bearer ' + token;
 

@@ -8,6 +8,7 @@ const cors = require('cors');
 
 const { apiRouter } = require('./routers');
 const { errorHandler, securityHeaders } = require('./middleware');
+const { apiLimiter, writeLimiter } = require('./middleware/rateLimiter');
 
 const app = express();
 
@@ -94,7 +95,14 @@ app.get('/', (req, res) => {
   });
 });
 
-// ── Mount API Routers ─────────────────────────────────────────
+// ── Mount API Routers (with Rate Limiting) ─────────────────────
+app.use('/api', apiLimiter);
+app.use('/api', (req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    return writeLimiter(req, res, next);
+  }
+  return next();
+});
 app.use('/api', apiRouter);
 
 // ── 404 Handler for Unmatched API Routes ──────────────────────
