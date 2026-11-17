@@ -12,7 +12,9 @@ const API = {
     const parts = token.split('.');
     if (parts.length !== 3) return false;
     try {
-      const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const payload = JSON.parse(atob(b64));
       if (payload && payload.exp && Date.now() >= payload.exp * 1000) {
         return false;
       }
@@ -35,7 +37,14 @@ const API = {
 
       // Validate API token before any save/mutation on protected endpoints
       const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(upperMethod);
-      const isPublicAuth = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/google') || endpoint.startsWith('/auth/verify') || endpoint.startsWith('/auth/resend') || endpoint.startsWith('/auth/forgot') || endpoint.startsWith('/auth/reset');
+      const isPublicAuth =
+        endpoint.startsWith('/auth/login') ||
+        endpoint.startsWith('/auth/google') ||
+        endpoint.startsWith('/auth/first-login') ||
+        endpoint.startsWith('/auth/verify') ||
+        endpoint.startsWith('/auth/resend') ||
+        endpoint.startsWith('/auth/forgot') ||
+        endpoint.startsWith('/auth/reset');
       if (isWrite && !isPublicAuth && !this.isTokenValid(token)) {
         sessionStorage.removeItem(STORAGE.SESSION);
         if (window.Router && window.Router.navigate) {
