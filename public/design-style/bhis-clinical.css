@@ -1707,30 +1707,39 @@ body {
   background: #e0f2fe !important;
 }
 
-/* HIGH-CONTRAST TABLE HEADERS */
+/* HIGH-CONTRAST TABLE HEADERS (COMPACT FIT) */
 .prenatal-table thead th {
   background: #f1f5f9 !important;
   color: #0f172a !important;
-  font-size: 0.80rem !important;
+  font-size: 0.72rem !important;
   font-weight: 800 !important;
-  letter-spacing: 0.04em !important;
-  padding: 13px 16px !important;
+  letter-spacing: 0.03em !important;
+  padding: 10px 10px !important;
   border-bottom: 2px solid #cbd5e1 !important;
+  white-space: nowrap;
 }
 
 .prenatal-table thead th i {
   color: #0e382c !important;
-  font-size: 1.05rem !important;
-  margin-right: 6px !important;
+  font-size: 0.92rem !important;
+  margin-right: 4px !important;
   vertical-align: -1px;
 }
 
 .prenatal-table tbody td {
-  padding: 13px 16px !important;
-  font-size: 0.88rem !important;
+  padding: 10px 10px !important;
+  font-size: 0.81rem !important;
   color: #1e293b !important;
   border-bottom: 1px solid #e2e8f0 !important;
   vertical-align: middle !important;
+}
+
+.prenatal-table .btn-prenatal-view,
+.prenatal-table .btn-prenatal-action {
+  padding: 5px 9px;
+  font-size: 0.73rem;
+  height: auto;
+  white-space: nowrap;
 }
 
 /* ================================================================
