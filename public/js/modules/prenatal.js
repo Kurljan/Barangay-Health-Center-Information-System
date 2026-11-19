@@ -1135,10 +1135,10 @@ Object.assign(window.Pages, {
       <div class="page-content">
         ${tabHeader}
 
-        <div class="prenatal-filter-card">
-          <div class="prenatal-search-box">
-            <i class="ph-bold ph-magnifying-glass"></i>
-            <input type="text" id="prenatal-archive-search" placeholder="Search archived patient name, serial no, purok, or address…"
+        <div class="prenatal-filter-card" style="margin-bottom:18px;">
+          <div class="prenatal-search-input-wrap" style="min-width:280px;flex:1;max-width:480px;">
+            <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+            <input type="text" class="prenatal-search-input" id="prenatal-archive-search" placeholder="Search archived patient name, serial no, purok, or address…"
               value="${esc(State.prenatal.archiveSearch || '')}"
               oninput="State.prenatal.archiveSearch=this.value; Pages._renderPrenatalArchivesTable('${routeKey}')">
           </div>
