@@ -3137,17 +3137,17 @@ Object.assign(window.Pages, {
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">AOG (weeks) <span class="req">*</span></label>
-              <input type="number" class="maternal-input" id="lv-aog" value="${curAog}" required min="0" max="45" placeholder="e.g. 24">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="maternal-input" id="lv-aog" value="${curAog}" required placeholder="0–45" oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>45)this.value='45';">
             </div>
           </div>
           <div class="form-row" style="margin-bottom:0;">
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Blood Pressure (mmHg) <span class="req">*</span></label>
-              <input type="text" inputmode="numeric" maxlength="7" class="maternal-input" id="lv-bp" required placeholder="120/80" oninput="this.value=this.value.replace(/[^0-9/]/g,'')">
+              <input type="text" inputmode="numeric" maxlength="7" class="maternal-input" id="lv-bp" required placeholder="120/80" oninput="let v=this.value.replace(/[^0-9/]/g,'');const p=v.split('/');if(p.length>2)v=p[0]+'/'+p.slice(1).join('');if(!v.includes('/')&&v.length>3)v=v.slice(0,3)+'/'+v.slice(3,6);this.value=v;">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Weight (kg) <span class="req">*</span></label>
-              <input type="number" class="maternal-input" id="lv-weight" required step="0.1" min="30" max="150" placeholder="55.0">
+              <input type="text" inputmode="decimal" maxlength="5" class="maternal-input" id="lv-weight" required placeholder="55.0" oninput="let v=this.value.replace(/[^0-9.]/g,'');const p=v.split('.');if(p.length>2)v=p[0]+'.'+p.slice(1).join('');if(parseFloat(v)>200)v='200';this.value=v;">
             </div>
           </div>
         </div>
@@ -3163,11 +3163,11 @@ Object.assign(window.Pages, {
           <div class="form-row-3" style="margin-bottom:12px;">
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Fundal Height (cm) <span class="req">*</span></label>
-              <input type="number" class="maternal-input" id="lv-fh" required min="0" max="50" placeholder="22">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="maternal-input" id="lv-fh" required placeholder="0–55" oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>55)this.value='55';">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Fetal Heart Rate (bpm) <span class="req">*</span></label>
-              <input type="number" class="maternal-input" id="lv-fhr" required min="60" max="220" placeholder="140">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="maternal-input" id="lv-fhr" required placeholder="60–220" oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>220)this.value='220';">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Fetal Presentation</label>
@@ -3214,11 +3214,11 @@ Object.assign(window.Pages, {
           <div class="form-row-3" style="margin-bottom:12px;">
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Iron Folic Acid (tablets)</label>
-              <input type="number" class="maternal-input" id="lv-ifa-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="maternal-input" id="lv-ifa-tabs" value="30" placeholder="0–180" oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>180)this.value='180';">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Calcium Carbonate (tablets)</label>
-              <input type="number" class="maternal-input" id="lv-calc-tabs" min="0" max="180" value="30" placeholder="e.g. 30">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="maternal-input" id="lv-calc-tabs" value="30" placeholder="0–180" oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>180)this.value='180';">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Tetanus Toxoid / Td Dose</label>
@@ -3303,8 +3303,9 @@ Object.assign(window.Pages, {
 
     const session = Auth.getSession() || {};
     const bpVal = (document.getElementById('lv-bp')?.value || '').trim();
-    if (!/^\d{2,3}\/\d{2,3}$/.test(bpVal)) {
-      UI.toast('Blood Pressure must be numbers in systolic/diastolic format (e.g. 120/80).', 'error');
+    const bpMatch = bpVal.match(/^(\d{2,3})\/(\d{2,3})$/);
+    if (!bpMatch || Number(bpMatch[1]) < 60 || Number(bpMatch[1]) > 250 || Number(bpMatch[2]) < 40 || Number(bpMatch[2]) > 150) {
+      UI.toast('Blood Pressure must be valid systolic/diastolic mmHg (e.g. 120/80).', 'error');
       document.getElementById('lv-bp')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
       return;
