@@ -1276,7 +1276,46 @@ async function changePassword(req, res) {
       details: 'Password changed by user',
     });
 
-    res.json({ message: 'Password changed successfully.' });
+    let emailSent = false;
+    if (user.email) {
+      try {
+        const config = await getActiveConfig();
+        if (config.email.enabled) {
+          const mailer = await getMailer();
+          if (mailer) {
+            await mailer.sendMail({
+              from: config.email.from || `BHIS System <${config.email.user}>`,
+              to: user.email,
+              subject: '[BHIS Security Confirmation] Your Password Was Changed',
+              html: `
+                <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
+                  <h2 style="color:#0e382c;margin:0 0 12px;">Password Changed Confirmation</h2>
+                  <p style="color:#334155;font-size:14px;line-height:1.5;">
+                    Hello <strong>${user.name || user.username}</strong>,
+                  </p>
+                  <p style="color:#334155;font-size:14px;line-height:1.5;">
+                    Your Barangay Health Information System (BHIS) account password for <strong>@${user.username}</strong> was updated on <strong>${new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</strong>.
+                  </p>
+                  <p style="color:#64748b;font-size:12px;margin-top:16px;">
+                    If you did not authorize this change, please contact your System Administrator immediately.
+                  </p>
+                </div>
+              `,
+            });
+            emailSent = true;
+          }
+        }
+      } catch (mailErr) {
+        console.warn('Password change confirmation email error:', mailErr.message);
+      }
+    }
+
+    res.json({
+      message: emailSent
+        ? `Password changed successfully. A confirmation email was sent to ${maskEmail(user.email)}.`
+        : 'Password changed successfully.',
+      emailSent,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error.' });

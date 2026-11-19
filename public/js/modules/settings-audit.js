@@ -2869,8 +2869,10 @@ Object.assign(window.Pages, {
                   <div class="profile-hint-item"><i class="ph-bold ph-check-circle"></i> Different from previous passwords</div>
                 </div>
 
+                <div id="pw-feedback" style="display:none;margin-top:12px;"></div>
+
                 <div style="display:flex;justify-content:flex-end;margin-top:18px;padding-top:16px;border-top:1px solid #f1f5f9;">
-                  <button type="submit" class="btn-prenatal-primary">
+                  <button type="submit" id="pw-submit-btn" class="btn-prenatal-primary">
                     <i class="ph-bold ph-shield-check"></i> Update Password
                   </button>
                 </div>
@@ -3089,18 +3091,50 @@ Object.assign(window.Pages, {
     const old = document.getElementById('pw-old').value;
     const nw = document.getElementById('pw-new').value;
     const conf = document.getElementById('pw-conf').value;
-    if (nw !== conf) { UI.toast('Passwords do not match!', 'error'); return; }
-    if (nw.length < 6) { UI.toast('Password must be at least 6 characters.', 'error'); return; }
+    const fb = document.getElementById('pw-feedback');
+    if (fb) { fb.style.display = 'none'; fb.innerHTML = ''; }
+
+    const showPwFeedback = (msg, isErr) => {
+      if (!fb) return;
+      fb.style.display = 'block';
+      fb.innerHTML = isErr
+        ? `<div class="alert alert-danger" style="margin:0;padding:10px 14px;border-radius:10px;font-size:0.84rem;font-weight:600;"><i class="ph-bold ph-warning-circle"></i> ${esc(msg)}</div>`
+        : `<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;padding:10px 14px;border-radius:10px;font-size:0.84rem;font-weight:600;display:flex;align-items:center;gap:8px;"><i class="ph-bold ph-check-circle" style="font-size:1.1rem;"></i> <span>${esc(msg)}</span></div>`;
+    };
+
+    if (!old) {
+      showPwFeedback('Please enter your current password.', true);
+      UI.toast('Please enter your current password.', 'error');
+      return;
+    }
+    if (nw.length < 6) {
+      showPwFeedback('New password must be at least 6 characters.', true);
+      UI.toast('Password must be at least 6 characters.', 'error');
+      return;
+    }
+    if (nw !== conf) {
+      showPwFeedback('New password and confirmation password do not match.', true);
+      UI.toast('Passwords do not match!', 'error');
+      return;
+    }
 
     UI.confirm('Change Password', 'Are you sure you want to update your password?', async () => {
+      const btn = document.getElementById('pw-submit-btn');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
       try {
-        await API.put(`/auth/change-password`, { currentPassword: old, newPassword: nw });
-        UI.toast('Password updated successfully!', 'success');
+        const res = await API.put(`/auth/change-password`, { currentPassword: old, newPassword: nw });
+        const msg = (res && res.message) || 'Password updated successfully!';
+        showPwFeedback(msg, false);
+        UI.toast(msg, 'success');
         document.getElementById('pw-old').value = '';
         document.getElementById('pw-new').value = '';
         document.getElementById('pw-conf').value = '';
       } catch (err) {
+        showPwFeedback(err.message || 'Failed to update password.', true);
         UI.toast(err.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-shield-check"></i> Update Password'; }
       }
     });
   },
