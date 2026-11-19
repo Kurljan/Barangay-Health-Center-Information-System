@@ -430,6 +430,31 @@ const UI = {
     if (!dropdown) return;
     const isVisible = dropdown.style.display === 'block';
     dropdown.style.display = isVisible ? 'none' : 'block';
+    if (!isVisible) {
+      this._notifSeen = true;
+      try { sessionStorage.setItem('bhis_notif_seen', '1'); } catch (_) {}
+      const dot = document.getElementById('notif-bell-dot');
+      if (dot) dot.style.display = 'none';
+    }
+  },
+
+  openNotifPatient(kind, id, route) {
+    this._notifSeen = true;
+    try { sessionStorage.setItem('bhis_notif_seen', '1'); } catch (_) {}
+    const dot = document.getElementById('notif-bell-dot');
+    if (dot) dot.style.display = 'none';
+    const dropdown = document.getElementById('donezo-notif-dropdown');
+    if (dropdown) dropdown.style.display = 'none';
+
+    Router.navigate(route);
+    if (!id) return;
+    setTimeout(() => {
+      if (kind === 'prenatal' && window.Pages && Pages.showPrenatalDetail) {
+        Pages.showPrenatalDetail(id, route);
+      } else if (kind === 'child' && window.Pages && Pages.showChildDetail) {
+        Pages.showChildDetail(id, route);
+      }
+    }, 350);
   },
 
   toggleMessages(e) {

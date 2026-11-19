@@ -598,29 +598,35 @@ Object.assign(window.Pages, {
             <div class="med-pill-right">
               <button class="med-pill-icon-btn" onclick="UI.toggleNotifications(event)" title="Alerts &amp; Follow-ups" style="position:relative;">
                 <i class="ph-bold ph-bell"></i>
-                ${(overdueList.length || highRiskList.length) ? '<span style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
+                ${(overdueList.length || highRiskList.length) && sessionStorage.getItem('bhis_notif_seen') !== '1' ? '<span id="notif-bell-dot" style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
               </button>
               <div id="donezo-notif-dropdown" style="display:none; position:absolute; top:70px; right:120px; width:340px; background:#ffffff; border:1px solid var(--med-card-border); border-radius:16px; box-shadow:0 14px 34px rgba(0,0,0,0.12); z-index:1100; padding:16px;">
                 <div style="font-weight:700; font-size:0.88rem; color:#111827; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                   <span>Action Alerts</span>
                   <span style="background:#fee2e2; color:#dc2626; font-size:0.65rem; font-weight:700; border-radius:10px; padding:2px 8px;">${overdueList.length + highRiskList.length} Pending</span>
                 </div>
-                ${highRiskList.length ? highRiskList.slice(0, 3).map(p => `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
+                ${highRiskList.length ? highRiskList.slice(0, 3).map(p => {
+                  const pid = p.id || p._id;
+                  return `
+                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('prenatal', '${pid}', 'admin-prenatal')">
                     <div>
                       <div style="font-weight:600; color:#dc2626;">⚠️ High-Risk: ${esc(p.name)}</div>
                       <div style="color:#6b7280;">Gravida ${p.gravida || 1}, ${esc(p.address || 'Barangay')}</div>
                     </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="Router.navigate('admin-prenatal')">View</button>
-                  </div>`).join('') : ''}
-                ${overdueList.length ? overdueList.slice(0, 3).map(c => `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
+                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('prenatal', '${pid}', 'admin-prenatal')">View</button>
+                  </div>`;
+                }).join('') : ''}
+                ${overdueList.length ? overdueList.slice(0, 3).map(c => {
+                  const cid = c.id || c._id;
+                  return `
+                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('child', '${cid}', 'admin-immunization')">
                     <div>
                       <div style="font-weight:600; color:#d97706;">💉 Overdue: ${esc(c.name)}</div>
                       <div style="color:#6b7280;">Vaccine dose follow-up</div>
                     </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="Router.navigate('admin-immunization')">Schedule</button>
-                  </div>`).join('') : ''}
+                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('child', '${cid}', 'admin-immunization')">Schedule</button>
+                  </div>`;
+                }).join('') : ''}
                 ${(!highRiskList.length && !overdueList.length) ? '<div style="font-size:0.75rem; color:#9ca3af; text-align:center; padding:10px;">All clinical schedules up to date!</div>' : ''}
               </div>
 
@@ -791,9 +797,6 @@ Object.assign(window.Pages, {
                         ` : `
                           <span class="user-status-offline"><i class="ph-bold ph-clock"></i> ${fmtAgo(u.lastActive || u.lastLogin)}</span>
                         `}
-                        <button class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:0.75rem;" onclick="Router.navigate('admin-users')" title="Manage ${esc(u.name || u.username)}">
-                          Manage
-                        </button>
                       </div>
                     </div>
                   `;
@@ -1610,37 +1613,46 @@ Object.assign(window.Pages, {
             <div class="med-pill-right">
               <button class="med-pill-icon-btn" onclick="UI.toggleNotifications(event)" title="Clinical Alerts" style="position:relative;">
                 <i class="ph-bold ph-bell"></i>
-                ${(overdueVaccine.length || overdueVisit.length || highRiskList.length) ? '<span style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
+                ${(overdueVaccine.length || overdueVisit.length || highRiskList.length) && sessionStorage.getItem('bhis_notif_seen') !== '1' ? '<span id="notif-bell-dot" style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
               </button>
               <div id="donezo-notif-dropdown" style="display:none; position:absolute; top:70px; right:120px; width:340px; background:#ffffff; border:1px solid var(--med-card-border); border-radius:16px; box-shadow:0 14px 34px rgba(0,0,0,0.12); z-index:1100; padding:16px;">
                 <div style="font-weight:700; font-size:0.88rem; color:#111827; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                   <span>Clinical Action Alerts</span>
                   <span style="background:#fee2e2; color:#dc2626; font-size:0.65rem; font-weight:700; border-radius:10px; padding:2px 8px;">${overdueVaccine.length + overdueVisit.length + highRiskList.length} Pending</span>
                 </div>
-                ${highRiskList.length ? highRiskList.slice(0, 3).map(p => `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
+                ${highRiskList.length ? highRiskList.slice(0, 3).map(p => {
+                  const pid = p.id || p._id;
+                  return `
+                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">
                     <div>
                       <div style="font-weight:600; color:#dc2626;">⚠️ High-Risk: ${esc(p.name)}</div>
                       <div style="color:#6b7280;">Gravida ${p.gravida || 1}, ${esc(p.address || 'Barangay')}</div>
                     </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="Router.navigate('midwife-prenatal')">Review</button>
-                  </div>`).join('') : ''}
-                ${overdueVisit.length ? overdueVisit.slice(0, 3).map(p => `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
+                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">Review</button>
+                  </div>`;
+                }).join('') : ''}
+                ${overdueVisit.length ? overdueVisit.slice(0, 3).map(p => {
+                  const pid = p.id || p._id;
+                  return `
+                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">
                     <div>
                       <div style="font-weight:600; color:#d97706;">⏰ Overdue Visit: ${esc(p.name)}</div>
                       <div style="color:#6b7280;">LMP: ${fmtDate(p.lmp)}</div>
                     </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="Router.navigate('midwife-prenatal')">Record</button>
-                  </div>`).join('') : ''}
-                ${overdueVaccine.length ? overdueVaccine.slice(0, 3).map(c => `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
+                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">Record</button>
+                  </div>`;
+                }).join('') : ''}
+                ${overdueVaccine.length ? overdueVaccine.slice(0, 3).map(c => {
+                  const cid = c.id || c._id;
+                  return `
+                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('child', '${cid}', 'midwife-immunization')">
                     <div>
                       <div style="font-weight:600; color:#dc2626;">💉 Vaccine Overdue: ${esc(c.name)}</div>
                       <div style="color:#6b7280;">Mother: ${esc(c.motherName || '—')}</div>
                     </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="Router.navigate('midwife-immunization')">Dose</button>
-                  </div>`).join('') : ''}
+                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('child', '${cid}', 'midwife-immunization')">Dose</button>
+                  </div>`;
+                }).join('') : ''}
                 ${(!highRiskList.length && !overdueVisit.length && !overdueVaccine.length) ? '<div style="font-size:0.75rem; color:#9ca3af; text-align:center; padding:10px;">All clinical schedules up to date! 🎉</div>' : ''}
               </div>
 
