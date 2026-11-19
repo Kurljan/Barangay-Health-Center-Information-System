@@ -949,7 +949,7 @@ Object.assign(window.Pages, {
         <!-- TAB 1: GENERAL FACILITY & BARANGAY INFO -->
         <div id="tab-pane-general" style="display:${activeTab === 'general' ? 'block' : 'none'};">
           <form onsubmit="Pages.saveSettings(event, 'general')" novalidate>
-            <div style="display:grid;grid-template-columns: 1fr 340px;gap:24px;align-items:start;">
+            <div class="settings-identity-grid" style="display:grid;grid-template-columns: 1fr 340px;gap:24px;align-items:start;">
               
               <!-- LEFT COLUMN: FACILITY FORM CARDS -->
               <div style="display:flex;flex-direction:column;gap:20px;">

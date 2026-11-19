@@ -111,7 +111,7 @@ Object.assign(window.Pages, {
         ${tab === 'generate' ? `
           <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
             <!-- PARAMETERS CARD -->
-            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;min-width:320px;max-width:480px;flex:1;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+            <div class="rpt-params-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;min-width:280px;max-width:480px;flex:1;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
               <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid #f1f5f9;">
                 <div style="width:40px;height:40px;border-radius:10px;background:#e8f5e9;color:#0d2818;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
                   <i class="ph-bold ph-sliders-horizontal"></i>
@@ -180,7 +180,7 @@ Object.assign(window.Pages, {
             </div>
 
             <!-- PREVIEW AREA -->
-            <div id="rpt-preview-area" style="flex:1;min-width:340px;overflow:hidden;">
+            <div id="rpt-preview-area" style="flex:1;min-width:280px;overflow:hidden;">
               <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:48px 24px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                 <div style="width:56px;height:56px;border-radius:12px;background:#f0fdf4;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;font-size:1.8rem;margin-bottom:14px;">
                   <i class="ph-bold ph-file-text"></i>

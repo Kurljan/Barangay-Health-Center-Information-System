@@ -1,8 +1,81 @@
 /* ==========================================================================
-   BHIS — Dedicated Mobile Interface Design
-   Pure responsive CSS for phones & small tablets (<= 768px / <= 480px)
+   BHIS — Comprehensive Responsive Stylesheet
+   Supports Desktops, Laptops, Tablets (<= 1120px / <= 960px), and Phones (<= 768px / <= 480px)
    ========================================================================== */
 
+/* ── Tablet & Small Laptop (<= 1120px) ── */
+@media (max-width: 1120px) {
+  .admin-metrics-row,
+  .donezo-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+
+  .admin-ops-grid,
+  .med-row-top,
+  .med-row-bottom {
+    grid-template-columns: 1fr !important;
+  }
+
+  .med-row-middle {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .admin-dash-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 14px !important;
+  }
+
+  .admin-gateway-bar {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+}
+
+/* ── Medium Tablet & Split-Pane Collapse (<= 960px) ── */
+@media (max-width: 960px) {
+  .settings-identity-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .prenatal-header-wrap {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 14px !important;
+  }
+
+  .prenatal-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .prenatal-filter-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .prenatal-search-input-wrap {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .prenatal-status-pills {
+    flex-wrap: wrap !important;
+  }
+
+  .rpt-params-card,
+  #rpt-preview-area {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+}
+
+/* ── Mobile Phones & Small Tablets (<= 768px) ── */
 @media (max-width: 768px) {
   html,
   body {
@@ -177,7 +250,8 @@
     justify-content: center;
   }
 
-  /* ── Hero Headers & Filter Toolbars ── */
+  /* ── Hero Headers & Tabs ── */
+  .prenatal-header-wrap,
   .prenatal-hero {
     flex-direction: column !important;
     align-items: flex-start !important;
@@ -191,17 +265,15 @@
     line-height: 1.25;
   }
 
-  .prenatal-hero .btn-prenatal-primary,
-  .prenatal-hero > div:last-child {
-    width: 100%;
-  }
-
+  .prenatal-header-actions > button,
   .prenatal-hero .btn-prenatal-primary {
+    flex: 1 1 auto;
     justify-content: center;
-    min-height: 44px;
+    min-height: 42px;
   }
 
   /* Horizontal scrollable tabs */
+  .prenatal-tabs-nav,
   .prenatal-tabs,
   .maternal-tabs {
     display: flex !important;
@@ -212,6 +284,7 @@
     padding-bottom: 4px;
   }
 
+  .prenatal-tabs-nav::-webkit-scrollbar,
   .prenatal-tabs::-webkit-scrollbar,
   .maternal-tabs::-webkit-scrollbar {
     display: none;
@@ -227,6 +300,7 @@
   /* ── Forms & Tables ── */
   .form-row,
   .form-row-3,
+  .maternal-name-row,
   .profile-grid,
   .stats-grid {
     grid-template-columns: 1fr !important;
@@ -238,6 +312,11 @@
   .card {
     padding: 16px !important;
     border-radius: 14px !important;
+  }
+
+  .prenatal-table-card {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   table {
@@ -290,7 +369,10 @@
   }
 }
 
-@media (max-width: 480px) {
+/* ── Small Phones (<= 520px) ── */
+@media (max-width: 520px) {
+  .admin-metrics-row,
+  .donezo-metrics-grid,
   .med-profiles-row {
     grid-template-columns: 1fr !important;
   }
