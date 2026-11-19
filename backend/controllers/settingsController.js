@@ -149,6 +149,14 @@ function applySettingsBody(settings, body) {
   if (body.healthCenterName !== undefined) settings.healthCenterName = body.healthCenterName.trim();
   if (body.address !== undefined) settings.address = body.address.trim();
   if (body.contact !== undefined) settings.contact = body.contact.trim();
+  if (body.facilityLogo !== undefined) {
+    const logo = String(body.facilityLogo || '').trim();
+    if (!logo || logo.startsWith('data:image/') || logo.startsWith('http://') || logo.startsWith('https://') || logo.startsWith('assets/') || logo.startsWith('/assets/')) {
+      if (logo.length <= 1.5 * 1024 * 1024) {
+        settings.facilityLogo = logo;
+      }
+    }
+  }
 
   // 2. Google OAuth Integration
   if (body.googleAuthEnabled !== undefined) settings.googleAuthEnabled = Boolean(body.googleAuthEnabled);
@@ -356,6 +364,7 @@ async function getSettings(req, res) {
           healthCenterName: settings.healthCenterName,
           address: settings.address,
           contact: settings.contact,
+          facilityLogo: settings.facilityLogo || '',
           googleAuthEnabled: activeConfig.google.enabled,
           emailEnabled: activeConfig.email.enabled,
           smsEnabled: activeConfig.sms.enabled,

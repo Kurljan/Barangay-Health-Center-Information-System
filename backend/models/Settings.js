@@ -8,6 +8,7 @@ const settingsSchema = new mongoose.Schema({
   healthCenterName:  { type: String, default: 'San Jose Barangay Health Center' },
   address:           { type: String, default: 'Brgy. San Jose, San Pedro, Laguna 4023' },
   contact:           { type: String, default: '(049) 561-2345' },
+  facilityLogo:      { type: String, default: '' },
 
   // --- API & INTEGRATION CONFIGURATIONS ---
   // Google OAuth / GIS Integration

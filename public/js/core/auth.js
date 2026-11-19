@@ -94,6 +94,11 @@ const Auth = {
         if (wrapper) wrapper.style.display = 'none';
       }
 
+      // ── Facility Logo on Login Page ─────────────────────────
+      if (s && s.facilityLogo) {
+        document.querySelectorAll('.login-seal-img').forEach(img => { img.src = s.facilityLogo; });
+      }
+
       // ── Facility Location Map on Login Page ──────────────────
       const mapWrap = document.getElementById('login-facility-map-wrapper');
       const mapIframe = document.getElementById('login-map-iframe');

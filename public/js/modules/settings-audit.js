@@ -980,7 +980,7 @@ Object.assign(window.Pages, {
                       </label>
                       <div style="position:relative;">
                         <i class="ph ph-map-pin" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
-                        <input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required placeholder="e.g. Kibalabag" style="border-radius:8px;padding-left:38px;">
+                        <input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required placeholder="e.g. Kibalabag" oninput="Pages.updateFacilityPreviewCard()" style="border-radius:8px;padding-left:38px;">
                       </div>
                       <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Local barangay governmental unit name</span>
                     </div>
@@ -1002,7 +1002,7 @@ Object.assign(window.Pages, {
                       </label>
                       <div style="position:relative;">
                         <i class="ph ph-first-aid-kit" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
-                        <input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required placeholder="e.g. Kibalabag Barangay Health Center" style="border-radius:8px;padding-left:38px;font-weight:600;color:#0f172a;">
+                        <input type="text" class="form-control" id="s-hcn" value="${esc(s.healthCenterName || '')}" required placeholder="e.g. Kibalabag Barangay Health Center" oninput="Pages.updateFacilityPreviewCard()" style="border-radius:8px;padding-left:38px;font-weight:600;color:#0f172a;">
                       </div>
                       <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Full official title rendered on exported clinical documents and printouts</span>
                     </div>
@@ -1034,7 +1034,7 @@ Object.assign(window.Pages, {
                       </label>
                       <div style="position:relative;">
                         <i class="ph ph-navigation-arrow" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
-                        <input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required placeholder="e.g. Brgy. Kibalabag, Malaybalay City, Bukidnon" style="border-radius:8px;padding-left:38px;">
+                        <input type="text" class="form-control" id="s-addr" value="${esc(s.address || '')}" required placeholder="e.g. Brgy. Kibalabag, Malaybalay City, Bukidnon" oninput="Pages.updateFacilityPreviewCard()" style="border-radius:8px;padding-left:38px;">
                       </div>
                       <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Complete geographical location for clinic sessions and referral routing</span>
                     </div>
@@ -1045,7 +1045,7 @@ Object.assign(window.Pages, {
                       </label>
                       <div style="position:relative;">
                         <i class="ph ph-phone" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
-                        <input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}" placeholder="09XX XXX XXXX" style="border-radius:8px;padding-left:38px;">
+                        <input type="text" class="form-control" id="s-tel" value="${esc(s.contact || '')}" placeholder="09XX XXX XXXX" oninput="Pages.updateFacilityPreviewCard()" style="border-radius:8px;padding-left:38px;">
                       </div>
                       <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Contact number for midwife consultations and staff coordination</span>
                     </div>
@@ -1064,14 +1064,24 @@ Object.assign(window.Pages, {
               <!-- RIGHT COLUMN: OFFICIAL FACILITY PREVIEW CARD -->
               <div style="display:flex;flex-direction:column;gap:18px;">
                 <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px 20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);text-align:center;">
-                  <div style="width:72px;height:72px;border-radius:50%;background:#f1f5f9;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.06);border:2px solid #e2e8f0;overflow:hidden;">
-                    <img src="assets/logo/KibalabagLogo.svg" alt="Official Seal" style="width:58px;height:58px;object-fit:contain;" onerror="this.outerHTML='<i class=\\'ph-bold ph-shield-plus\\' style=\\'font-size:2rem;color:#0e382c;\\'></i>'">
+                  <div style="width:76px;height:76px;border-radius:50%;background:#f1f5f9;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.06);border:2px solid #e2e8f0;overflow:hidden;cursor:pointer;" onclick="document.getElementById('s-logo-file').click()" title="Click to change facility logo">
+                    <img id="preview-facility-logo" src="${esc(s.facilityLogo || 'assets/logo/KibalabagLogo.svg')}" alt="Official Seal" style="width:62px;height:62px;object-fit:contain;border-radius:50%;" onerror="this.src='assets/logo/KibalabagLogo.svg'">
+                  </div>
+                  <input type="hidden" id="s-logo" value="${esc(s.facilityLogo || '')}">
+                  <input type="file" id="s-logo-file" accept="image/*" style="display:none;" onchange="Pages.handleFacilityLogoUpload(this)">
+                  <div style="display:flex;justify-content:center;gap:6px;margin-bottom:14px;">
+                    <button type="button" class="btn btn-outline btn-sm" style="font-size:0.74rem;padding:4px 10px;border-radius:9999px;" onclick="document.getElementById('s-logo-file').click()">
+                      <i class="ph-bold ph-camera"></i> Change Logo
+                    </button>
+                    <button type="button" id="btn-reset-logo" class="btn btn-outline btn-sm" style="font-size:0.74rem;padding:4px 10px;border-radius:9999px;display:${s.facilityLogo ? 'inline-flex' : 'none'};" onclick="Pages.resetFacilityLogo()">
+                      <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
+                    </button>
                   </div>
 
-                  <div style="font-weight:800;font-size:1.05rem;color:#0f172a;line-height:1.3;margin-bottom:4px;">
+                  <div id="preview-facility-name" style="font-weight:800;font-size:1.05rem;color:#0f172a;line-height:1.3;margin-bottom:4px;">
                     ${esc(s.healthCenterName || 'Barangay Health Center')}
                   </div>
-                  <div style="font-size:0.8rem;color:#64748b;margin-bottom:16px;">
+                  <div id="preview-facility-addr" style="font-size:0.8rem;color:#64748b;margin-bottom:16px;">
                     ${esc(s.address || 'Malaybalay City, Bukidnon')}
                   </div>
 
@@ -1082,7 +1092,7 @@ Object.assign(window.Pages, {
                   <div style="background:#f8fafc;border:1px solid #f1f5f9;border-radius:10px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:10px;font-size:0.8rem;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span style="color:#64748b;">Jurisdiction:</span>
-                      <strong style="color:#0f172a;">${esc(s.barangayName || 'Kibalabag')}</strong>
+                      <strong id="preview-facility-brgy" style="color:#0f172a;">${esc(s.barangayName || '—')}</strong>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span style="color:#64748b;">Clinic Hours:</span>
@@ -1090,7 +1100,7 @@ Object.assign(window.Pages, {
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span style="color:#64748b;">Hotline:</span>
-                      <strong style="color:#0f172a;">${esc(s.contact || '09295823390')}</strong>
+                      <strong id="preview-facility-tel" style="color:#0f172a;">${esc(s.contact || '—')}</strong>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span style="color:#64748b;">System Status:</span>
@@ -2180,6 +2190,85 @@ Object.assign(window.Pages, {
     container.style.display = 'block';
   },
 
+  updateFacilityPreviewCard() {
+    const bgy = document.getElementById('s-bgy')?.value.trim();
+    const hcn = document.getElementById('s-hcn')?.value.trim();
+    const addr = document.getElementById('s-addr')?.value.trim();
+    const tel = document.getElementById('s-tel')?.value.trim();
+
+    const pBrgy = document.getElementById('preview-facility-brgy');
+    const pName = document.getElementById('preview-facility-name');
+    const pAddr = document.getElementById('preview-facility-addr');
+    const pTel = document.getElementById('preview-facility-tel');
+
+    if (pBrgy) pBrgy.textContent = bgy || '—';
+    if (pName) pName.textContent = hcn || 'Barangay Health Center';
+    if (pAddr) pAddr.textContent = addr || '—';
+    if (pTel) pTel.textContent = tel || '—';
+  },
+
+  handleFacilityLogoUpload(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      UI.toast('Please select an image file (PNG, JPG, SVG, or WebP).', 'error');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      UI.toast('Logo file must be under 2 MB.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      const applyLogo = (finalUrl) => {
+        const hidden = document.getElementById('s-logo');
+        const img = document.getElementById('preview-facility-logo');
+        const resetBtn = document.getElementById('btn-reset-logo');
+        if (hidden) hidden.value = finalUrl;
+        if (img) img.src = finalUrl;
+        if (resetBtn) resetBtn.style.display = 'inline-flex';
+        UI.toast('Logo preview updated. Click "Save Facility Details" to save.', 'info');
+      };
+
+      if (file.type === 'image/svg+xml') {
+        applyLogo(dataUrl);
+        return;
+      }
+
+      const image = new Image();
+      image.onload = () => {
+        const maxSide = 256;
+        let w = image.width, h = image.height;
+        if (w > maxSide || h > maxSide) {
+          const ratio = Math.min(maxSide / w, maxSide / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(image, 0, 0, w, h);
+        applyLogo(canvas.toDataURL('image/png', 0.92));
+      };
+      image.onerror = () => applyLogo(dataUrl);
+      image.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  },
+
+  resetFacilityLogo() {
+    const hidden = document.getElementById('s-logo');
+    const img = document.getElementById('preview-facility-logo');
+    const fileInp = document.getElementById('s-logo-file');
+    const resetBtn = document.getElementById('btn-reset-logo');
+    if (hidden) hidden.value = '';
+    if (img) img.src = 'assets/logo/KibalabagLogo.svg';
+    if (fileInp) fileInp.value = '';
+    if (resetBtn) resetBtn.style.display = 'none';
+    UI.toast('Logo reset to default seal. Click "Save Facility Details" to save.', 'info');
+  },
+
   saveSettings(e, tabSource = 'general') {
     e.preventDefault();
     const expectedWriteTS = (window.Concurrency && Concurrency.getExpectedWriteTS())
@@ -2196,12 +2285,14 @@ Object.assign(window.Pages, {
       const hcn = document.getElementById('s-hcn');
       const addr = document.getElementById('s-addr');
       const tel = document.getElementById('s-tel');
+      const logo = document.getElementById('s-logo');
 
       if (bgy) settings.barangayName = bgy.value.trim();
       if (mun) settings.municipality = mun.value.trim();
       if (hcn) settings.healthCenterName = hcn.value.trim();
       if (addr) settings.address = addr.value.trim();
       if (tel) settings.contact = tel.value.trim();
+      if (logo) settings.facilityLogo = logo.value.trim();
 
       // Google OAuth fields
       const gEnabled = document.getElementById('s-google-enabled');
