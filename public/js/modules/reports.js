@@ -194,10 +194,10 @@ Object.assign(window.Pages, {
           </div>
         ` : tab === 'scanned' ? `
           <!-- SCANNED REPORTS TAB -->
-          <div class="prenatal-filter-card">
-            <div class="prenatal-search-box">
-              <i class="ph-bold ph-magnifying-glass"></i>
-              <input type="text" id="rpt-scanned-search" placeholder="Search scanned report title, type, or uploader…" oninput="Pages._filterScannedReports(this.value)">
+          <div class="prenatal-filter-card" style="margin-bottom:18px;">
+            <div class="prenatal-search-input-wrap" style="min-width:280px;flex:1;max-width:460px;">
+              <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+              <input type="text" class="prenatal-search-input" id="rpt-scanned-search" placeholder="Search scanned report title, type, or uploader…" oninput="Pages._filterScannedReports(this.value)">
             </div>
             <div class="prenatal-filter-actions">
               ${canWriteMed ? `
@@ -269,15 +269,20 @@ Object.assign(window.Pages, {
           `}
         ` : `
           <!-- REPORT HISTORY TAB -->
-          <div class="prenatal-filter-card">
-            <div class="prenatal-search-box">
-              <i class="ph-bold ph-magnifying-glass"></i>
-              <input type="text" id="rpt-hist-search" placeholder="Search report title, period, program, or author…" oninput="Pages._filterReportHistory(this.value)">
+          <div class="prenatal-filter-card" style="margin-bottom:18px;">
+            <div class="prenatal-search-input-wrap" style="min-width:280px;flex:1;max-width:460px;">
+              <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+              <input type="text" class="prenatal-search-input" id="rpt-hist-search" placeholder="Search report title, period, program, or author…" oninput="Pages._filterReportHistory(this.value)">
             </div>
-            <div class="prenatal-status-pills">
-              <button type="button" class="prenatal-pill active" data-prog="all" onclick="Pages._filterReportHistProg('all', this)"><i class="ph-bold ph-list-bullets"></i> All Programs</button>
-              <button type="button" class="prenatal-pill" data-prog="Prenatal" onclick="Pages._filterReportHistProg('Prenatal', this)"><i class="ph-bold ph-heartbeat"></i> Maternal Care</button>
-              <button type="button" class="prenatal-pill" data-prog="Immunization" onclick="Pages._filterReportHistProg('Immunization', this)"><i class="ph-bold ph-baby"></i> Child Immunization</button>
+            <div class="prenatal-status-pills" onchange="Pages._filterReportHistProg(event.target.value)">
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="rpt-prog" id="rp-all" value="all" ${(!window._rptProgFilter || window._rptProgFilter === 'all') ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="rp-all"><i class="ph-bold ph-list-bullets"></i> All Programs</label>
+
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="rpt-prog" id="rp-prenatal" value="Prenatal" ${window._rptProgFilter === 'Prenatal' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="rp-prenatal"><i class="ph-bold ph-heartbeat"></i> Maternal Care</label>
+
+              <input type="radio" class="prenatal-status-pill-input visually-hidden" name="rpt-prog" id="rp-imm" value="Immunization" ${window._rptProgFilter === 'Immunization' ? 'checked' : ''}>
+              <label class="prenatal-status-pill-label" for="rp-imm"><i class="ph-bold ph-baby"></i> Child Immunization</label>
             </div>
           </div>
 
@@ -355,16 +360,14 @@ Object.assign(window.Pages, {
     });
   },
 
-  _filterReportHistProg(prog, btn) {
-    window._rptProgFilter = prog;
-    document.querySelectorAll('.prenatal-status-pills .prenatal-pill').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+  _filterReportHistProg(prog) {
+    window._rptProgFilter = prog || 'all';
     const q = (document.getElementById('rpt-hist-search')?.value || '').trim().toLowerCase();
     const rows = document.querySelectorAll('#rpt-hist-table tbody tr');
     rows.forEach(r => {
       const s = r.dataset.search || '';
       const matchSearch = !q || s.includes(q);
-      const matchProg = prog === 'all' || r.dataset.program === prog;
+      const matchProg = window._rptProgFilter === 'all' || r.dataset.program === window._rptProgFilter;
       r.style.display = (matchSearch && matchProg) ? '' : 'none';
     });
   },
