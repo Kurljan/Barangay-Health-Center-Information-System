@@ -84,29 +84,58 @@ Object.assign(window.Pages, {
       if (chk && chk.checked) clinicDays.push(day);
     });
 
+    if (!clinicDays.length) {
+      UI.toast('Please select at least one prenatal consultation day.', 'error');
+      return;
+    }
+
+    const tri1 = parseInt(document.getElementById('psc-tri1')?.value, 10);
+    const tri2 = parseInt(document.getElementById('psc-tri2')?.value, 10);
+    const tri3 = parseInt(document.getElementById('psc-tri3')?.value, 10);
+    const term = parseInt(document.getElementById('psc-term')?.value, 10);
+    const hr = parseInt(document.getElementById('psc-hr')?.value, 10);
+    const overdue = parseInt(document.getElementById('psc-overdue')?.value, 10);
+
+    if (isNaN(tri1) || tri1 < 1 || tri1 > 12 || isNaN(tri2) || tri2 < 1 || tri2 > 12) {
+      UI.toast('1st and 2nd Trimester intervals must be between 1 and 12 weeks.', 'error');
+      return;
+    }
+    if (isNaN(tri3) || tri3 < 1 || tri3 > 8 || isNaN(term) || term < 1 || term > 4 || isNaN(hr) || hr < 1 || hr > 4) {
+      UI.toast('3rd Trimester (1–8 wks), Late Term (1–4 wks), and High-Risk (1–4 wks) intervals must be within valid ranges.', 'error');
+      return;
+    }
+    if (isNaN(overdue) || overdue < 7 || overdue > 60) {
+      UI.toast('Overdue inactivity threshold must be between 7 and 60 days.', 'error');
+      return;
+    }
+
     const cfg = {
-      tri1IntervalWeeks: Number(document.getElementById('psc-tri1')?.value || 4),
-      tri2IntervalWeeks: Number(document.getElementById('psc-tri2')?.value || 4),
-      tri3IntervalWeeks: Number(document.getElementById('psc-tri3')?.value || 2),
-      termIntervalWeeks: Number(document.getElementById('psc-term')?.value || 1),
-      highRiskIntervalWeeks: Number(document.getElementById('psc-hr')?.value || 1),
-      overdueThresholdDays: Number(document.getElementById('psc-overdue')?.value || 28),
-      clinicDays: clinicDays.length ? clinicDays : ['Tuesday', 'Thursday'],
+      tri1IntervalWeeks: tri1,
+      tri2IntervalWeeks: tri2,
+      tri3IntervalWeeks: tri3,
+      termIntervalWeeks: term,
+      highRiskIntervalWeeks: hr,
+      overdueThresholdDays: overdue,
+      clinicDays,
       autoScheduleNext: !!document.getElementById('psc-auto')?.checked,
       protocolVersion: 'Philippine DOH CPG / AO 2008-0029',
       updatedAt: new Date().toISOString()
     };
 
-    localStorage.setItem('bhis_prenatal_schedule_config', JSON.stringify(cfg));
-    UI.toast('Prenatal schedule configuration saved successfully!', 'success');
-    const el = document.getElementById('main-content');
-    const session = Auth.getSession();
-    Pages._prenatalConfig(el, session, routeKey);
+    UI.confirm('Save Prenatal Configuration', 'Save these prenatal consultation days and checkup intervals?', () => {
+      localStorage.setItem('bhis_prenatal_schedule_config', JSON.stringify(cfg));
+      window._prenatalCfgJustSaved = new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
+      UI.toast('Prenatal schedule configuration saved successfully!', 'success');
+      const el = document.getElementById('main-content');
+      const session = Auth.getSession();
+      Pages._prenatalConfig(el, session, routeKey);
+    });
   },
 
   resetPrenatalScheduleConfig(routeKey) {
     UI.confirm('Reset Prenatal Schedule Rules', 'Revert all maternal checkup intervals and schedule configuration back to official Philippine DOH clinical guidelines?', () => {
       localStorage.removeItem('bhis_prenatal_schedule_config');
+      window._prenatalCfgJustSaved = null;
       UI.toast('Reset to official DOH Prenatal Protocol!', 'success');
       const el = document.getElementById('main-content');
       const session = Auth.getSession();
@@ -930,6 +959,13 @@ Object.assign(window.Pages, {
                 <small style="display:block;margin-top:6px;font-size:0.78rem;color:#64748b;">Days without checkup before system automatically triggers Overdue alert.</small>
               </div>
             </div>
+
+            ${window._prenatalCfgJustSaved ? `
+              <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;padding:10px 14px;border-radius:10px;font-size:0.83rem;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+                <i class="ph-bold ph-check-circle" style="font-size:1.1rem;"></i>
+                <span>Prenatal schedule configuration saved at ${esc(window._prenatalCfgJustSaved)}.</span>
+              </div>
+            ` : ''}
 
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding-top:16px;border-top:1px solid #f1f5f9;">
               <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;font-weight:600;color:#1e293b;">
