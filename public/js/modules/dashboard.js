@@ -1575,15 +1575,6 @@ Object.assign(window.Pages, {
       });
     });
 
-    const fallbackPatients = [
-      { name: 'Maria S. Santos', initials: 'MS', desc: 'Prenatal Care • 3rd Trimester', route: 'midwife-prenatal', type: 'prenatal' },
-      { name: 'Baby Juan Dela Cruz', initials: 'JC', desc: 'Pentavalent 3 • Immunization', route: 'midwife-immunization', type: 'child' },
-      { name: 'Elena Bautista', initials: 'EB', desc: '⚠️ High-Risk Monitoring • Gravida 2', route: 'midwife-prenatal', type: 'prenatal-risk' },
-      { name: 'Baby Angelo Reyes', initials: 'AR', desc: 'Measles Dose 1 • On Track', route: 'midwife-immunization', type: 'child' }
-    ];
-    while (miniPatients.length < 4) {
-      miniPatients.push(fallbackPatients[miniPatients.length]);
-    }
     const displayPatients = miniPatients.slice(0, 4);
 
     const midwifeName = session.name || (session.username || 'Midwife');
@@ -1680,7 +1671,7 @@ Object.assign(window.Pages, {
 
           <!-- 4 Horizontal Mini Profiles (Real Barangay Patients) -->
           <div class="med-profiles-row">
-            ${displayPatients.map(p => `
+            ${displayPatients.length ? displayPatients.map(p => `
               <div class="med-mini-profile-card" onclick="Router.navigate('${p.route}')" title="Open ${esc(p.name)} Clinical Record">
                 <div class="med-profile-avatar-initials" style="background:${p.type === 'prenatal-risk' ? '#fee2e2' : (p.type === 'child-overdue' ? '#ffedd5' : 'var(--med-mint-subtle)')}; color:${p.type === 'prenatal-risk' ? '#dc2626' : (p.type === 'child-overdue' ? '#c2410c' : 'var(--med-forest)')}; border-color:${p.type === 'prenatal-risk' ? '#fca5a5' : (p.type === 'child-overdue' ? '#fdba74' : '#bbf7d0')};">
                   ${p.initials}
@@ -1690,7 +1681,12 @@ Object.assign(window.Pages, {
                   <div class="med-profile-sub">${esc(p.desc)}</div>
                 </div>
               </div>
-            `).join('')}
+            `).join('') : `
+              <div class="med-mini-profile-card" style="grid-column:1 / -1;justify-content:center;color:#64748b;cursor:default;">
+                <i class="ph-bold ph-users-three" style="font-size:1.1rem;"></i>
+                <span style="font-size:0.84rem;font-weight:500;">No active maternal or child patients registered yet.</span>
+              </div>
+            `}
           </div>
         </div>
 
@@ -2442,14 +2438,16 @@ Object.assign(window.Pages, {
     }, 200);
   },
 
-  verifyAdminControlCode(inputId = 'guide-admin-code-input', feedbackId = 'guide-admin-verify-feedback') {
+  async verifyAdminControlCode(inputId = 'guide-admin-code-input', feedbackId = 'guide-admin-verify-feedback') {
     const inp = document.getElementById(inputId);
     const fb = document.getElementById(feedbackId);
     if (!inp || !fb) return;
 
-    // Strict access control: Only the Super Admin (maxismad63@gmail.com) can enter or authorize the Master Control Code!
+    // Strict access control: Only the Super Admin can authorize the Master Control Code
     const curSession = (typeof Auth !== 'undefined' && Auth.getSession()) || {};
-    const isSuperAdmin = (curSession.role || '').toLowerCase() === 'admin' && (curSession.email || '').toLowerCase().trim() === 'maxismad63@gmail.com';
+    const isSuperAdmin = window.Permissions
+      ? Permissions.isSuperAdmin(curSession)
+      : ((curSession.role || '').toLowerCase() === 'admin' && (curSession.email || '').toLowerCase().trim() === 'maxismad63@gmail.com');
     if (!isSuperAdmin) {
       fb.style.display = 'block';
       fb.innerHTML = `
@@ -2458,7 +2456,7 @@ Object.assign(window.Pages, {
             <i class="ph-bold ph-prohibit" style="font-size:1.15rem;"></i> Unauthorized Access
           </div>
           <div style="margin-top:3px;font-size:0.77rem;color:#991b1b;line-height:1.4;">
-            Super Admin Master Control code authorization is strictly restricted to the Super Administrator (maxismad63@gmail.com). Other accounts cannot execute root control authorization.
+            Super Admin Master Control code authorization is strictly restricted to the Super Administrator. Other accounts cannot execute root control authorization.
           </div>
         </div>
       `;
@@ -2466,7 +2464,7 @@ Object.assign(window.Pages, {
       return;
     }
 
-    const val = (inp.value || '').trim().toUpperCase();
+    const val = (inp.value || '').trim();
 
     if (!val) {
       fb.style.display = 'block';
@@ -2475,27 +2473,28 @@ Object.assign(window.Pages, {
     }
 
     fb.style.display = 'block';
-    const isValid = /^BHIS-MASTER-[A-Z0-9]{4}-SA01$/.test(val) || val === 'BHIS-MASTER-7729-SA01' || val === 'BHIS-SUPERADMIN-2026';
+    fb.innerHTML = '<span style="color:#475569;font-weight:600;"><i class="ph-bold ph-spinner"></i> Verifying Super Admin authorization with server…</span>';
 
-    if (isValid) {
+    try {
+      await API.post('/settings/verify-api-pin', { pin: val });
       fb.innerHTML = `
         <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:10px 14px;border-radius:10px;color:#15803d;margin-top:8px;">
           <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:0.86rem;">
             <i class="ph-bold ph-shield-check" style="font-size:1.15rem;"></i> Master Control Authenticated
           </div>
           <div style="margin-top:3px;font-size:0.77rem;color:#166534;line-height:1.4;">
-            Super Admin clearance verified for maxismad63@gmail.com. Root administrative authority confirmed for Barangay Kibalabag Health System.
+            Server-verified Super Admin clearance confirmed for ${esc(curSession.email || curSession.username || 'Super Admin')}. Root administrative authority confirmed.
           </div>
         </div>
       `;
-    } else {
+    } catch (err) {
       fb.innerHTML = `
         <div style="background:#fef2f2;border:1px solid #fecaca;padding:10px 14px;border-radius:10px;color:#dc2626;margin-top:8px;">
           <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:0.86rem;">
             <i class="ph-bold ph-warning-circle" style="font-size:1.15rem;"></i> Invalid Master Control Code
           </div>
           <div style="margin-top:3px;font-size:0.77rem;color:#991b1b;line-height:1.4;">
-            The code entered does not match your assigned Super Admin Master Control Code. Please verify the code in your Profile.
+            ${esc(err.message || 'The code entered does not match your server-configured Super Admin PIN.')}
           </div>
         </div>
       `;

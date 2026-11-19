@@ -52,6 +52,9 @@ Object.assign(window.Pages, {
       return;
     }
 
+    const curSession = session || (typeof Auth !== 'undefined' ? Auth.getSession() : null);
+    const canWriteMed = window.Permissions ? Permissions.has('canWriteMedical', curSession) : (curSession?.role !== 'BHW');
+
     const now = new Date();
     const curMonth = String(now.getMonth() + 1).padStart(2, '0');
     const curYear = String(now.getFullYear());
@@ -71,22 +74,32 @@ Object.assign(window.Pages, {
             <button class="btn-prenatal-action" onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','history')" title="View Report Archive">
               <i class="ph-bold ph-clock-counter-clockwise"></i> View Archive
             </button>
-            <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Document">
-              <i class="ph-bold ph-upload-simple"></i> Upload Scanned Doc
-            </button>
+            ${canWriteMed ? `
+              <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Document">
+                <i class="ph-bold ph-upload-simple"></i> Upload Scanned Doc
+              </button>
+            ` : `
+              <span class="badge badge-secondary" style="font-size:0.78rem;padding:6px 12px;display:inline-flex;align-items:center;gap:5px;"><i class="ph-bold ph-eye"></i> Read-Only View</span>
+            `}
           ` : tab === 'scanned' ? `
             <button class="btn-prenatal-action" onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','generate')" title="Generate New Monthly Report">
               <i class="ph-bold ph-file-plus"></i> Generate Report
             </button>
-            <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Report or Tally Sheet">
-              <i class="ph-bold ph-upload-simple"></i> + Upload Scanned Report
-            </button>
+            ${canWriteMed ? `
+              <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Report or Tally Sheet">
+                <i class="ph-bold ph-upload-simple"></i> + Upload Scanned Report
+              </button>
+            ` : `
+              <span class="badge badge-secondary" style="font-size:0.78rem;padding:6px 12px;display:inline-flex;align-items:center;gap:5px;"><i class="ph-bold ph-eye"></i> Read-Only View</span>
+            `}
           ` : `
-            <button class="btn-prenatal-action" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Document">
-              <i class="ph-bold ph-upload-simple"></i> Upload Scanned Doc
-            </button>
+            ${canWriteMed ? `
+              <button class="btn-prenatal-action" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Document">
+                <i class="ph-bold ph-upload-simple"></i> Upload Scanned Doc
+              </button>
+            ` : ''}
             <button class="btn-prenatal-primary" onclick="Pages._reportsPage(document.getElementById('main-content'),null,'${routeKey}','generate')" title="Generate New Monthly Report">
-              <i class="ph-bold ph-file-plus"></i> + Generate New Report
+              <i class="ph-bold ph-file-plus"></i> ${canWriteMed ? '+ Generate New Report' : 'Preview New Report'}
             </button>
           `}
         </div>
@@ -134,7 +147,7 @@ Object.assign(window.Pages, {
                   <label style="display:flex;align-items:center;gap:6px;font-weight:600;font-size:0.83rem;">
                     <i class="ph-bold ph-chart-pie-slice" style="color:#059669;"></i> Clinical Program
                   </label>
-                  <select class="form-control" id="rpt-type">
+                  <select class="form-control" id="rpt-type" onchange="Pages.onReportProgramChange(this.value)">
                     <option value="prenatal">Maternal Care &amp; Prenatal Report</option>
                     <option value="immunization">Child Immunization Report</option>
                   </select>
@@ -187,9 +200,11 @@ Object.assign(window.Pages, {
               <input type="text" id="rpt-scanned-search" placeholder="Search scanned report title, type, or uploader…" oninput="Pages._filterScannedReports(this.value)">
             </div>
             <div class="prenatal-filter-actions">
-              <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Report">
-                <i class="ph-bold ph-upload-simple"></i> Upload Scanned Report
-              </button>
+              ${canWriteMed ? `
+                <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')" title="Upload Scanned Report">
+                  <i class="ph-bold ph-upload-simple"></i> Upload Scanned Report
+                </button>
+              ` : ''}
             </div>
           </div>
 
@@ -224,9 +239,11 @@ Object.assign(window.Pages, {
                           <button class="btn-prenatal-view" onclick="Pages.viewScannedReport('${r.id}')" title="View Document">
                             <i class="ph-bold ph-eye"></i> View
                           </button>
-                          <button class="btn-prenatal-action" style="color:#dc2626;border-color:#fecaca;" onclick="Pages.deleteScannedReport('${r.id}','${routeKey}')" title="Delete Scanned Document">
-                            <i class="ph-bold ph-trash"></i> Delete
-                          </button>
+                          ${canWriteMed ? `
+                            <button class="btn-prenatal-action" style="color:#dc2626;border-color:#fecaca;" onclick="Pages.deleteScannedReport('${r.id}','${routeKey}')" title="Delete Scanned Document">
+                              <i class="ph-bold ph-trash"></i> Delete
+                            </button>
+                          ` : ''}
                         </div>
                       </td>
                     </tr>
@@ -243,9 +260,11 @@ Object.assign(window.Pages, {
               <p style="font-size:0.85rem;color:#64748b;max-width:400px;margin:0 auto 18px;line-height:1.5;">
                 Upload photos or scanned documents of printed DOH forms, physical tally sheets, or handwritten reports to preserve them securely in the system.
               </p>
-              <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')">
-                <i class="ph-bold ph-upload-simple"></i> Upload Scanned Report
-              </button>
+              ${canWriteMed ? `
+                <button class="btn-prenatal-primary" onclick="Pages.showUploadScannedModal('${routeKey}')">
+                  <i class="ph-bold ph-upload-simple"></i> Upload Scanned Report
+                </button>
+              ` : ''}
             </div>
           `}
         ` : `
@@ -359,6 +378,26 @@ Object.assign(window.Pages, {
     });
   },
 
+  onReportProgramChange(prog) {
+    const scopeEl = document.getElementById('rpt-scope');
+    if (!scopeEl) return;
+    if (prog === 'immunization') {
+      scopeEl.innerHTML = `
+        <option value="all">All Enrolled Children (Complete Registry)</option>
+        <option value="fic">Fully Immunized Children (FIC) Only</option>
+        <option value="overdue">Overdue / Defaulter Children Only</option>
+        <option value="pending">In-Progress / Incomplete Only</option>
+      `;
+    } else {
+      scopeEl.innerHTML = `
+        <option value="all">All Patients (Complete Registry)</option>
+        <option value="active">Active Cases Only</option>
+        <option value="high-risk">High-Risk Cases Only</option>
+        <option value="delivered">Delivered Cases Only</option>
+      `;
+    }
+  },
+
   async generateReport(routeKey, btn) {
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph-bold ph-spinner ph-spin"></i> Generating...'; }
     const month = document.getElementById('rpt-month').value;
@@ -422,9 +461,17 @@ Object.assign(window.Pages, {
       } else {
         const data = await API.get('/children?limit=2000&archived=false');
         const children = data.records || [];
-        const subset = month === 'all'
-          ? children
-          : children.filter(c => (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(prefix)) || (c.dob || '').startsWith(prefix) || String(c.createdAt || '').startsWith(prefix));
+        let subset = children;
+        if (scope === 'fic') {
+          subset = subset.filter(c => Imm.isFIC(c));
+        } else if (scope === 'overdue') {
+          subset = subset.filter(c => Imm.isOverdue(c));
+        } else if (scope === 'pending') {
+          subset = subset.filter(c => !Imm.isFIC(c));
+        }
+        if (month !== 'all') {
+          subset = subset.filter(c => (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(prefix)) || (c.dob || '').startsWith(prefix) || String(c.createdAt || '').startsWith(prefix));
+        }
         const finalChildren = subset;
 
         tableHtml = `
@@ -480,9 +527,16 @@ Object.assign(window.Pages, {
         dataSnapshot: { tableHtml }
       };
 
-      const res = await API.post('/reports', postData);
-      const saved = res.report;
-      saved.id = String(saved._id);
+      const curSession = typeof Auth !== 'undefined' ? Auth.getSession() : null;
+      const canWriteMed = window.Permissions ? Permissions.has('canWriteMedical', curSession) : (curSession?.role !== 'BHW');
+      let saved;
+      if (canWriteMed) {
+        const res = await API.post('/reports', postData);
+        saved = res.report;
+        saved.id = String(saved._id);
+      } else {
+        saved = { ...postData, id: 'preview-' + Date.now(), createdAt: new Date().toISOString() };
+      }
       if (!State.cache.reports) State.cache.reports = [];
       State.cache.reports.unshift(saved);
 
@@ -511,7 +565,7 @@ Object.assign(window.Pages, {
           </div>`;
         if (window.lucide) lucide.createIcons();
       }
-      UI.toast('Report generated with all registry data!', 'success');
+      UI.toast(canWriteMed ? 'Report generated with all registry data!' : 'Report preview generated (Read-Only mode — not saved to archive).', 'success');
     } catch (err) {
       UI.toast('Error generating report: ' + err.message, 'error');
     } finally {

@@ -17,6 +17,7 @@ const {
 const { sendSms } = require('../utils/sms');
 const { syncScheduleToGoogleCalendarAndTasks, cleanupTestCalendarAndTasks } = require('../utils/googleCalendar');
 const { uploadFileToDrive, testDriveConnection, backupDatabaseToDrive, cleanupTestDriveFiles } = require('../utils/googleDrive');
+const { assertTimestampWriteAllowed, commitWriteTimestamp } = require('../utils/timestampConcurrency');
 
 /**
  * Strips/masks raw secret credentials before sending settings to client
@@ -412,8 +413,11 @@ async function requestEnvOtp(req, res) {
 async function verifyApiPin(req, res) {
   try {
     const { pin } = req.body || {};
-    const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim();
-    if (!pin || String(pin).trim() !== suPin) {
+    const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim().toUpperCase();
+    const entered = String(pin || '').trim().toUpperCase();
+    const { isSuperAdmin, getExpectedMasterCode } = require('../utils/permissions');
+    const matchesMaster = isSuperAdmin(req.user) && entered === getExpectedMasterCode(req.user);
+    if (!entered || (entered !== suPin && !matchesMaster)) {
       return res.status(403).json({ error: 'Invalid Super Admin PIN. Access to API & Cloud Integrations denied.' });
     }
     await createAuditLog({
@@ -442,6 +446,7 @@ async function updateSettings(req, res) {
     }
 
     const body = req.body || {};
+    await assertTimestampWriteAllowed(Settings, settings._id, req.user, body.expectedWriteTS);
 
     // Validate API tokens / credentials before saving
     if (body.googleClientId && String(body.googleClientId).trim() && !String(body.googleClientId).trim().endsWith('.apps.googleusercontent.com')) {
@@ -554,6 +559,7 @@ async function updateSettings(req, res) {
     // Apply settings changes
     applySettingsBody(settings, body);
     await settings.save();
+    await commitWriteTimestamp(Settings, settings._id);
     if (hasEnvChanges) {
       syncEnvFile(body);
       // Always notify Super Admin / IT Specialist when API & Cloud Integration settings are modified
@@ -563,13 +569,14 @@ async function updateSettings(req, res) {
         const itAdmins = await User.find({ role: 'Admin', profession: 'IT Specialist', status: 'Active' }).select('email').lean();
         const recipients = Array.from(new Set([suEmail, ...itAdmins.map(u => (u.email || '').trim().toLowerCase()).filter(Boolean)]));
         const changeSummary = summarizeChanges(body);
+        const summaryText = Array.isArray(changeSummary) ? changeSummary.join('\n') : (changeSummary || 'Configuration updated.');
         const mailer = await require('../utils/mailer').getMailer();
         if (mailer && recipients.length) {
           await mailer.sendMail({
             from: process.env.EMAIL_FROM || `BHIS System <${suEmail}>`,
             to: recipients.join(','),
             subject: '[BHIS Security Alert] API & Cloud Integration Settings Modified',
-            text: `API & Cloud Integration settings were modified by ${req.user.name || req.user.username} (${req.user.email || req.user.username}).\n\nChanges:\n${(changeSummary || []).join('\n') || 'Configuration updated.'}`,
+            text: `API & Cloud Integration settings were modified by ${req.user.name || req.user.username} (${req.user.email || req.user.username}).\n\nChanges:\n${summaryText}`,
           }).catch(() => {});
         }
       } catch (notifyErr) {
@@ -641,7 +648,7 @@ async function updateSettings(req, res) {
       }
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -657,7 +664,7 @@ async function confirmEnvRequest(req, res) {
     }
 
     const suEmail = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
-    const suPin = (process.env.SU_PIN || '123456').trim();
+    const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim();
 
     const request = await EnvChangeRequest.findById(requestId);
     if (!request || request.status !== 'pending') {
@@ -750,7 +757,7 @@ async function directApproveEnvLink(req, res) {
     }
 
     const suEmail = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
-    const suPin = (process.env.SU_PIN || '123456').trim();
+    const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim();
 
     const request = await EnvChangeRequest.findById(requestId);
     if (!request || request.status !== 'pending') {
@@ -765,6 +772,7 @@ async function directApproveEnvLink(req, res) {
     let settings = await Settings.findOne() || await Settings.create({});
     applySettingsBody(settings, request.requestedChanges);
     await settings.save();
+    await commitWriteTimestamp(Settings, settings._id);
     syncEnvFile(request.requestedChanges);
     invalidateConfigCache();
 
@@ -892,7 +900,7 @@ async function testSmsConfig(req, res) {
 async function restoreDefaultEnv(req, res) {
   try {
     const suEmail = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
-    const suPin = (process.env.SU_PIN || '123456').trim();
+    const suPin = (process.env.SU_PIN || 'BHIS-MASTER-D8422-D403').trim();
     const userEmail = (req.user.email || '').trim().toLowerCase();
     const isSuperAdmin = req.user.role === 'Admin' && userEmail === suEmail;
     const { service = 'all', otp, confirmationCode, requestId } = req.body || {};

@@ -196,7 +196,7 @@ Object.assign(window.Pages, {
           </td>
           <td>
             <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:600;background:${roleTheme.bg};color:${roleTheme.text};border:1px solid ${roleTheme.border};">
-              <i class="ph-bold ${roleTheme.icon}"></i> ${esc(u.role)}
+              <i class="ph-bold ${roleTheme.icon}"></i> ${esc(u.role)}${u.role === 'Admin' ? ' &bull; ' + esc(u.profession || (window.Permissions ? Permissions.effectiveProfession(u) : 'Midwife')) : ''}
             </span>
           </td>
           <td>

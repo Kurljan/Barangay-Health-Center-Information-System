@@ -789,6 +789,7 @@ Object.assign(window.Pages, {
         </form>
       </div>
     `, { size: 'md' });
+    if (window.Concurrency) Concurrency.acquire('vaccines', id, v.writeTS || v.updatedAt || null);
     if (window.lucide) lucide.createIcons();
   },
 
@@ -807,7 +808,11 @@ Object.assign(window.Pages, {
       return { dose: i + 1, dayOffset: off, label: off + ' days', recommendedAge: recAge };
     });
     try {
-      await API.put('/vaccines/' + id, { name, code, route, site, dosage, description, doses });
+      const expectedWriteTS = window.Concurrency ? Concurrency.getExpectedWriteTS() : undefined;
+      await API.put('/vaccines/' + id, {
+        name, code, route, site, dosage, description, doses,
+        ...(expectedWriteTS ? { expectedWriteTS } : {})
+      });
       UI.toast('Vaccine updated', 'success');
       await Router.reloadVaccines();
       Pages.manageVaccinesModal();
@@ -1780,6 +1785,9 @@ Object.assign(window.Pages, {
         </div>
 
       </div>`;
+    if (s && s._id && window.Concurrency) {
+      Concurrency.acquire('settings', s._id, s.writeTS || s.updatedAt || null, { scope: 'page' });
+    }
     if (window.lucide) lucide.createIcons();
   },
 
@@ -2174,8 +2182,13 @@ Object.assign(window.Pages, {
 
   saveSettings(e, tabSource = 'general') {
     e.preventDefault();
+    const expectedWriteTS = (window.Concurrency && Concurrency.getExpectedWriteTS())
+      || State.cache.settings?.writeTS
+      || State.cache.settings?.updatedAt
+      || null;
     UI.confirm('System Settings', 'Are you sure you want to save these system settings and API configurations?', async () => {
       const settings = {};
+      if (expectedWriteTS) settings.expectedWriteTS = expectedWriteTS;
 
       // General fields
       const bgy = document.getElementById('s-bgy');

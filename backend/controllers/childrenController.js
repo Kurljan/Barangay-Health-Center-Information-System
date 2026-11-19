@@ -190,6 +190,7 @@ async function deleteChild(req, res) {
  */
 async function syncVaccines(req, res) {
   try {
+    await assertTimestampWriteAllowed(Child, req.params.id, req.user, req.body?.expectedWriteTS);
     const record = await Child.findByIdAndUpdate(
       req.params.id,
       { vaccines: req.body.vaccines },
@@ -296,6 +297,7 @@ async function addOrUpdateSchedule(req, res) {
 
     triggerAutoDriveBackup(req.user);
     await syncChildImmunizationRecords(child).catch(() => {});
+    await commitWriteTimestamp(Child, child._id);
     const [hydratedChild] = await hydrateChildRecords([child.toObject()]).catch(() => [child]);
     res.json({ record: hydratedChild, calendarSync });
   } catch (err) {
@@ -310,6 +312,7 @@ async function addOrUpdateSchedule(req, res) {
 async function cancelSchedule(req, res) {
   try {
     const { id, vaccineId, dose } = req.params;
+    await assertTimestampWriteAllowed(Child, id, req.user);
     const child = await Child.findById(id);
     if (!child) return res.status(404).json({ error: 'Child not found.' });
 
@@ -332,6 +335,7 @@ async function cancelSchedule(req, res) {
     if (child.vaccines.length !== initialLen) {
       await child.save();
       await syncChildImmunizationRecords(child).catch(() => {});
+      await commitWriteTimestamp(Child, child._id);
       await createAuditLog({
         userId: req.user._id,
         username: req.user.username,
@@ -355,12 +359,14 @@ async function cancelSchedule(req, res) {
  */
 async function archiveChild(req, res) {
   try {
+    await assertTimestampWriteAllowed(Child, req.params.id, req.user, req.body?.expectedWriteTS);
     const record = await Child.findByIdAndUpdate(
       req.params.id,
       { archived: true },
       { new: true }
     );
     if (!record) return res.status(404).json({ error: 'Child record not found.' });
+    await commitWriteTimestamp(Child, record._id);
 
     createAuditLog({
       userId: req.user._id,
@@ -384,12 +390,14 @@ async function archiveChild(req, res) {
  */
 async function restoreChild(req, res) {
   try {
+    await assertTimestampWriteAllowed(Child, req.params.id, req.user, req.body?.expectedWriteTS);
     const record = await Child.findByIdAndUpdate(
       req.params.id,
       { archived: false },
       { new: true }
     );
     if (!record) return res.status(404).json({ error: 'Child record not found.' });
+    await commitWriteTimestamp(Child, record._id);
 
     createAuditLog({
       userId: req.user._id,

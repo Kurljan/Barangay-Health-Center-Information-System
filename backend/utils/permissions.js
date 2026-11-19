@@ -1,7 +1,7 @@
 'use strict';
 
 const ADMIN_PROFESSIONS = ['IT Specialist', 'Midwife', 'BHW'];
-const SUPER_ADMIN_EMAIL = 'maxismad63@gmail.com';
+const SUPER_ADMIN_EMAIL = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
 
 function isSuperAdmin(user) {
   if (!user) return false;

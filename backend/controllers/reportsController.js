@@ -1,6 +1,7 @@
 'use strict';
 const Report = require('../models/Report');
 const { createAuditLog } = require('../middleware/audit');
+const { assertTimestampWriteAllowed } = require('../utils/timestampConcurrency');
 
 /**
  * Get reports list by type (generated or scanned)
@@ -47,6 +48,7 @@ async function createReport(req, res) {
  */
 async function deleteReport(req, res) {
   try {
+    await assertTimestampWriteAllowed(Report, req.params.id, req.user);
     const report = await Report.findByIdAndDelete(req.params.id);
     if (!report) return res.status(404).json({ error: 'Report not found.' });
 
@@ -61,7 +63,7 @@ async function deleteReport(req, res) {
 
     res.json({ message: 'Report deleted.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 

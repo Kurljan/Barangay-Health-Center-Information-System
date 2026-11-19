@@ -1,6 +1,7 @@
 'use strict';
 const Vaccine = require('../models/Vaccine');
 const { createAuditLog } = require('../middleware/audit');
+const { assertTimestampWriteAllowed, commitWriteTimestamp } = require('../utils/timestampConcurrency');
 
 // Official Philippine DOH Expanded Program on Immunization (EPI) Schedule
 const DOH_VACCINES = [
@@ -217,7 +218,8 @@ async function createVaccine(req, res) {
  */
 async function updateVaccine(req, res) {
   try {
-    const { name, code, description, route, site, dosage, aliases, doses, isActive } = req.body;
+    const { expectedWriteTS, name, code, description, route, site, dosage, aliases, doses, isActive } = req.body;
+    await assertTimestampWriteAllowed(Vaccine, req.params.id, req.user, expectedWriteTS);
     const vaccine = await Vaccine.findById(req.params.id);
     if (!vaccine) return res.status(404).json({ error: 'Vaccine not found.' });
 
@@ -231,6 +233,7 @@ async function updateVaccine(req, res) {
     if (doses !== undefined) vaccine.doses = doses;
     if (isActive !== undefined) vaccine.isActive = isActive;
     await vaccine.save();
+    await commitWriteTimestamp(Vaccine, vaccine._id);
     invalidateVaccinesCache();
 
     createAuditLog({
@@ -244,7 +247,7 @@ async function updateVaccine(req, res) {
 
     res.json({ vaccine });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -302,6 +305,7 @@ async function seedDOHVaccines(req, res) {
  */
 async function deleteVaccine(req, res) {
   try {
+    await assertTimestampWriteAllowed(Vaccine, req.params.id, req.user);
     const vaccine = await Vaccine.findById(req.params.id);
     if (!vaccine) return res.status(404).json({ error: 'Vaccine not found.' });
 
@@ -319,7 +323,7 @@ async function deleteVaccine(req, res) {
 
     res.json({ message: 'Vaccine removed successfully.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 

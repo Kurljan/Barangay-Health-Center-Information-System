@@ -3026,6 +3026,9 @@ Object.assign(window.Pages, {
     };
 
     UI.showModal(renderModalContent(selectedChild, preselectedVaccineId, preselectedDose), { size: 'lg' });
+    if (selectedChild && window.Concurrency) {
+      Concurrency.acquire('children', selectedChild.id || selectedChild._id, selectedChild.writeTS || selectedChild.updatedAt || null);
+    }
     if (window.lucide) lucide.createIcons();
   },
 
@@ -3138,6 +3141,7 @@ Object.assign(window.Pages, {
     const openGcal = !!document.getElementById('sch-open-gcal')?.checked;
 
     try {
+      const expectedWriteTS = window.Concurrency ? Concurrency.getExpectedWriteTS() : undefined;
       const res = await API.post(`/children/${targetChildId}/schedule`, {
         vaccineId,
         dose: Number(dose),
@@ -3146,7 +3150,8 @@ Object.assign(window.Pages, {
         venue,
         givenBy,
         remarks,
-        status: 'Scheduled'
+        status: 'Scheduled',
+        ...(expectedWriteTS ? { expectedWriteTS } : {})
       });
 
       UI.closeModal();

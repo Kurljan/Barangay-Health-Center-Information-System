@@ -297,7 +297,7 @@ async function deleteVisit(req, res) {
     const [hydrated] = await hydratePrenatalRecords([record.toObject()]).catch(() => [record]);
     res.json({ record: hydrated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -307,6 +307,7 @@ async function deleteVisit(req, res) {
  */
 async function archivePrenatalRecord(req, res) {
   try {
+    await assertTimestampWriteAllowed(Prenatal, req.params.id, req.user, req.body?.expectedWriteTS);
     const record = await Prenatal.findByIdAndUpdate(
       req.params.id,
       { archived: true, status: 'Archived' },
@@ -328,7 +329,7 @@ async function archivePrenatalRecord(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ record });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 
@@ -355,7 +356,7 @@ async function deletePrenatalRecord(req, res) {
     triggerAutoDriveBackup(req.user);
     res.json({ message: 'Record permanently deleted.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 }
 

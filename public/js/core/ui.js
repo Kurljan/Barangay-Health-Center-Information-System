@@ -96,7 +96,7 @@ const UI = {
   },
 
   closeModal() {
-    if (window.Concurrency) Concurrency.release();
+    if (window.Concurrency) Concurrency.release('modal');
     document.getElementById('modal-overlay').style.display = 'none';
     document.getElementById('modal-container').innerHTML = '';
     UI._pendingConfirm = null;
@@ -391,7 +391,11 @@ const UI = {
     if (matchedPrenatal.length) {
       html += '<div style="font-size:0.68rem; font-weight:700; color:#9ca3af; padding:8px 12px 4px; text-transform:uppercase;">Prenatal Patients</div>';
       matchedPrenatal.forEach(p => {
-        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="UI.closeSearchDropdown(); Router.navigate('${prenatalRoute}'); setTimeout(() => Pages.showViewPrenatalModal && Pages.showViewPrenatalModal('${p.id || p._id}'), 100);">
+        const pid = p.id || p._id;
+        const onPrenatalClick = role === 'BHW'
+          ? `UI.closeSearchDropdown(); Router.navigate('${prenatalRoute}');`
+          : `UI.closeSearchDropdown(); Router.navigate('${prenatalRoute}'); setTimeout(() => Pages.showPrenatalDetail && Pages.showPrenatalDetail('${pid}', '${prenatalRoute}'), 350);`;
+        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="${onPrenatalClick}">
           <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(p.name)}</div><div style="font-size:0.7rem; color:#6b7280;">${esc(p.address || 'Barangay Center')}</div></div>
           <span style="font-size:0.65rem; color:#0e382c; font-weight:600;">Patient</span>
         </div>`;
@@ -400,7 +404,11 @@ const UI = {
     if (matchedChildren.length) {
       html += '<div style="font-size:0.68rem; font-weight:700; color:#9ca3af; padding:8px 12px 4px; text-transform:uppercase;">Children & Immunization</div>';
       matchedChildren.forEach(c => {
-        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="UI.closeSearchDropdown(); Router.navigate('${childRoute}'); setTimeout(() => Pages.showChildCard && Pages.showChildCard('${c.id || c._id}', '${childRoute}'), 100);">
+        const cid = c.id || c._id;
+        const onChildClick = role === 'BHW'
+          ? `UI.closeSearchDropdown(); Router.navigate('${childRoute}'); setTimeout(() => Pages.bhwViewSchedule && Pages.bhwViewSchedule('${cid}'), 350);`
+          : `UI.closeSearchDropdown(); Router.navigate('${childRoute}'); setTimeout(() => Pages.showChildDetail && Pages.showChildDetail('${cid}', '${childRoute}'), 350);`;
+        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="${onChildClick}">
           <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(c.name)}</div><div style="font-size:0.7rem; color:#6b7280;">Mother: ${esc(c.motherName || '—')}</div></div>
           <span style="font-size:0.65rem; color:#10b981; font-weight:600;">Immunization</span>
         </div>`;

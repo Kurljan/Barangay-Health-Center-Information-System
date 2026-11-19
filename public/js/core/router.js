@@ -54,6 +54,7 @@ const Router = {
           site: v.site || '',
           dosage: v.dosage || '',
           aliases: v.aliases || [],
+          writeTS: v.writeTS || v.updatedAt || null,
           doses: (v.doses || []).map(d => ({
             dose: d.dose,
             dayOffset: d.dayOffset,
@@ -71,6 +72,7 @@ const Router = {
   },
 
   navigate(route, query = '') {
+    if (window.Concurrency) Concurrency.release();
     if (!route) route = '';
     let cleanRoute = String(route).replace(/^[#/]+/, '');
     if (cleanRoute === 'login') {

@@ -488,27 +488,46 @@ window.Concurrency = {
     return this._expectedWriteTS;
   },
 
-  async acquire(resource, id, fallbackWriteTS = null) {
+  async acquire(resource, id, fallbackWriteTS = null, opts = {}) {
     if (!resource || !id) return { acquired: true };
+    const scope = opts.scope || 'modal';
+
+    // Release any previous different lock cleanly (e.g. when switching patients in a dropdown)
+    if (this._lock && (this._lock.resource !== resource || String(this._lock.id) !== String(id))) {
+      await this.release();
+    }
+
+    const host = scope === 'page'
+      ? document.getElementById('main-content')
+      : document.getElementById('modal-container');
+    if (host) {
+      host.querySelectorAll('.fifo-lock-banner').forEach(b => b.remove());
+      host.querySelectorAll('button[data-fifo-locked="1"]').forEach(b => {
+        b.disabled = false;
+        b.removeAttribute('data-fifo-locked');
+        if (b.title === 'Locked by earlier viewer (FIFO Timestamp)') b.title = '';
+      });
+    }
+
     this._expectedWriteTS = fallbackWriteTS || null;
     try {
       const res = await API.post(`/concurrency/${resource}/${id}/acquire`, {});
-      this._lock = { resource, id };
+      this._lock = { resource, id, scope };
       if (res && res.writeTS) this._expectedWriteTS = res.writeTS;
       return res;
     } catch (err) {
       this._lock = null;
-      const modal = document.getElementById('modal-container');
-      if (modal) {
+      if (host && host.innerHTML.trim()) {
         const banner = document.createElement('div');
-        banner.className = 'alert alert-danger';
+        banner.className = 'alert alert-danger fifo-lock-banner';
         banner.style.cssText = 'margin:12px 20px 0;padding:10px 14px;border-radius:10px;font-size:0.84rem;font-weight:600;';
         banner.textContent = `🔒 Read-Only (FIFO Timestamp): ${err.message || 'Another user viewed this record first and currently holds edit rights.'}`;
-        const form = modal.querySelector('form');
-        if (form) form.prepend(banner);
-        else modal.prepend(banner);
-        modal.querySelectorAll('button[type="submit"]').forEach(b => {
+        const form = host.querySelector('form');
+        if (form && scope === 'modal') form.prepend(banner);
+        else host.prepend(banner);
+        host.querySelectorAll('button[type="submit"]').forEach(b => {
           b.disabled = true;
+          b.setAttribute('data-fifo-locked', '1');
           b.title = 'Locked by earlier viewer (FIFO Timestamp)';
         });
       }
@@ -516,11 +535,15 @@ window.Concurrency = {
     }
   },
 
-  async release() {
+  async release(scope = null) {
     const cur = this._lock;
+    if (!cur) {
+      if (!scope) this._expectedWriteTS = null;
+      return;
+    }
+    if (scope && cur.scope && cur.scope !== scope) return;
     this._lock = null;
     this._expectedWriteTS = null;
-    if (!cur) return;
     try {
       await API.delete(`/concurrency/${cur.resource}/${cur.id}/release`);
     } catch (_) {}

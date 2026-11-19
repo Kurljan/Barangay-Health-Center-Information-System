@@ -155,6 +155,7 @@ Object.assign(window.Pages, {
     if (dateInput && !p.nextVisitDate) {
       dateInput.value = recDate;
     }
+    if (window.Concurrency) Concurrency.acquire('prenatal', p.id || p._id, p.writeTS || p.updatedAt || null);
   },
 
   setSchedulePresetDays(days) {
@@ -367,10 +368,12 @@ Object.assign(window.Pages, {
     const openGcal = !!document.getElementById('spv-open-gcal')?.checked;
 
     try {
+      const expectedWriteTS = window.Concurrency ? Concurrency.getExpectedWriteTS() : undefined;
       const res = await API.put('/prenatal/' + patientId, {
         nextVisitDate,
         targetVisitLabel,
-        scheduledVisitNotes
+        scheduledVisitNotes,
+        ...(expectedWriteTS ? { expectedWriteTS } : {})
       });
       UI.closeModal();
       const synced = !!(res && res.calendarSync && res.calendarSync.synced);
@@ -3266,6 +3269,7 @@ Object.assign(window.Pages, {
           <button type="submit" class="btn-maternal-primary"><i class="ph-bold ph-calendar-check"></i> Save Visit &amp; Schedule</button>
         </div>
       </form>`);
+    if (window.Concurrency) Concurrency.acquire('prenatal', p.id || p._id, p.writeTS || p.updatedAt || null);
     if (window.lucide) lucide.createIcons();
   },
 
@@ -3356,7 +3360,8 @@ Object.assign(window.Pages, {
       findings: remarks,
       nextVisitDate,
       targetVisitLabel,
-      scheduledVisitNotes
+      scheduledVisitNotes,
+      ...(window.Concurrency && Concurrency.getExpectedWriteTS() ? { expectedWriteTS: Concurrency.getExpectedWriteTS() } : {})
     };
 
     try {
