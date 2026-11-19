@@ -405,6 +405,50 @@ Object.assign(window.Pages, {
     }
   },
 
+  _renderNotifDropdownHtml(title, pendingCount, items, emptyMsg = 'All clinical schedules up to date!') {
+    const rowsHtml = items.length ? items.map(item => `
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;transition:background 0.15s;border-bottom:1px solid #f1f5f9;"
+           onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'"
+           onclick="UI.openNotifPatient('${item.kind}', '${item.id}', '${item.route}')">
+        <div style="width:34px;height:34px;border-radius:10px;background:${item.iconBg};color:${item.iconColor};display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex-shrink:0;">
+          <i class="ph-bold ${item.icon}"></i>
+        </div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:0.8rem;color:${item.titleColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(item.title)}</div>
+          <div style="font-size:0.72rem;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${esc(item.sub)}</div>
+        </div>
+        <button type="button" style="flex-shrink:0;padding:5px 11px;border-radius:8px;border:1px solid #e2e8f0;background:#ffffff;color:#0f172a;font-size:0.72rem;font-weight:700;cursor:pointer;transition:all 0.15s;"
+                onmouseover="this.style.background='#0e382c';this.style.color='#ffffff';this.style.borderColor='#0e382c';"
+                onmouseout="this.style.background='#ffffff';this.style.color='#0f172a';this.style.borderColor='#e2e8f0';"
+                onclick="event.stopPropagation(); UI.openNotifPatient('${item.kind}', '${item.id}', '${item.route}')">
+          ${esc(item.btnLabel)}
+        </button>
+      </div>
+    `).join('') : `
+      <div style="padding:26px 16px;text-align:center;color:#94a3b8;">
+        <i class="ph-bold ph-check-circle" style="font-size:1.8rem;color:#10b981;display:block;margin-bottom:6px;"></i>
+        <div style="font-size:0.8rem;font-weight:600;color:#475569;">${esc(emptyMsg)}</div>
+      </div>
+    `;
+
+    return `
+      <div id="donezo-notif-dropdown" style="display:none;position:absolute;top:52px;right:0;width:380px;max-width:calc(100vw - 32px);background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 16px 40px rgba(15,23,42,0.14);z-index:1100;overflow:hidden;">
+        <div style="padding:14px 16px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:0.9rem;color:#0f172a;">
+            <i class="ph-bold ph-bell-ringing" style="color:#0e382c;font-size:1.05rem;"></i>
+            <span>${esc(title)}</span>
+          </div>
+          <span style="background:${pendingCount ? '#fee2e2' : '#ecfdf5'};color:${pendingCount ? '#dc2626' : '#059669'};font-size:0.7rem;font-weight:700;border-radius:9999px;padding:3px 10px;">
+            ${pendingCount ? `${pendingCount} Pending` : 'All Clear'}
+          </span>
+        </div>
+        <div style="max-height:320px;overflow-y:auto;padding:6px 8px;">
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  },
+
   async adminDashboard(el, session, _fromCacheRefresh = false) {
     if (window.Permissions && !Permissions.has('canReadMedical', session)) {
       return this.adminItDashboard(el, session);
@@ -595,40 +639,41 @@ Object.assign(window.Pages, {
               >
               <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
             </div>
-            <div class="med-pill-right">
+            <div class="med-pill-right" style="position:relative;">
               <button class="med-pill-icon-btn" onclick="UI.toggleNotifications(event)" title="Alerts &amp; Follow-ups" style="position:relative;">
                 <i class="ph-bold ph-bell"></i>
                 ${(overdueList.length || highRiskList.length) && sessionStorage.getItem('bhis_notif_seen') !== '1' ? '<span id="notif-bell-dot" style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
               </button>
-              <div id="donezo-notif-dropdown" style="display:none; position:absolute; top:70px; right:120px; width:340px; background:#ffffff; border:1px solid var(--med-card-border); border-radius:16px; box-shadow:0 14px 34px rgba(0,0,0,0.12); z-index:1100; padding:16px;">
-                <div style="font-weight:700; font-size:0.88rem; color:#111827; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                  <span>Action Alerts</span>
-                  <span style="background:#fee2e2; color:#dc2626; font-size:0.65rem; font-weight:700; border-radius:10px; padding:2px 8px;">${overdueList.length + highRiskList.length} Pending</span>
-                </div>
-                ${highRiskList.length ? highRiskList.slice(0, 3).map(p => {
-                  const pid = p.id || p._id;
-                  return `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('prenatal', '${pid}', 'admin-prenatal')">
-                    <div>
-                      <div style="font-weight:600; color:#dc2626;">⚠️ High-Risk: ${esc(p.name)}</div>
-                      <div style="color:#6b7280;">Gravida ${p.gravida || 1}, ${esc(p.address || 'Barangay')}</div>
-                    </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('prenatal', '${pid}', 'admin-prenatal')">View</button>
-                  </div>`;
-                }).join('') : ''}
-                ${overdueList.length ? overdueList.slice(0, 3).map(c => {
-                  const cid = c.id || c._id;
-                  return `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('child', '${cid}', 'admin-immunization')">
-                    <div>
-                      <div style="font-weight:600; color:#d97706;">💉 Overdue: ${esc(c.name)}</div>
-                      <div style="color:#6b7280;">Vaccine dose follow-up</div>
-                    </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('child', '${cid}', 'admin-immunization')">Schedule</button>
-                  </div>`;
-                }).join('') : ''}
-                ${(!highRiskList.length && !overdueList.length) ? '<div style="font-size:0.75rem; color:#9ca3af; text-align:center; padding:10px;">All clinical schedules up to date!</div>' : ''}
-              </div>
+              ${Pages._renderNotifDropdownHtml(
+                'Action Alerts',
+                overdueList.length + highRiskList.length,
+                [
+                  ...highRiskList.slice(0, 3).map(p => ({
+                    kind: 'prenatal',
+                    id: p.id || p._id,
+                    route: 'admin-prenatal',
+                    icon: 'ph-warning',
+                    iconBg: '#fef2f2',
+                    iconColor: '#dc2626',
+                    titleColor: '#dc2626',
+                    title: `High-Risk: ${p.name}`,
+                    sub: `Gravida ${p.gravida || 1} • ${p.address || 'Barangay'}`,
+                    btnLabel: 'View'
+                  })),
+                  ...overdueList.slice(0, 3).map(c => ({
+                    kind: 'child',
+                    id: c.id || c._id,
+                    route: 'admin-immunization',
+                    icon: 'ph-syringe',
+                    iconBg: '#fffbeb',
+                    iconColor: '#d97706',
+                    titleColor: '#b45309',
+                    title: `Overdue: ${c.name}`,
+                    sub: 'Vaccine dose follow-up required',
+                    btnLabel: 'Schedule'
+                  }))
+                ]
+              )}
 
               <div class="med-avatar-circle" title="${esc(adminName)} (${session.role})">
                 ${userInitials}
@@ -1610,51 +1655,53 @@ Object.assign(window.Pages, {
               >
               <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
             </div>
-            <div class="med-pill-right">
+            <div class="med-pill-right" style="position:relative;">
               <button class="med-pill-icon-btn" onclick="UI.toggleNotifications(event)" title="Clinical Alerts" style="position:relative;">
                 <i class="ph-bold ph-bell"></i>
                 ${(overdueVaccine.length || overdueVisit.length || highRiskList.length) && sessionStorage.getItem('bhis_notif_seen') !== '1' ? '<span id="notif-bell-dot" style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
               </button>
-              <div id="donezo-notif-dropdown" style="display:none; position:absolute; top:70px; right:120px; width:340px; background:#ffffff; border:1px solid var(--med-card-border); border-radius:16px; box-shadow:0 14px 34px rgba(0,0,0,0.12); z-index:1100; padding:16px;">
-                <div style="font-weight:700; font-size:0.88rem; color:#111827; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                  <span>Clinical Action Alerts</span>
-                  <span style="background:#fee2e2; color:#dc2626; font-size:0.65rem; font-weight:700; border-radius:10px; padding:2px 8px;">${overdueVaccine.length + overdueVisit.length + highRiskList.length} Pending</span>
-                </div>
-                ${highRiskList.length ? highRiskList.slice(0, 3).map(p => {
-                  const pid = p.id || p._id;
-                  return `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">
-                    <div>
-                      <div style="font-weight:600; color:#dc2626;">⚠️ High-Risk: ${esc(p.name)}</div>
-                      <div style="color:#6b7280;">Gravida ${p.gravida || 1}, ${esc(p.address || 'Barangay')}</div>
-                    </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">Review</button>
-                  </div>`;
-                }).join('') : ''}
-                ${overdueVisit.length ? overdueVisit.slice(0, 3).map(p => {
-                  const pid = p.id || p._id;
-                  return `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">
-                    <div>
-                      <div style="font-weight:600; color:#d97706;">⏰ Overdue Visit: ${esc(p.name)}</div>
-                      <div style="color:#6b7280;">LMP: ${fmtDate(p.lmp)}</div>
-                    </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('prenatal', '${pid}', 'midwife-prenatal')">Record</button>
-                  </div>`;
-                }).join('') : ''}
-                ${overdueVaccine.length ? overdueVaccine.slice(0, 3).map(c => {
-                  const cid = c.id || c._id;
-                  return `
-                  <div style="font-size:0.75rem; padding:8px 0; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; cursor:pointer;" onclick="UI.openNotifPatient('child', '${cid}', 'midwife-immunization')">
-                    <div>
-                      <div style="font-weight:600; color:#dc2626;">💉 Vaccine Overdue: ${esc(c.name)}</div>
-                      <div style="color:#6b7280;">Mother: ${esc(c.motherName || '—')}</div>
-                    </div>
-                    <button class="btn btn-sm btn-outline" style="font-size:0.7rem; padding:2px 8px;" onclick="event.stopPropagation(); UI.openNotifPatient('child', '${cid}', 'midwife-immunization')">Dose</button>
-                  </div>`;
-                }).join('') : ''}
-                ${(!highRiskList.length && !overdueVisit.length && !overdueVaccine.length) ? '<div style="font-size:0.75rem; color:#9ca3af; text-align:center; padding:10px;">All clinical schedules up to date! 🎉</div>' : ''}
-              </div>
+              ${Pages._renderNotifDropdownHtml(
+                'Clinical Action Alerts',
+                overdueVaccine.length + overdueVisit.length + highRiskList.length,
+                [
+                  ...highRiskList.slice(0, 3).map(p => ({
+                    kind: 'prenatal',
+                    id: p.id || p._id,
+                    route: 'midwife-prenatal',
+                    icon: 'ph-warning',
+                    iconBg: '#fef2f2',
+                    iconColor: '#dc2626',
+                    titleColor: '#dc2626',
+                    title: `High-Risk: ${p.name}`,
+                    sub: `Gravida ${p.gravida || 1} • ${p.address || 'Barangay'}`,
+                    btnLabel: 'Review'
+                  })),
+                  ...overdueVisit.slice(0, 3).map(p => ({
+                    kind: 'prenatal',
+                    id: p.id || p._id,
+                    route: 'midwife-prenatal',
+                    icon: 'ph-clock-countdown',
+                    iconBg: '#fffbeb',
+                    iconColor: '#d97706',
+                    titleColor: '#b45309',
+                    title: `Overdue Visit: ${p.name}`,
+                    sub: `LMP: ${fmtDate(p.lmp)}`,
+                    btnLabel: 'Record'
+                  })),
+                  ...overdueVaccine.slice(0, 3).map(c => ({
+                    kind: 'child',
+                    id: c.id || c._id,
+                    route: 'midwife-immunization',
+                    icon: 'ph-syringe',
+                    iconBg: '#fef2f2',
+                    iconColor: '#dc2626',
+                    titleColor: '#dc2626',
+                    title: `Vaccine Overdue: ${c.name}`,
+                    sub: `Mother: ${c.motherName || '—'}`,
+                    btnLabel: 'Dose'
+                  }))
+                ]
+              )}
 
               <div class="med-avatar-circle" style="background:#0284c7; color:#ffffff;" title="${esc(midwifeName)} (${session.role})">
                 ${userInitials}
