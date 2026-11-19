@@ -172,73 +172,69 @@ Object.assign(window.Pages, {
 
       return `
         <tr>
-          <td>
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:40px;height:40px;border-radius:10px;background:${roleTheme.bg};border:1.5px solid ${roleTheme.border};color:${roleTheme.text};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem;letter-spacing:0.5px;flex-shrink:0;">
+          <td style="padding:11px 10px;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div style="width:34px;height:34px;border-radius:9px;background:${roleTheme.bg};border:1.5px solid ${roleTheme.border};color:${roleTheme.text};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.78rem;letter-spacing:0.4px;flex-shrink:0;">
                 ${getInitials(u.name)}
               </div>
-              <div style="min-width:0;">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <span style="font-weight:700;color:#0f172a;font-size:0.9rem;">${esc(u.name)}</span>
-                  ${isSelf ? `<span class="badge" style="background:#e0e7ff;color:#3730a3;font-size:0.68rem;padding:2px 6px;border-radius:4px;font-weight:700;">You</span>` : ''}
+              <div style="min-width:0;max-width:190px;">
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <span style="font-weight:700;color:#0f172a;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px;" title="${esc(u.name)}">${esc(u.name)}</span>
+                  ${isSelf ? `<span class="badge" style="background:#e0e7ff;color:#3730a3;font-size:0.64rem;padding:1px 5px;border-radius:4px;font-weight:700;">You</span>` : ''}
                 </div>
-                <div style="font-size:0.75rem;color:#64748b;margin-top:2px;display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                <div style="font-size:0.72rem;color:#64748b;margin-top:2px;display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(u.email || 'No email registered')}">
                   <i class="ph ph-envelope-simple" style="color:#94a3b8;flex-shrink:0;"></i>
-                  <span>${esc(u.email || 'No email registered')}</span>
+                  <span style="overflow:hidden;text-overflow:ellipsis;">${esc(u.email || 'No email')}</span>
                 </div>
               </div>
             </div>
           </td>
-          <td>
-            <code style="background:#f8fafc;color:#334155;padding:4px 8px;border-radius:6px;font-size:0.8rem;font-weight:600;border:1px solid #e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
+          <td style="padding:11px 8px;white-space:nowrap;">
+            <code style="background:#f8fafc;color:#334155;padding:3px 7px;border-radius:6px;font-size:0.76rem;font-weight:600;border:1px solid #e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
               @${esc(u.username)}
             </code>
           </td>
-          <td>
-            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:9999px;font-size:0.75rem;font-weight:600;background:${roleTheme.bg};color:${roleTheme.text};border:1px solid ${roleTheme.border};">
+          <td style="padding:11px 8px;white-space:nowrap;">
+            <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;font-size:0.72rem;font-weight:600;background:${roleTheme.bg};color:${roleTheme.text};border:1px solid ${roleTheme.border};white-space:nowrap;">
               <i class="ph-bold ${roleTheme.icon}"></i> ${esc(u.role)}${u.role === 'Admin' ? ' &bull; ' + esc(u.profession || (window.Permissions ? Permissions.effectiveProfession(u) : 'Midwife')) : ''}
             </span>
           </td>
-          <td>
+          <td style="padding:11px 8px;white-space:nowrap;">
             ${u.contact ? `
-              <span style="font-size:0.82rem;color:#334155;display:inline-flex;align-items:center;gap:6px;font-weight:500;">
-                <i class="ph ph-phone" style="color:#94a3b8;"></i> ${esc(u.contact)}
-              </span>
-            ` : `<span style="color:#94a3b8;font-size:0.82rem;">—</span>`}
+              <span style="font-size:0.78rem;color:#334155;font-weight:500;">${esc(u.contact)}</span>
+            ` : `<span style="color:#94a3b8;font-size:0.78rem;">—</span>`}
           </td>
-          <td>
+          <td style="padding:11px 8px;white-space:nowrap;">
             ${u.status === 'Active' ? `
-              <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:9999px;font-size:0.75rem;font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">
+              <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:9999px;font-size:0.72rem;font-weight:600;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">
                 <span style="width:6px;height:6px;border-radius:50%;background:#16a34a;display:inline-block;"></span> Active
               </span>
             ` : `
-              <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:9999px;font-size:0.75rem;font-weight:600;background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;">
+              <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:9999px;font-size:0.72rem;font-weight:600;background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;">
                 <span style="width:6px;height:6px;border-radius:50%;background:#94a3b8;display:inline-block;"></span> Archived
               </span>
             `}
           </td>
-          <td>
+          <td style="padding:11px 8px;">
             ${u.lastLogin ? `
-              <span style="font-size:0.78rem;color:#475569;display:inline-flex;align-items:center;gap:5px;">
-                <i class="ph ph-clock" style="color:#94a3b8;"></i> ${fmtDT(u.lastLogin)}
-              </span>
-            ` : `<span style="font-size:0.78rem;color:#94a3b8;">Never</span>`}
+              <span style="font-size:0.74rem;color:#475569;white-space:nowrap;">${fmtDT(u.lastLogin)}</span>
+            ` : `<span style="font-size:0.74rem;color:#94a3b8;">Never</span>`}
           </td>
-          <td style="text-align:right;">
-            <div style="display:inline-flex;align-items:center;gap:6px;justify-content:flex-end;">
-              <button class="btn-prenatal-view" onclick="Pages.showEditUserModal('${u.id}')" title="Edit Staff Profile &amp; Contact">
+          <td style="padding:11px 10px;text-align:right;white-space:nowrap;">
+            <div style="display:inline-flex;align-items:center;gap:5px;justify-content:flex-end;">
+              <button class="btn-prenatal-view" style="padding:5px 9px;font-size:0.73rem;height:auto;white-space:nowrap;" onclick="Pages.showEditUserModal('${u.id}')" title="Edit Staff Profile &amp; Contact">
                 <i class="ph-bold ph-pencil-simple"></i> Edit
               </button>
-              <button class="btn-prenatal-action" style="padding:6px 10px;font-size:0.75rem;height:auto;" onclick="Pages.showResetPwModal('${u.id}')" title="Reset Staff Password">
-                <i class="ph-bold ph-key"></i> Reset PW
+              <button class="btn-prenatal-action" style="padding:5px 9px;font-size:0.73rem;height:auto;white-space:nowrap;" onclick="Pages.showResetPwModal('${u.id}')" title="Reset Staff Password">
+                <i class="ph-bold ph-key"></i> Reset
               </button>
               ${!isSelf ? `
                 ${u.status === 'Active' ? `
-                  <button class="btn-prenatal-action" style="padding:6px 10px;font-size:0.75rem;height:auto;color:#dc2626;border-color:#fecaca;" onclick="Pages.toggleUserStatus('${u.id}')" title="Archive Account">
+                  <button class="btn-prenatal-action" style="padding:5px 9px;font-size:0.73rem;height:auto;white-space:nowrap;color:#dc2626;border-color:#fecaca;" onclick="Pages.toggleUserStatus('${u.id}')" title="Archive Account">
                     <i class="ph-bold ph-archive"></i> Archive
                   </button>
                 ` : `
-                  <button class="btn-prenatal-action" style="padding:6px 10px;font-size:0.75rem;height:auto;color:#16a34a;border-color:#bbf7d0;" onclick="Pages.toggleUserStatus('${u.id}')" title="Restore Account">
+                  <button class="btn-prenatal-action" style="padding:5px 9px;font-size:0.73rem;height:auto;white-space:nowrap;color:#16a34a;border-color:#bbf7d0;" onclick="Pages.toggleUserStatus('${u.id}')" title="Restore Account">
                     <i class="ph-bold ph-arrow-counter-clockwise"></i> Restore
                   </button>
                 `}
@@ -353,16 +349,16 @@ Object.assign(window.Pages, {
         <!-- Staff Table Card -->
         <div class="prenatal-table-card">
           <div style="overflow-x:auto;">
-            <table class="prenatal-table">
+            <table class="prenatal-table" style="width:100%;">
               <thead>
                 <tr>
-                  <th style="min-width:240px;"><i class="ph-bold ph-user"></i> Staff Member</th>
-                  <th><i class="ph-bold ph-at"></i> Username</th>
-                  <th><i class="ph-bold ph-shield"></i> System Role</th>
-                  <th><i class="ph-bold ph-phone"></i> Contact</th>
-                  <th><i class="ph-bold ph-tag"></i> Status</th>
-                  <th><i class="ph-bold ph-clock"></i> Last Login</th>
-                  <th style="text-align:right;white-space:nowrap;"><i class="ph-bold ph-dots-three-outline"></i> Actions</th>
+                  <th style="padding:11px 10px;white-space:nowrap;"><i class="ph-bold ph-user"></i> Staff Member</th>
+                  <th style="padding:11px 8px;white-space:nowrap;"><i class="ph-bold ph-at"></i> Username</th>
+                  <th style="padding:11px 8px;white-space:nowrap;"><i class="ph-bold ph-shield"></i> System Role</th>
+                  <th style="padding:11px 8px;white-space:nowrap;"><i class="ph-bold ph-phone"></i> Contact</th>
+                  <th style="padding:11px 8px;white-space:nowrap;"><i class="ph-bold ph-tag"></i> Status</th>
+                  <th style="padding:11px 8px;white-space:nowrap;"><i class="ph-bold ph-clock"></i> Last Login</th>
+                  <th style="padding:11px 10px;text-align:right;white-space:nowrap;"><i class="ph-bold ph-dots-three-outline"></i> Actions</th>
                 </tr>
               </thead>
               <tbody id="users-tbody">
