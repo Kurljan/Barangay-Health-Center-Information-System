@@ -162,6 +162,7 @@
   #main-content {
     margin-left: 0 !important;
     width: 100% !important;
+    max-width: 100vw !important;
     padding: 64px 12px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
     min-height: 100dvh;
   }
@@ -173,11 +174,13 @@
   }
 
   .med-topbar-container {
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   .med-search-pill {
     flex-wrap: wrap;
+    height: auto !important;
+    min-height: 48px;
     border-radius: 16px !important;
     padding: 10px 12px !important;
     gap: 8px !important;
@@ -192,12 +195,25 @@
     flex: 1 1 100% !important;
     width: 100%;
     border-top: 1px solid #f1f5f9;
-    padding-top: 8px;
+    padding: 8px 0 2px !important;
   }
 
   .med-search-input {
     width: 100%;
+    text-align: left !important;
     font-size: 15px !important;
+  }
+
+  .admin-view-switcher {
+    width: 100%;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .admin-view-btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 
   .med-pill-right {
