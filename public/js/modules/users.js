@@ -401,11 +401,11 @@ Object.assign(window.Pages, {
         <div class="form-row">
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Full Name <span class="req">*</span></label>
-            <input type="text" class="form-control" id="cu-name" required placeholder="e.g. Maria Santos, RN" style="border-radius:8px;">
+            <input type="text" class="form-control" id="cu-name" required placeholder="e.g. Maria Santos, RN" oninput="this.value=this.value.replace(/[0-9]/g,'')" style="border-radius:8px;">
           </div>
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Username <span class="req">*</span></label>
-            <input type="text" class="form-control" id="cu-uname" required placeholder="e.g. msantos" autocomplete="off" style="border-radius:8px;">
+            <input type="text" class="form-control" id="cu-uname" required minlength="3" maxlength="32" placeholder="e.g. msantos" autocomplete="off" oninput="this.value=this.value.toLowerCase().replace(/[^a-z0-9._-]/g,'')" style="border-radius:8px;">
           </div>
         </div>
 
@@ -469,7 +469,7 @@ Object.assign(window.Pages, {
           </div>
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Contact Number</label>
-            <input type="text" class="form-control" id="cu-contact" placeholder="09XX XXX XXXX" style="border-radius:8px;">
+            <input type="text" inputmode="numeric" maxlength="11" class="form-control" id="cu-contact" placeholder="09XXXXXXXXX (11 digits)" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11)" style="border-radius:8px;">
           </div>
         </div>
 
@@ -496,17 +496,21 @@ Object.assign(window.Pages, {
 
   async createUser(e) {
     e.preventDefault();
-    const name = document.getElementById('cu-name').value.trim();
+    const name = document.getElementById('cu-name').value.replace(/[0-9]/g, '').trim();
     const username = document.getElementById('cu-uname').value.trim().toLowerCase();
     const password = document.getElementById('cu-pw').value;
     const roleRadio = document.querySelector('input[name="cu-role-radio"]:checked');
     const role = roleRadio ? roleRadio.value : '';
     const profession = role === 'Admin' ? (document.getElementById('cu-profession')?.value || 'Midwife') : '';
-    const contact = document.getElementById('cu-contact').value.trim();
-    const email = (document.getElementById('cu-email')?.value || '').trim();
+    const contact = document.getElementById('cu-contact').value.replace(/[^0-9]/g, '').trim();
+    const email = (document.getElementById('cu-email')?.value || '').trim().toLowerCase();
 
+    if (!name) { UI.toast('Please enter a valid Full Name (letters only).', 'error'); return; }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) { UI.toast('Username must be 3–32 characters (letters, numbers, ., _, -).', 'error'); return; }
     if (!role) { UI.toast('Please select a staff role.', 'error'); return; }
-    if (!email) { UI.toast('Please enter a Gmail address for OTP and Google login verification.', 'error'); return; }
+    if (!password || password.length < 6) { UI.toast('Temporary password must be at least 6 characters.', 'error'); return; }
+    if (contact && !/^09\d{9}$/.test(contact)) { UI.toast('Contact number must be an 11-digit Philippine mobile number starting with 09.', 'error'); return; }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { UI.toast('Please enter a valid email address (e.g. name@gmail.com).', 'error'); return; }
 
     const roleLabel = role === 'Admin' ? `${role} • ${profession}` : role;
     UI.confirm('Create Staff Account', `Create account for "${name}" (${roleLabel})? A welcome notification and verification OTP will be sent to ${email}.`, async () => {
@@ -541,7 +545,7 @@ Object.assign(window.Pages, {
         <div class="form-row">
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Full Name <span class="req">*</span></label>
-            <input type="text" class="form-control" id="eu-name" value="${esc(u.name)}" required style="border-radius:8px;">
+            <input type="text" class="form-control" id="eu-name" value="${esc(u.name)}" required oninput="this.value=this.value.replace(/[0-9]/g,'')" style="border-radius:8px;">
           </div>
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#64748b;">Username (System ID)</label>
@@ -599,7 +603,7 @@ Object.assign(window.Pages, {
         <div class="form-row">
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Contact Number</label>
-            <input type="text" class="form-control" id="eu-contact" value="${esc(u.contact || '')}" placeholder="09XX XXX XXXX" style="border-radius:8px;">
+            <input type="text" inputmode="numeric" maxlength="11" class="form-control" id="eu-contact" value="${esc(u.contact || '')}" placeholder="09XXXXXXXXX (11 digits)" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11)" style="border-radius:8px;">
           </div>
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Email Address</label>
@@ -620,12 +624,16 @@ Object.assign(window.Pages, {
 
   async updateUser(e, userId) {
     e.preventDefault();
-    const name = document.getElementById('eu-name').value.trim();
+    const name = document.getElementById('eu-name').value.replace(/[0-9]/g, '').trim();
     const roleRadio = document.querySelector('input[name="eu-role-radio"]:checked');
     const role = roleRadio ? roleRadio.value : '';
     const profession = role === 'Admin' ? (document.getElementById('eu-profession')?.value || 'Midwife') : '';
-    const contact = document.getElementById('eu-contact').value.trim();
-    const email = (document.getElementById('eu-email')?.value || '').trim();
+    const contact = document.getElementById('eu-contact').value.replace(/[^0-9]/g, '').trim();
+    const email = (document.getElementById('eu-email')?.value || '').trim().toLowerCase();
+
+    if (!name) { UI.toast('Please enter a valid Full Name (letters only).', 'error'); return; }
+    if (contact && !/^09\d{9}$/.test(contact)) { UI.toast('Contact number must be an 11-digit Philippine mobile number starting with 09.', 'error'); return; }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { UI.toast('Please enter a valid email address (e.g. name@gmail.com).', 'error'); return; }
 
     const btn = e.target.querySelector('[type="submit"]');
     const origHtml = btn ? btn.innerHTML : '';

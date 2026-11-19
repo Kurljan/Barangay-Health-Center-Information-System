@@ -46,6 +46,10 @@ async function getUsers(req, res) {
   }
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_REGEX = /^09\d{9}$/;
+const USERNAME_REGEX = /^[a-z0-9._-]{3,32}$/;
+
 /**
  * Create new user account
  * POST /api/users
@@ -56,8 +60,28 @@ async function createUser(req, res) {
     if (!name || !username || !password || !role) {
       return res.status(400).json({ error: 'Name, username, password, and role are required.' });
     }
+    const cleanName = String(name).trim();
+    const cleanUsername = String(username).toLowerCase().trim();
+    const cleanEmail = email ? String(email).trim().toLowerCase() : '';
+    const cleanContact = contact ? String(contact).trim() : '';
 
-    const exists = await User.findOne({ username: username.toLowerCase().trim() });
+    if (/[0-9]/.test(cleanName)) {
+      return res.status(400).json({ error: 'Full Name cannot contain numbers.' });
+    }
+    if (!USERNAME_REGEX.test(cleanUsername)) {
+      return res.status(400).json({ error: 'Username must be 3–32 characters (letters, numbers, ., _, -).' });
+    }
+    if (String(password).length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+    if (cleanContact && !PHONE_REGEX.test(cleanContact)) {
+      return res.status(400).json({ error: 'Contact number must be an 11-digit Philippine mobile number starting with 09.' });
+    }
+    if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    const exists = await User.findOne({ username: cleanUsername });
     if (exists) return res.status(400).json({ error: 'Username already taken.' });
 
     const assignedProfession = role === 'Admin'
@@ -65,20 +89,19 @@ async function createUser(req, res) {
       : '';
 
     const user = await User.create({
-      name,
-      username,
+      name: cleanName,
+      username: cleanUsername,
       passwordHash: password,
       role,
       profession: assignedProfession,
-      contact: contact || '',
-      email: email ? email.trim().toLowerCase() : '',
+      contact: cleanContact,
+      email: cleanEmail,
       isFirstLogin: true,
       isOtpVerified: false,
       isGoogleVerified: false
     });
 
     // Send notification email to the client's email with login link only
-    const cleanEmail = email ? email.trim().toLowerCase() : '';
     if (cleanEmail) {
       try {
         await sendNewAccountEmail({
@@ -129,10 +152,28 @@ async function updateUser(req, res) {
     if (!targetUser) return res.status(404).json({ error: 'User not found.' });
 
     const updates = {};
-    if (name !== undefined) updates.name = name;
-    if (contact !== undefined) updates.contact = contact;
+    if (name !== undefined) {
+      const cleanName = String(name).trim();
+      if (!cleanName || /[0-9]/.test(cleanName)) {
+        return res.status(400).json({ error: 'Full Name must be non-empty and cannot contain numbers.' });
+      }
+      updates.name = cleanName;
+    }
+    if (contact !== undefined) {
+      const cleanContact = String(contact).trim();
+      if (cleanContact && !PHONE_REGEX.test(cleanContact)) {
+        return res.status(400).json({ error: 'Contact number must be an 11-digit Philippine mobile number starting with 09.' });
+      }
+      updates.contact = cleanContact;
+    }
     if (role !== undefined) updates.role = role;
-    if (email !== undefined) updates.email = email ? email.trim().toLowerCase() : '';
+    if (email !== undefined) {
+      const cleanEmail = email ? String(email).trim().toLowerCase() : '';
+      if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+      updates.email = cleanEmail;
+    }
     if (status !== undefined) updates.status = status;
 
     const nextRole = role !== undefined ? role : targetUser.role;
