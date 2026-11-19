@@ -394,16 +394,35 @@ Object.assign(window.Pages, {
         </div>
 
         <!-- Filter & Search Card -->
-        <div class="prenatal-filter-card" style="margin-bottom:18px;">
-          <div class="prenatal-filter-left" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;">
-            <div class="prenatal-search-input-wrap" style="min-width:280px;flex:1;max-width:380px;">
+        <div class="prenatal-filter-card" style="margin-bottom:18px;flex-direction:column;align-items:stretch;gap:12px;">
+          <!-- Row 1: Search + Date Range + Reset -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;">
+            <div class="prenatal-search-input-wrap" style="min-width:260px;flex:1;max-width:460px;">
               <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
               <input type="text" class="prenatal-search-input" placeholder="Search user, action, target, or details…" value="${esc(State.audit.search)}"
                 oninput="State.audit.search=this.value; clearTimeout(window._auditTmr); window._auditTmr=setTimeout(()=>Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1), 300);"
                 onkeydown="if(event.key==='Enter'){clearTimeout(window._auditTmr);Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1);}">
             </div>
 
-            <!-- Action Filter Pills -->
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">
+              <div style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 12px;border-radius:10px;height:38px;">
+                <i class="ph-bold ph-calendar" style="color:#64748b;font-size:0.95rem;"></i>
+                <input type="date" value="${State.audit.dateFrom}" title="From date" style="border:none;background:transparent;font-size:0.8rem;color:#334155;outline:none;cursor:pointer;"
+                  onchange="State.audit.dateFrom=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+                <span style="font-size:0.72rem;color:#94a3b8;font-weight:700;">TO</span>
+                <input type="date" value="${State.audit.dateTo}" title="To date" style="border:none;background:transparent;font-size:0.8rem;color:#334155;outline:none;cursor:pointer;"
+                  onchange="State.audit.dateTo=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
+              </div>
+              ${(State.audit.search || State.audit.filterAction !== 'all' || State.audit.dateFrom || State.audit.dateTo) ? `
+                <button class="btn-prenatal-action" style="padding:6px 12px;font-size:0.78rem;height:38px;color:#64748b;" onclick="Pages.resetAuditFilters()" title="Clear all filters">
+                  <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Row 2: Action Filter Pills + More Actions -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #f1f5f9;">
             <div class="prenatal-status-pills" onchange="Pages.setAuditActionFilter(event.target.value)">
               <input type="radio" class="prenatal-status-pill-input visually-hidden" name="af-pill" id="af-all" value="all" ${State.audit.filterAction === 'all' ? 'checked' : ''}>
               <label class="prenatal-status-pill-label" for="af-all"><i class="ph-bold ph-list-dashes"></i> All Actions</label>
@@ -418,9 +437,9 @@ Object.assign(window.Pages, {
               <label class="prenatal-status-pill-label" for="af-delete"><i class="ph-bold ph-trash" style="color:#dc2626;"></i> Deletions</label>
             </div>
 
-            <!-- Action Select Dropdown for Granular Filtering -->
-            <div style="display:flex;align-items:center;gap:6px;">
-              <select id="af-action-dropdown" class="form-select form-select-sm" style="border-radius:8px;font-size:0.82rem;font-weight:500;padding:6px 12px;border:1px solid #e2e8f0;background-color:#ffffff;color:#1e293b;cursor:pointer;" onchange="Pages.setAuditActionFilter(this.value)">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="af-action-dropdown" style="font-size:0.78rem;font-weight:600;color:#64748b;margin:0;">Filter Type:</label>
+              <select id="af-action-dropdown" class="form-select form-select-sm" style="border-radius:8px;font-size:0.8rem;font-weight:500;padding:6px 28px 6px 12px;border:1px solid #e2e8f0;background-color:#ffffff;color:#1e293b;cursor:pointer;min-width:155px;" onchange="Pages.setAuditActionFilter(this.value)">
                 <option value="all" ${State.audit.filterAction === 'all' ? 'selected' : ''}>More Actions…</option>
                 <option value="logout" ${State.audit.filterAction === 'logout' ? 'selected' : ''}>Logout Sessions</option>
                 <option value="create" ${State.audit.filterAction === 'create' ? 'selected' : ''}>Create Records</option>
@@ -429,23 +448,6 @@ Object.assign(window.Pages, {
                 <option value="view" ${State.audit.filterAction === 'view' ? 'selected' : ''}>Record Views</option>
               </select>
             </div>
-          </div>
-
-          <!-- Date Range Filter & Reset -->
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">
-            <div style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #e2e8f0;padding:5px 12px;border-radius:10px;">
-              <i class="ph-bold ph-calendar" style="color:#64748b;font-size:0.95rem;"></i>
-              <input type="date" value="${State.audit.dateFrom}" title="From date" style="border:none;background:transparent;font-size:0.82rem;color:#334155;outline:none;cursor:pointer;"
-                onchange="State.audit.dateFrom=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
-              <span style="font-size:0.75rem;color:#94a3b8;font-weight:700;">TO</span>
-              <input type="date" value="${State.audit.dateTo}" title="To date" style="border:none;background:transparent;font-size:0.82rem;color:#334155;outline:none;cursor:pointer;"
-                onchange="State.audit.dateTo=this.value;Pages._auditPage(document.getElementById('main-content'),Auth.getSession(),1)">
-            </div>
-            ${(State.audit.search || State.audit.filterAction !== 'all' || State.audit.dateFrom || State.audit.dateTo) ? `
-              <button class="btn-prenatal-action" style="padding:6px 12px;font-size:0.78rem;height:auto;color:#64748b;" onclick="Pages.resetAuditFilters()" title="Clear all filters">
-                <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
-              </button>
-            ` : ''}
           </div>
         </div>
 
