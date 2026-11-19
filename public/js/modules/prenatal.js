@@ -1722,22 +1722,22 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" style="margin:0;">First Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ap-fname" required placeholder="e.g., Maria">
+              <input type="text" class="maternal-input" id="ap-fname" required placeholder="e.g., Maria" oninput="this.value=this.value.replace(/[0-9]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper" style="justify-content:space-between;">
-                <label class="maternal-label" style="margin:0;white-space:nowrap;">Middle Initial</label>
+                <label class="maternal-label" style="margin:0;white-space:nowrap;">Middle Name</label>
                 <label class="maternal-na-pill" style="margin:0;">
                   <input type="checkbox" id="ap-mi-na" onchange="Pages.toggleMiddleInitialNA(this, 'ap-mi')"> N/A
                 </label>
               </div>
-              <input type="text" class="maternal-input" id="ap-mi" maxlength="4" placeholder="e.g., A">
+              <input type="text" class="maternal-input" id="ap-mi" placeholder="e.g., Santos" oninput="this.value=this.value.replace(/[0-9]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" style="margin:0;">Last Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ap-lname" required placeholder="e.g., Dela Cruz">
+              <input type="text" class="maternal-input" id="ap-lname" required placeholder="e.g., Dela Cruz" oninput="this.value=this.value.replace(/[0-9]/g,'')">
             </div>
           </div>
 
@@ -1805,10 +1805,11 @@ Object.assign(window.Pages, {
       mi = 'N/A';
     }
 
-    const firstName = document.getElementById('ap-fname')?.value.trim() || '';
-    const lastName = document.getElementById('ap-lname')?.value.trim() || '';
+    const firstName = (document.getElementById('ap-fname')?.value || '').replace(/[0-9]/g, '').trim();
+    const lastName = (document.getElementById('ap-lname')?.value || '').replace(/[0-9]/g, '').trim();
+    if (mi !== 'N/A') mi = mi.replace(/[0-9]/g, '').trim() || 'N/A';
     const address = document.getElementById('ap-address')?.value.trim() || '';
-    const midText = mi && mi !== 'N/A' ? ` ${mi}.` : '';
+    const midText = mi && mi !== 'N/A' ? (mi.length === 1 ? ` ${mi}.` : ` ${mi}`) : '';
     const fullName = `${firstName}${midText} ${lastName}`.trim();
 
     if (!firstName || !lastName) {
@@ -1940,9 +1941,10 @@ Object.assign(window.Pages, {
       mi = 'N/A';
     }
 
-    const firstName = document.getElementById(`${pfx}-fname`)?.value.trim() || '';
-    const lastName = document.getElementById(`${pfx}-lname`)?.value.trim() || '';
-    const midText = mi && mi !== 'N/A' ? ` ${mi}.` : '';
+    const firstName = (document.getElementById(`${pfx}-fname`)?.value || '').replace(/[0-9]/g, '').trim();
+    const lastName = (document.getElementById(`${pfx}-lname`)?.value || '').replace(/[0-9]/g, '').trim();
+    if (mi !== 'N/A') mi = mi.replace(/[0-9]/g, '').trim() || 'N/A';
+    const midText = mi && mi !== 'N/A' ? (mi.length === 1 ? ` ${mi}.` : ` ${mi}`) : '';
     const fullName = `${firstName}${midText} ${lastName}`.trim();
 
     let age = parseInt(document.getElementById(`${pfx}-age`)?.value) || 0;
@@ -2196,7 +2198,7 @@ Object.assign(window.Pages, {
             <div><span class="text-muted">Registration Date:</span> <strong>${fmtMDY(p.dateOfRegistration || p.createdAt)}</strong></div>
             <div><span class="text-muted">Family Serial No.:</span> <strong>${esc(p.familySerialNo || '—')}</strong></div>
             <div><span class="text-muted">First Name:</span> <strong>${esc(p.firstName || '—')}</strong></div>
-            <div><span class="text-muted">Middle Initial:</span> <strong>${esc(p.middleInitial || 'N/A')}</strong></div>
+            <div><span class="text-muted">Middle Name:</span> <strong>${esc(p.middleInitial || 'N/A')}</strong></div>
             <div><span class="text-muted">Last Name:</span> <strong>${esc(p.lastName || '—')}</strong></div>
             <div><span class="text-muted">Address / Purok:</span> <strong>${esc(p.address || '—')}</strong></div>
             <div><span class="text-muted">Socio-Economic Status:</span> <strong>${esc(p.socioEconomicStatus || '—')}</strong></div>
@@ -2462,22 +2464,22 @@ Object.assign(window.Pages, {
                 <div class="maternal-label-wrapper">
                   <label class="maternal-label" style="margin:0;">First Name <span class="req">*</span></label>
                 </div>
-                <input type="text" class="maternal-input" id="ep-fname" value="${esc(p.firstName || p.name || '')}" required placeholder="e.g., Maria">
+                <input type="text" class="maternal-input" id="ep-fname" value="${esc(p.firstName || p.name || '')}" required placeholder="e.g., Maria" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <div class="maternal-label-wrapper" style="justify-content:space-between;">
-                  <label class="maternal-label" style="margin:0;white-space:nowrap;">Middle Initial</label>
+                  <label class="maternal-label" style="margin:0;white-space:nowrap;">Middle Name</label>
                   <label class="maternal-na-pill" style="margin:0;">
                     <input type="checkbox" id="ep-mi-na" ${isMiNA ? 'checked' : ''} onchange="Pages.toggleMiddleInitialNA(this, 'ep-mi')"> N/A
                   </label>
                 </div>
-                <input type="text" class="maternal-input" id="ep-mi" maxlength="4" value="${esc(isMiNA ? 'N/A' : p.middleInitial || '')}" ${isMiNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g., A">
+                <input type="text" class="maternal-input" id="ep-mi" value="${esc(isMiNA ? 'N/A' : p.middleInitial || '')}" ${isMiNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g., Santos" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <div class="maternal-label-wrapper">
                   <label class="maternal-label" style="margin:0;">Last Name <span class="req">*</span></label>
                 </div>
-                <input type="text" class="maternal-input" id="ep-lname" value="${esc(p.lastName || '')}" required placeholder="e.g., Dela Cruz">
+                <input type="text" class="maternal-input" id="ep-lname" value="${esc(p.lastName || '')}" required placeholder="e.g., Dela Cruz" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
             </div>
             <div class="form-group" style="margin-bottom:0;">
@@ -4916,7 +4918,7 @@ Object.assign(window.Pages, {
             <div><span class="text-muted">Registration Date:</span> <strong>${fmtMDY(p.dateOfRegistration || p.createdAt)}</strong></div>
             <div><span class="text-muted">Family Serial No.:</span> <strong>${esc(p.familySerialNo || '—')}</strong></div>
             <div><span class="text-muted">First Name:</span> <strong>${esc(p.firstName || '—')}</strong></div>
-            <div><span class="text-muted">Middle Initial:</span> <strong>${esc(p.middleInitial || 'N/A')}</strong></div>
+            <div><span class="text-muted">Middle Name:</span> <strong>${esc(p.middleInitial || 'N/A')}</strong></div>
             <div><span class="text-muted">Last Name:</span> <strong>${esc(p.lastName || '—')}</strong></div>
             <div><span class="text-muted">Address / Purok:</span> <strong>${esc(p.address || '—')}</strong></div>
             <div><span class="text-muted">Socio-Economic:</span> <strong>${esc(p.socioEconomicStatus || '—')}</strong></div>

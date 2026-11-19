@@ -154,7 +154,13 @@ const prenatalSchema = new mongoose.Schema({
 
 // Pre-validate hook to ensure name field is always synchronized
 prenatalSchema.pre('validate', function(next) {
-  const mi = this.middleInitial && this.middleInitial !== 'N/A' ? ` ${this.middleInitial}.` : '';
+  const rawMi = (this.middleInitial || '').trim();
+  if (/[0-9]/.test(this.firstName || '') || (rawMi !== 'N/A' && /[0-9]/.test(rawMi)) || /[0-9]/.test(this.lastName || '')) {
+    return next(new Error('First Name, Middle Name, and Last Name cannot contain numbers.'));
+  }
+  const mi = rawMi && rawMi !== 'N/A'
+    ? (rawMi.length === 1 ? ` ${rawMi}.` : ` ${rawMi}`)
+    : '';
   this.name = `${this.firstName || ''}${mi} ${this.lastName || ''}`.trim();
   if (this.para != null && this.gravida != null && Number(this.para) > Number(this.gravida)) {
     return next(new Error('Para (viable births) cannot exceed Gravida (total pregnancies).'));
@@ -164,7 +170,10 @@ prenatalSchema.pre('validate', function(next) {
 
 // Virtual for full name display
 prenatalSchema.virtual('fullName').get(function() {
-  const mi = this.middleInitial && this.middleInitial !== 'N/A' ? ` ${this.middleInitial}.` : '';
+  const rawMi = (this.middleInitial || '').trim();
+  const mi = rawMi && rawMi !== 'N/A'
+    ? (rawMi.length === 1 ? ` ${rawMi}.` : ` ${rawMi}`)
+    : '';
   return `${this.firstName || ''}${mi} ${this.lastName || ''}`.trim();
 });
 
