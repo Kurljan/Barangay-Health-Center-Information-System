@@ -1654,7 +1654,7 @@ Object.assign(window.Pages, {
   // ──────────────────────────────────────────────────────────────
   calcAgeCategory(age) {
     const a = parseInt(age, 10);
-    if (!a || isNaN(a) || a < 10) {
+    if (!a || isNaN(a) || a < 10 || a > 60) {
       return { category: '' };
     }
     if (a < 15) return { category: '10-14 y/o' };
@@ -1760,7 +1760,7 @@ Object.assign(window.Pages, {
             <!-- AGE INPUT FIRST (NUMERIC TEXT, NO SPINNER/DROPDOWN ARROWS) -->
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Age (years) <span class="req">*</span></label>
-              <input type="text" inputmode="numeric" pattern="[0-9]*" class="maternal-input" id="ap-age" maxlength="3" placeholder="e.g., 25" required oninput="this.value=this.value.replace(/[^0-9]/g,'');Pages.handleAgeInput(this.value, 'ap')">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" class="maternal-input" id="ap-age" maxlength="2" placeholder="10–60" required oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>60)this.value='60';Pages.handleAgeInput(this.value, 'ap')">
             </div>
 
             <!-- AGE CATEGORY (AUTO-SORTED & LOCKED) -->
@@ -1826,7 +1826,13 @@ Object.assign(window.Pages, {
       return;
     }
 
-    let age = parseInt(document.getElementById('ap-age')?.value) || 0;
+    let age = parseInt(document.getElementById('ap-age')?.value, 10) || 0;
+    if (age < 10 || age > 60) {
+      UI.toast('Maternal age must be between 10 and 60 years.', 'error');
+      document.getElementById('ap-age')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Register Patient & Continue'; }
+      return;
+    }
     let ageCat = document.getElementById('ap-age-cat')?.value || '';
     if (age && !ageCat) {
       ageCat = Pages.calcAgeCategory(age).category;
@@ -2501,7 +2507,7 @@ Object.assign(window.Pages, {
               <!-- AGE INPUT FIRST (NUMERIC TEXT, NO SPINNER/DROPDOWN ARROWS) -->
               <div class="form-group" style="margin-bottom:0;">
                 <label class="maternal-label">Age (years) <span class="req">*</span></label>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" class="maternal-input" id="ep-age" maxlength="3" value="${p.age || ''}" placeholder="e.g., 25" oninput="this.value=this.value.replace(/[^0-9]/g,'');Pages.handleAgeInput(this.value, 'ep')">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" class="maternal-input" id="ep-age" maxlength="2" value="${p.age || ''}" placeholder="10–60" oninput="this.value=this.value.replace(/[^0-9]/g,'');if(parseInt(this.value,10)>60)this.value='60';Pages.handleAgeInput(this.value, 'ep')">
               </div>
 
               <!-- AGE CATEGORY (AUTO-SORTED & LOCKED) -->
@@ -2984,6 +2990,13 @@ Object.assign(window.Pages, {
       UI.toast('Please provide Address / Purok.', 'error');
       Pages.switchMaternalTab(1, null, 'ep');
       document.getElementById('ep-address')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (!data.age || data.age < 10 || data.age > 60) {
+      UI.toast('Maternal age must be between 10 and 60 years.', 'error');
+      Pages.switchMaternalTab(1, null, 'ep');
+      document.getElementById('ep-age')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
       return;
     }

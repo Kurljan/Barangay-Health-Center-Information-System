@@ -162,6 +162,9 @@ prenatalSchema.pre('validate', function(next) {
     ? (rawMi.length === 1 ? ` ${rawMi}.` : ` ${rawMi}`)
     : '';
   this.name = `${this.firstName || ''}${mi} ${this.lastName || ''}`.trim();
+  if (this.age != null && this.age !== '' && (Number(this.age) < 10 || Number(this.age) > 60)) {
+    return next(new Error('Maternal age must be between 10 and 60 years.'));
+  }
   if (this.para != null && this.gravida != null && Number(this.para) > Number(this.gravida)) {
     return next(new Error('Para (viable births) cannot exceed Gravida (total pregnancies).'));
   }
