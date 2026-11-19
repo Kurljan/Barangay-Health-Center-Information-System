@@ -469,7 +469,8 @@ Object.assign(window.Pages, {
           </div>
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Contact Number</label>
-            <input type="text" inputmode="numeric" maxlength="11" class="form-control" id="cu-contact" placeholder="09XXXXXXXXX (11 digits)" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11)" style="border-radius:8px;">
+            <input type="text" inputmode="numeric" maxlength="11" class="form-control" id="cu-contact" placeholder="09XXXXXXXXX (11 digits)" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11);Pages._validateStaffField('cu','contact')" onblur="Pages._validateStaffField('cu','contact')" style="border-radius:8px;">
+            <div id="cu-contact-err" style="display:none;color:#dc2626;font-size:0.75rem;font-weight:600;margin-top:4px;"></div>
           </div>
         </div>
 
@@ -479,10 +480,13 @@ Object.assign(window.Pages, {
             <span style="font-size:0.74rem;color:#64748b;font-weight:400;margin-left:4px;">(Required for login OTP &amp; Google Account link)</span>
           </label>
           <div style="position:relative;">
-            <input type="email" class="form-control" id="cu-email" placeholder="user@gmail.com" required style="border-radius:8px;padding-left:36px;">
+            <input type="email" class="form-control" id="cu-email" placeholder="user@gmail.com" required oninput="Pages._validateStaffField('cu','email')" onblur="Pages._validateStaffField('cu','email')" style="border-radius:8px;padding-left:36px;">
             <i class="ph ph-envelope-simple" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
           </div>
+          <div id="cu-email-err" style="display:none;color:#dc2626;font-size:0.75rem;font-weight:600;margin-top:4px;"></div>
         </div>
+
+        <div id="cu-form-err" class="alert alert-danger" style="display:none;margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:0.82rem;font-weight:600;"></div>
 
         <div class="modal-footer" style="padding-top:16px;border-top:1px solid #f1f5f9;margin-top:18px;">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
@@ -494,8 +498,54 @@ Object.assign(window.Pages, {
     if (window.lucide) lucide.createIcons();
   },
 
+  _validateStaffField(pfx, field) {
+    const inp = document.getElementById(`${pfx}-${field}`);
+    const errEl = document.getElementById(`${pfx}-${field}-err`);
+    if (!inp || !errEl) return true;
+    const val = (inp.value || '').trim();
+    let msg = '';
+
+    if (field === 'contact') {
+      if (val && !/^09\d{9}$/.test(val)) {
+        msg = !val.startsWith('09')
+          ? 'Mobile number must start with 09 (11 digits, e.g. 09171234567).'
+          : `Mobile number must be 11 digits (${val.length}/11).`;
+      }
+    } else if (field === 'email') {
+      if (pfx === 'cu' && !val) {
+        msg = 'Gmail / email address is required.';
+      } else if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+        msg = 'Please enter a valid email address (e.g. user@gmail.com).';
+      }
+    }
+
+    if (msg) {
+      inp.style.borderColor = '#ef4444';
+      errEl.textContent = msg;
+      errEl.style.display = 'block';
+      return false;
+    }
+    inp.style.borderColor = '';
+    errEl.textContent = '';
+    errEl.style.display = 'none';
+    return true;
+  },
+
+  _showStaffFormErr(pfx, msg, focusId = null) {
+    const box = document.getElementById(`${pfx}-form-err`);
+    if (box) {
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+    if (focusId) document.getElementById(focusId)?.focus();
+    UI.toast(msg, 'error');
+  },
+
   async createUser(e) {
     e.preventDefault();
+    const box = document.getElementById('cu-form-err');
+    if (box) box.style.display = 'none';
+
     const name = document.getElementById('cu-name').value.replace(/[0-9]/g, '').trim();
     const username = document.getElementById('cu-uname').value.trim().toLowerCase();
     const password = document.getElementById('cu-pw').value;
@@ -505,12 +555,15 @@ Object.assign(window.Pages, {
     const contact = document.getElementById('cu-contact').value.replace(/[^0-9]/g, '').trim();
     const email = (document.getElementById('cu-email')?.value || '').trim().toLowerCase();
 
-    if (!name) { UI.toast('Please enter a valid Full Name (letters only).', 'error'); return; }
-    if (!/^[a-z0-9._-]{3,32}$/.test(username)) { UI.toast('Username must be 3–32 characters (letters, numbers, ., _, -).', 'error'); return; }
-    if (!role) { UI.toast('Please select a staff role.', 'error'); return; }
-    if (!password || password.length < 6) { UI.toast('Temporary password must be at least 6 characters.', 'error'); return; }
-    if (contact && !/^09\d{9}$/.test(contact)) { UI.toast('Contact number must be an 11-digit Philippine mobile number starting with 09.', 'error'); return; }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { UI.toast('Please enter a valid email address (e.g. name@gmail.com).', 'error'); return; }
+    const contactOk = Pages._validateStaffField('cu', 'contact');
+    const emailOk = Pages._validateStaffField('cu', 'email');
+
+    if (!name) { Pages._showStaffFormErr('cu', 'Please enter a valid Full Name (letters only).', 'cu-name'); return; }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) { Pages._showStaffFormErr('cu', 'Username must be 3–32 characters (letters, numbers, ., _, -).', 'cu-uname'); return; }
+    if (!role) { Pages._showStaffFormErr('cu', 'Please select a staff role.'); return; }
+    if (!password || password.length < 6) { Pages._showStaffFormErr('cu', 'Temporary password must be at least 6 characters.', 'cu-pw'); return; }
+    if (!contactOk) { Pages._showStaffFormErr('cu', 'Please enter a valid 11-digit PH mobile number starting with 09.', 'cu-contact'); return; }
+    if (!emailOk || !email) { Pages._showStaffFormErr('cu', 'Please enter a valid Gmail / email address (e.g. user@gmail.com).', 'cu-email'); return; }
 
     const roleLabel = role === 'Admin' ? `${role} • ${profession}` : role;
     UI.confirm('Create Staff Account', `Create account for "${name}" (${roleLabel})? A welcome notification and verification OTP will be sent to ${email}.`, async () => {
@@ -603,13 +656,17 @@ Object.assign(window.Pages, {
         <div class="form-row">
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Contact Number</label>
-            <input type="text" inputmode="numeric" maxlength="11" class="form-control" id="eu-contact" value="${esc(u.contact || '')}" placeholder="09XXXXXXXXX (11 digits)" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11)" style="border-radius:8px;">
+            <input type="text" inputmode="numeric" maxlength="11" class="form-control" id="eu-contact" value="${esc(u.contact || '')}" placeholder="09XXXXXXXXX (11 digits)" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11);Pages._validateStaffField('eu','contact')" onblur="Pages._validateStaffField('eu','contact')" style="border-radius:8px;">
+            <div id="eu-contact-err" style="display:none;color:#dc2626;font-size:0.75rem;font-weight:600;margin-top:4px;"></div>
           </div>
           <div class="form-group">
             <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">Email Address</label>
-            <input type="email" class="form-control" id="eu-email" value="${esc(u.email || '')}" placeholder="user@gmail.com" style="border-radius:8px;">
+            <input type="email" class="form-control" id="eu-email" value="${esc(u.email || '')}" placeholder="user@gmail.com" oninput="Pages._validateStaffField('eu','email')" onblur="Pages._validateStaffField('eu','email')" style="border-radius:8px;">
+            <div id="eu-email-err" style="display:none;color:#dc2626;font-size:0.75rem;font-weight:600;margin-top:4px;"></div>
           </div>
         </div>
+
+        <div id="eu-form-err" class="alert alert-danger" style="display:none;margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:0.82rem;font-weight:600;"></div>
 
         <div class="modal-footer" style="padding-top:16px;border-top:1px solid #f1f5f9;margin-top:18px;">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
@@ -624,6 +681,9 @@ Object.assign(window.Pages, {
 
   async updateUser(e, userId) {
     e.preventDefault();
+    const box = document.getElementById('eu-form-err');
+    if (box) box.style.display = 'none';
+
     const name = document.getElementById('eu-name').value.replace(/[0-9]/g, '').trim();
     const roleRadio = document.querySelector('input[name="eu-role-radio"]:checked');
     const role = roleRadio ? roleRadio.value : '';
@@ -631,9 +691,12 @@ Object.assign(window.Pages, {
     const contact = document.getElementById('eu-contact').value.replace(/[^0-9]/g, '').trim();
     const email = (document.getElementById('eu-email')?.value || '').trim().toLowerCase();
 
-    if (!name) { UI.toast('Please enter a valid Full Name (letters only).', 'error'); return; }
-    if (contact && !/^09\d{9}$/.test(contact)) { UI.toast('Contact number must be an 11-digit Philippine mobile number starting with 09.', 'error'); return; }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { UI.toast('Please enter a valid email address (e.g. name@gmail.com).', 'error'); return; }
+    const contactOk = Pages._validateStaffField('eu', 'contact');
+    const emailOk = Pages._validateStaffField('eu', 'email');
+
+    if (!name) { Pages._showStaffFormErr('eu', 'Please enter a valid Full Name (letters only).', 'eu-name'); return; }
+    if (!contactOk) { Pages._showStaffFormErr('eu', 'Please enter a valid 11-digit PH mobile number starting with 09.', 'eu-contact'); return; }
+    if (!emailOk) { Pages._showStaffFormErr('eu', 'Please enter a valid email address (e.g. user@gmail.com).', 'eu-email'); return; }
 
     const btn = e.target.querySelector('[type="submit"]');
     const origHtml = btn ? btn.innerHTML : '';
