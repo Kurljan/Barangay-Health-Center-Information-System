@@ -1907,6 +1907,12 @@ Object.assign(window.Pages, {
 
     const purok = (document.getElementById('rc-purok')?.value || '').trim();
     const contact = (document.getElementById('rc-contact')?.value || '').trim();
+    if (!contact) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Register Child'; }
+      UI.toast('Please enter a valid 11-digit parent/guardian contact number for follow-up outreach.', 'error');
+      document.getElementById('rc-contact')?.focus();
+      return;
+    }
 
     const mode = (document.getElementById('rc-mother-mode')?.value) || 'maternal';
     const motherId = mode === 'maternal' ? (document.getElementById('rc-mother-id')?.value || null) : null;
@@ -2286,24 +2292,43 @@ Object.assign(window.Pages, {
     }
   },
 
+  isEligibleVaccinator(u) {
+    if (!u) return false;
+    if (u.status && u.status !== 'Active') return false;
+    if (u.role === 'Midwife' || u.role === 'BHW') return true;
+    if (u.role === 'Admin' && (u.profession === 'Midwife' || u.profession === 'BHW')) return true;
+    return false;
+  },
+
+  formatVaccinatorLabel(u) {
+    if (!u) return '';
+    if (u.role === 'Admin' && (u.profession === 'Midwife' || u.profession === 'BHW')) {
+      return `${u.name} (Admin • ${u.profession})`;
+    }
+    return `${u.name} (${u.role})`;
+  },
+
   async getStaffList() {
     if (State.cache.staff && State.cache.staff.length > 0) {
-      return State.cache.staff;
+      return State.cache.staff.filter(u => Pages.isEligibleVaccinator(u));
     }
     try {
       const res = await API.get('/users/staff');
-      if (res && res.staff && res.staff.length > 0) {
-        State.cache.staff = res.staff;
-        return res.staff;
+      if (res && Array.isArray(res.staff)) {
+        const filtered = res.staff.filter(u => Pages.isEligibleVaccinator(u));
+        State.cache.staff = filtered;
+        return filtered;
       }
     } catch (e) {
       console.warn('Could not load staff list:', e);
     }
     if (State.cache.users && State.cache.users.length > 0) {
-      return State.cache.users;
+      return State.cache.users.filter(u => Pages.isEligibleVaccinator(u));
     }
     const sess = Auth.getSession();
-    return sess ? [{ name: sess.name, role: sess.role, username: sess.username }] : [];
+    return (sess && Pages.isEligibleVaccinator(sess))
+      ? [{ name: sess.name, role: sess.role, profession: sess.profession, username: sess.username }]
+      : [];
   },
 
   onVaccinatorSelectChange(prefix, value) {
@@ -2324,6 +2349,153 @@ Object.assign(window.Pages, {
     } else {
       visitorWrap.style.display = 'none';
       input.value = '';
+    }
+  },
+
+  toggleQuickAdminProfessionPanel(prefix) {
+    const panel = document.getElementById(`${prefix}-admin-prof-panel`);
+    if (!panel) return;
+    const isOpening = panel.style.display === 'none';
+    panel.style.display = isOpening ? 'block' : 'none';
+    if (isOpening) {
+      this.populateQuickStaffRoleManager(prefix);
+    }
+  },
+
+  async populateQuickStaffRoleManager(prefix) {
+    const targetSel = document.getElementById(`${prefix}-admin-target-user`);
+    const roleSel = document.getElementById(`${prefix}-admin-prof-select`);
+    const sess = Auth.getSession();
+    if (!targetSel || !roleSel || !sess || sess.role !== 'Admin') return;
+
+    let allUsers = State.cache.allUsers || State.cache.users || [];
+    if (!allUsers.length) {
+      try {
+        const res = await API.get('/users?limit=250&status=Active');
+        allUsers = (res.users || []).map(u => ({ ...u, id: String(u._id) }));
+        State.cache.users = allUsers;
+      } catch (e) {
+        allUsers = [{ ...sess, id: String(sess.id || sess._id) }];
+      }
+    }
+
+    const isSuper = window.Permissions ? Permissions.isSuperAdmin(sess) : false;
+    const editableUsers = allUsers.filter(u => {
+      if (u.status && u.status !== 'Active') return false;
+      const isMe = String(u.id || u._id) === String(sess.id || sess._id) || u.username === sess.username;
+      return isMe || u.role === 'Midwife' || u.role === 'BHW' || isSuper;
+    });
+
+    if (!editableUsers.some(u => String(u.id || u._id) === String(sess.id || sess._id) || u.username === sess.username)) {
+      editableUsers.unshift({ ...sess, id: String(sess.id || sess._id) });
+    }
+
+    targetSel.innerHTML = editableUsers.map(u => {
+      const isMe = String(u.id || u._id) === String(sess.id || sess._id) || u.username === sess.username;
+      const roleDesc = u.role === 'Admin' ? `Admin + ${u.profession || 'Unset'}` : u.role;
+      return `<option value="${esc(String(u.id || u._id))}" data-role="${esc(u.role)}" data-prof="${esc(u.profession || '')}" ${isMe ? 'selected' : ''}>
+        ${esc(u.name)} (${esc(roleDesc)})${isMe ? ' — You' : ''}
+      </option>`;
+    }).join('');
+
+    this.onQuickTargetUserChange(prefix);
+  },
+
+  onQuickTargetUserChange(prefix) {
+    const targetSel = document.getElementById(`${prefix}-admin-target-user`);
+    const roleSel = document.getElementById(`${prefix}-admin-prof-select`);
+    if (!targetSel || !roleSel) return;
+    const opt = targetSel.options[targetSel.selectedIndex];
+    if (!opt) return;
+    const r = opt.getAttribute('data-role') || 'Admin';
+    const p = opt.getAttribute('data-prof') || 'Midwife';
+    if (r === 'Admin') {
+      roleSel.value = `Admin:${p || 'Midwife'}`;
+    } else {
+      roleSel.value = `${r}:`;
+    }
+  },
+
+  async saveQuickAdminProfession(prefix) {
+    const sess = Auth.getSession();
+    if (!sess || sess.role !== 'Admin') {
+      UI.toast('Only Administrators can edit staff roles and professions.', 'error');
+      return;
+    }
+    const targetSel = document.getElementById(`${prefix}-admin-target-user`);
+    const sel = document.getElementById(`${prefix}-admin-prof-select`);
+    const targetUserId = targetSel ? targetSel.value : String(sess.id || sess._id);
+    const rawVal = sel ? sel.value : 'Admin:Midwife';
+    const [nextRole, nextProf] = rawVal.split(':');
+    const isMe = String(targetUserId) === String(sess.id || sess._id);
+
+    try {
+      let updatedUser = null;
+      if (isMe && nextRole === 'Admin') {
+        const res = await API.put('/auth/update-profile', {
+          name: sess.name || 'Barangay Health Admin',
+          contact: sess.contact || '',
+          profession: nextProf || 'Midwife',
+        });
+        updatedUser = res?.user || { ...sess, role: 'Admin', profession: nextProf || 'Midwife' };
+
+        const raw = sessionStorage.getItem(STORAGE.SESSION);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data.user) {
+            data.user.profession = nextProf || 'Midwife';
+            if (res && res.user && res.user.permissions) {
+              data.user.permissions = res.user.permissions;
+            }
+          }
+          sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+        }
+        if (window.Auth && Auth.syncSession) {
+          await Auth.syncSession().catch(() => {});
+        }
+      } else {
+        const res = await API.put('/users/' + targetUserId, {
+          role: nextRole,
+          profession: nextRole === 'Admin' ? (nextProf || 'Midwife') : '',
+        });
+        updatedUser = res?.user;
+      }
+
+      State.cache.staff = null;
+      State.cache.allUsers = null;
+      State.cache.users = null;
+
+      // Refresh the vaccinator <select> with updated eligible clinical staff
+      const freshStaff = await Pages.getStaffList();
+      const vacSelect = document.getElementById(`${prefix}-vaccinator-select`);
+      if (vacSelect) {
+        const selectedTargetLabel = updatedUser && Pages.isEligibleVaccinator(updatedUser)
+          ? Pages.formatVaccinatorLabel(updatedUser)
+          : '';
+        vacSelect.innerHTML = `
+          <option value="">-- Choose Vaccinator / Staff --</option>
+          ${freshStaff.map(s => {
+            const optVal = Pages.formatVaccinatorLabel(s);
+            const isSel = selectedTargetLabel && optVal === selectedTargetLabel ? 'selected' : '';
+            return `<option value="${esc(optVal)}" ${isSel}>${esc(optVal)}</option>`;
+          }).join('')}
+          <option value="__visitor__">+ Other / Visiting Vaccinator (Enter Name)...</option>
+        `;
+        if (selectedTargetLabel) {
+          Pages.onVaccinatorSelectChange(prefix, selectedTargetLabel);
+        }
+      }
+
+      const panel = document.getElementById(`${prefix}-admin-prof-panel`);
+      if (panel) panel.style.display = 'none';
+
+      if (window.UI && UI.renderSidebar) {
+        UI.renderSidebar(Auth.getSession());
+      }
+      const roleLabel = nextRole === 'Admin' ? `Admin + ${nextProf}` : nextRole;
+      UI.toast(`Updated ${updatedUser?.name || 'staff'} role to ${roleLabel}!`, 'success');
+    } catch (err) {
+      UI.toast('Failed to update Role + Profession: ' + err.message, 'error');
     }
   },
 
@@ -2392,7 +2564,8 @@ Object.assign(window.Pages, {
     if (!opts.length) { UI.toast('All vaccines are already recorded for this child!', 'info'); return; }
 
     const sess = Auth.getSession();
-    const defaultVaccinator = sess ? `${sess.name} (${sess.role})` : '';
+    const isSessVaccinator = Pages.isEligibleVaccinator(sess);
+    const defaultVaccinator = isSessVaccinator ? Pages.formatVaccinatorLabel(sess) : '';
 
     const existingEntry = (preselectedVaccineId && preselectedDose != null) ?
       (c.vaccines || []).find(cv => Imm.isMatch(cv.vaccineId, { id: preselectedVaccineId, _id: preselectedVaccineId, code: preselectedVaccineId }) && Number(cv.dose) === Number(preselectedDose)) : null;
@@ -2406,26 +2579,33 @@ Object.assign(window.Pages, {
     const remarksVal = existingEntry?.remarks || '';
 
     const staffList = await Pages.getStaffList();
-    let allStaff = [...(staffList || [])];
-    if (sess && !allStaff.some(u => u.name === sess.name)) {
-      allStaff.unshift({ name: sess.name, role: sess.role, username: sess.username });
+    let allStaff = [...(staffList || [])].filter(u => Pages.isEligibleVaccinator(u));
+    if (isSessVaccinator && !allStaff.some(u => u.name === sess.name)) {
+      allStaff.unshift({ name: sess.name, role: sess.role, profession: sess.profession, username: sess.username });
     }
     const staffMap = new Map();
     allStaff.forEach(s => {
-      const key = `${s.name} (${s.role})`;
+      const key = Pages.formatVaccinatorLabel(s);
       if (!staffMap.has(key)) staffMap.set(key, s);
     });
     const uniqueStaff = Array.from(staffMap.values());
 
-    const isVisitor = !!(givenByVal && !uniqueStaff.some(s => `${s.name} (${s.role})` === givenByVal || s.name === givenByVal));
+    const matchesStaff = (s, val) => {
+      if (!s || !val) return false;
+      const lbl = Pages.formatVaccinatorLabel(s);
+      const legacyLbl = `${s.name} (${s.role})`;
+      return lbl === val || legacyLbl === val || s.name === val;
+    };
+
+    const isVisitor = !!(givenByVal && !uniqueStaff.some(s => matchesStaff(s, givenByVal)));
     let selectedOptionVal = '';
     if (isVisitor) {
       selectedOptionVal = '__visitor__';
     } else if (givenByVal) {
-      const matched = uniqueStaff.find(s => `${s.name} (${s.role})` === givenByVal || s.name === givenByVal);
-      selectedOptionVal = matched ? `${matched.name} (${matched.role})` : '';
-    } else if (sess) {
-      selectedOptionVal = `${sess.name} (${sess.role})`;
+      const matched = uniqueStaff.find(s => matchesStaff(s, givenByVal));
+      selectedOptionVal = matched ? Pages.formatVaccinatorLabel(matched) : '';
+    } else if (isSessVaccinator) {
+      selectedOptionVal = Pages.formatVaccinatorLabel(sess);
     }
 
     const dob = new Date(c.dob);
@@ -2485,11 +2665,45 @@ Object.assign(window.Pages, {
 
         <div class="form-row" style="margin-bottom:16px;">
           <div class="form-group" style="margin-bottom:0;">
-            <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Administered By (Vaccinator) *</label>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:6px;flex-wrap:wrap;">
+              <label style="font-weight:600;font-size:0.82rem;margin:0;">Administered By (Vaccinator) *</label>
+              ${sess && sess.role === 'Admin' ? `
+                <button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 7px;border-radius:6px;color:#0e382c;border-color:#86efac;background:#f0fdf4;font-weight:700;" onclick="Pages.toggleQuickAdminProfessionPanel('lv2')">
+                  <i class="ph-bold ph-user-gear"></i> Edit Role + Profession
+                </button>
+              ` : (sess ? `
+                <span class="badge" style="background:#f1f5f9;color:#0e382c;border:1px solid #cbd5e1;font-size:0.68rem;font-weight:700;padding:2px 7px;" title="Your assigned profession (Read-Only)">
+                  <i class="ph-bold ph-identification-badge"></i> Profession: ${esc(sess.profession || sess.role)} (View Only)
+                </span>
+              ` : '')}
+            </div>
+            ${sess && sess.role === 'Admin' ? `
+              <div id="lv2-admin-prof-panel" style="display:${!isSessVaccinator ? 'block' : 'none'};background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+                <div style="font-size:0.75rem;font-weight:700;color:#166534;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
+                  <i class="ph-bold ph-shield-check"></i> Admin Only: Edit Staff / Own Role + Profession
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <select id="lv2-admin-target-user" class="form-control" style="height:34px;font-size:0.78rem;font-weight:600;padding:4px 8px;border-color:#86efac;" onchange="Pages.onQuickTargetUserChange('lv2')">
+                    <option value="${esc(String(sess.id || sess._id))}" data-role="Admin" data-prof="${esc(sess.profession || 'Midwife')}">${esc(sess.name)} (Admin + ${esc(sess.profession || 'Midwife')}) — You</option>
+                  </select>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <select id="lv2-admin-prof-select" class="form-control" style="flex:1;min-width:165px;height:34px;font-size:0.78rem;font-weight:600;padding:4px 8px;border-color:#86efac;">
+                      <option value="Admin:Midwife" ${(sess.profession || 'Midwife') === 'Midwife' ? 'selected' : ''}>Admin + Midwife (Vaccinator)</option>
+                      <option value="Admin:BHW" ${sess.profession === 'BHW' ? 'selected' : ''}>Admin + BHW (Vaccinator)</option>
+                      <option value="Midwife:">Midwife (Clinical Role)</option>
+                      <option value="BHW:">BHW (Community Role)</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-dark" style="background:#0e382c;border-color:#0e382c;font-size:0.75rem;padding:5px 12px;font-weight:700;white-space:nowrap;" onclick="Pages.saveQuickAdminProfession('lv2')">
+                      <i class="ph-bold ph-check"></i> Save Role
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
             <select class="form-control" id="lv2-vaccinator-select" required onchange="Pages.onVaccinatorSelectChange('lv2', this.value)">
               <option value="">-- Choose Vaccinator / Staff --</option>
               ${uniqueStaff.map(s => {
-                const optVal = `${s.name} (${s.role})`;
+                const optVal = Pages.formatVaccinatorLabel(s);
                 const isSel = (optVal === selectedOptionVal) ? 'selected' : '';
                 return `<option value="${esc(optVal)}" ${isSel}>${esc(optVal)}</option>`;
               }).join('')}
@@ -2557,8 +2771,9 @@ Object.assign(window.Pages, {
 
     const [vId] = val.split('|');
     const v = VACCINE_SCHEDULE.find(x => x.id === vId || x._id === vId || x.code === vId);
-    if (v && v.site && !siteInp.value) {
-      siteInp.value = v.site;
+    if (v && v.site) {
+      const isOral = /oral|mouth|opv|rota/i.test(v.route || v.code || v.site || '');
+      siteInp.value = isOral ? v.site : (/deltoid/i.test(v.site) ? 'Anterolateral Thigh (Vastus Lateralis)' : v.site);
     }
   },
 
@@ -2599,20 +2814,47 @@ Object.assign(window.Pages, {
     const origHtml = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
 
+    const vacMeta = VACCINE_SCHEDULE.find(x => x.id === vaccineId || x._id === vaccineId || x.code === vaccineId) || { id: vaccineId, _id: vaccineId, code: vaccineId };
     let updated = false;
     let newVaccines = [...(c.vaccines || [])].map(v => {
-      if (Imm.isMatch(v.vaccineId, { id: vaccineId, _id: vaccineId, code: vaccineId }) && Number(v.dose) === parseInt(dose)) {
+      if (Imm.isMatch(v.vaccineId, vacMeta) && Number(v.dose ?? v.doseNumber) === parseInt(dose)) {
         updated = true;
-        return { ...v, vaccineId, status, date, lotNumber, site, givenBy, remarks };
+        return {
+          ...v,
+          vaccineId,
+          status,
+          date,
+          dateGiven: status === 'Given' ? date : '',
+          scheduledDate: status === 'Scheduled' ? date : (v.scheduledDate || ''),
+          lotNumber,
+          site,
+          givenBy,
+          remarks,
+        };
       }
       return v;
     });
     if (!updated) {
-      newVaccines.push({ vaccineId, dose: parseInt(dose), date, status, lotNumber, site, givenBy, remarks });
+      newVaccines.push({
+        vaccineId,
+        dose: parseInt(dose),
+        date,
+        dateGiven: status === 'Given' ? date : '',
+        scheduledDate: status === 'Scheduled' ? date : '',
+        status,
+        lotNumber,
+        site,
+        givenBy,
+        remarks,
+      });
     }
 
     try {
-      const res = await API.put('/children/' + childId + '/vaccines', { vaccines: newVaccines });
+      const expectedWriteTS = window.Concurrency ? Concurrency.getExpectedWriteTS() : undefined;
+      const res = await API.put('/children/' + childId + '/vaccines', {
+        vaccines: newVaccines,
+        ...(expectedWriteTS ? { expectedWriteTS } : {}),
+      });
       UI.closeModal();
       UI.toast(status === 'Scheduled' ? 'Vaccine appointment scheduled!' : 'Vaccine recorded successfully!', 'success');
 
@@ -2773,16 +3015,17 @@ Object.assign(window.Pages, {
     }
 
     const sess = Auth.getSession();
-    const defaultVaccinator = sess ? `${sess.name} (${sess.role})` : '';
+    const isSessVaccinator = Pages.isEligibleVaccinator(sess);
+    const defaultVaccinator = isSessVaccinator ? Pages.formatVaccinatorLabel(sess) : '';
 
     const staffList = await Pages.getStaffList();
-    let allStaff = [...(staffList || [])];
-    if (sess && !allStaff.some(u => u.name === sess.name)) {
-      allStaff.unshift({ name: sess.name, role: sess.role, username: sess.username });
+    let allStaff = [...(staffList || [])].filter(u => Pages.isEligibleVaccinator(u));
+    if (isSessVaccinator && !allStaff.some(u => u.name === sess.name)) {
+      allStaff.unshift({ name: sess.name, role: sess.role, profession: sess.profession, username: sess.username });
     }
     const staffMap = new Map();
     allStaff.forEach(s => {
-      const key = `${s.name} (${s.role})`;
+      const key = Pages.formatVaccinatorLabel(s);
       if (!staffMap.has(key)) staffMap.set(key, s);
     });
     const uniqueStaff = Array.from(staffMap.values());
@@ -2936,24 +3179,64 @@ Object.assign(window.Pages, {
                 </select>
               </div>
               ${(() => {
-                const isSchVisitor = !!(initVaccinator && !uniqueStaff.some(s => `${s.name} (${s.role})` === initVaccinator || s.name === initVaccinator));
+                const matchesStaff = (s, val) => {
+                  if (!s || !val) return false;
+                  const lbl = Pages.formatVaccinatorLabel(s);
+                  const legacyLbl = `${s.name} (${s.role})`;
+                  return lbl === val || legacyLbl === val || s.name === val;
+                };
+                const isSchVisitor = !!(initVaccinator && !uniqueStaff.some(s => matchesStaff(s, initVaccinator)));
                 let selectedSchOptionVal = '';
                 if (isSchVisitor) {
                   selectedSchOptionVal = '__visitor__';
                 } else if (initVaccinator) {
-                  const matched = uniqueStaff.find(s => `${s.name} (${s.role})` === initVaccinator || s.name === initVaccinator);
-                  selectedSchOptionVal = matched ? `${matched.name} (${matched.role})` : '';
-                } else if (sess) {
-                  selectedSchOptionVal = `${sess.name} (${sess.role})`;
+                  const matched = uniqueStaff.find(s => matchesStaff(s, initVaccinator));
+                  selectedSchOptionVal = matched ? Pages.formatVaccinatorLabel(matched) : '';
+                } else if (isSessVaccinator) {
+                  selectedSchOptionVal = Pages.formatVaccinatorLabel(sess);
                 }
 
                 return `
                   <div class="form-group" style="margin-bottom:0;">
-                    <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Assigned Vaccinator / Midwife *</label>
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:6px;flex-wrap:wrap;">
+                      <label style="font-weight:600;font-size:0.82rem;margin:0;">Assigned Vaccinator / Midwife *</label>
+                      ${sess && sess.role === 'Admin' ? `
+                        <button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 7px;border-radius:6px;color:#0e382c;border-color:#86efac;background:#f0fdf4;font-weight:700;" onclick="Pages.toggleQuickAdminProfessionPanel('sch')">
+                          <i class="ph-bold ph-user-gear"></i> Edit Role + Profession
+                        </button>
+                      ` : (sess ? `
+                        <span class="badge" style="background:#f1f5f9;color:#0e382c;border:1px solid #cbd5e1;font-size:0.68rem;font-weight:700;padding:2px 7px;" title="Your assigned profession (Read-Only)">
+                          <i class="ph-bold ph-identification-badge"></i> Profession: ${esc(sess.profession || sess.role)} (View Only)
+                        </span>
+                      ` : '')}
+                    </div>
+                    ${sess && sess.role === 'Admin' ? `
+                      <div id="sch-admin-prof-panel" style="display:${!isSessVaccinator ? 'block' : 'none'};background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+                        <div style="font-size:0.75rem;font-weight:700;color:#166534;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
+                          <i class="ph-bold ph-shield-check"></i> Admin Only: Edit Staff / Own Role + Profession
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                          <select id="sch-admin-target-user" class="form-control" style="height:34px;font-size:0.78rem;font-weight:600;padding:4px 8px;border-color:#86efac;" onchange="Pages.onQuickTargetUserChange('sch')">
+                            <option value="${esc(String(sess.id || sess._id))}" data-role="Admin" data-prof="${esc(sess.profession || 'Midwife')}">${esc(sess.name)} (Admin + ${esc(sess.profession || 'Midwife')}) — You</option>
+                          </select>
+                          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                            <select id="sch-admin-prof-select" class="form-control" style="flex:1;min-width:165px;height:34px;font-size:0.78rem;font-weight:600;padding:4px 8px;border-color:#86efac;">
+                              <option value="Admin:Midwife" ${(sess.profession || 'Midwife') === 'Midwife' ? 'selected' : ''}>Admin + Midwife (Vaccinator)</option>
+                              <option value="Admin:BHW" ${sess.profession === 'BHW' ? 'selected' : ''}>Admin + BHW (Vaccinator)</option>
+                              <option value="Midwife:">Midwife (Clinical Role)</option>
+                              <option value="BHW:">BHW (Community Role)</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-dark" style="background:#0e382c;border-color:#0e382c;font-size:0.75rem;padding:5px 12px;font-weight:700;white-space:nowrap;" onclick="Pages.saveQuickAdminProfession('sch')">
+                              <i class="ph-bold ph-check"></i> Save Role
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ` : ''}
                     <select class="form-control" id="sch-vaccinator-select" required onchange="Pages.onVaccinatorSelectChange('sch', this.value)">
                       <option value="">-- Choose Assigned Vaccinator / Staff --</option>
                       ${uniqueStaff.map(s => {
-                        const optVal = `${s.name} (${s.role})`;
+                        const optVal = Pages.formatVaccinatorLabel(s);
                         const isSel = (optVal === selectedSchOptionVal) ? 'selected' : '';
                         return `<option value="${esc(optVal)}" ${isSel}>${esc(optVal)}</option>`;
                       }).join('')}
@@ -3409,7 +3692,7 @@ Object.assign(window.Pages, {
         <div><span class="text-muted">Purok:</span> <strong>${esc(c.purok || c.address || '—')}</strong></div>
       </div>
       ${Imm.isOverdue(c) ? `<div class="alert alert-warning">⚠️ This child has overdue vaccines. Please advise the parent to visit the health center.</div>` : ''}
-      ${Pages._vaccineScheduleHtml(c)}
+      ${Pages._vaccineScheduleHtml(c, 'bhw-children', true)}
       <p class="text-muted mt-16" style="font-size:0.78rem;text-align:center;">Read-only view · To record vaccines, contact the Midwife</p>
     `, { size: 'lg' });
   },

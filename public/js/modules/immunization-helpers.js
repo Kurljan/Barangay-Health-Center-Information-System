@@ -30,25 +30,34 @@ const Imm = {
   completion(c) {
     if (!TOTAL_VACCINE_DOSES) return 0;
     const given = VACCINE_SCHEDULE.reduce((sum, v) =>
-      sum + (v.doses || []).filter(d => (c.vaccines || []).some(cv => Imm.isMatch(cv.vaccineId, v) && cv.dose === d.dose && (cv.status === 'Given' || !cv.status))).length, 0);
+      sum + (v.doses || []).filter(d => (c.vaccines || []).some(cv => Imm.isMatch(cv.vaccineId, v) && Number(cv.dose ?? cv.doseNumber) === Number(d.dose) && (cv.status === 'Given' || !cv.status))).length, 0);
     return Math.min(100, Math.round((given / TOTAL_VACCINE_DOSES) * 100));
   },
 
   scheduleRows(c) {
-    const dob = new Date(c.dob);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const dobIso = String(c.dob || '').split('T')[0].trim();
+    const dobUtc = /^\d{4}-\d{2}-\d{2}$/.test(dobIso) ? new Date(dobIso + 'T00:00:00Z') : new Date(c.dob);
+    const nowLocal = new Date();
+    const todayIso = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+    const todayUtc = new Date(todayIso + 'T00:00:00Z');
     const rows = [];
     VACCINE_SCHEDULE.forEach(v => {
       (v.doses || []).forEach(d => {
-        const due = new Date(dob.getTime() + (d.dayOffset || 0) * 86400000);
-        due.setHours(0, 0, 0, 0);
-        const entry = (c.vaccines || []).find(cv => Imm.isMatch(cv.vaccineId, v) && Number(cv.dose) === Number(d.dose));
-        const diffDays = Math.round((due - today) / 86400000);
+        const dueUtc = new Date(dobUtc.getTime() + (d.dayOffset || 0) * 86400000);
+        const dueIso = isNaN(dueUtc.getTime()) ? todayIso : dueUtc.toISOString().split('T')[0];
+        const entry = (c.vaccines || []).find(cv => Imm.isMatch(cv.vaccineId, v) && Number(cv.dose ?? cv.doseNumber) === Number(d.dose));
+        const diffDays = isNaN(dueUtc.getTime()) ? 0 : Math.round((dueUtc - todayUtc) / 86400000);
+        const schedDateRaw = entry ? String(entry.scheduledDate || entry.date || '').split('T')[0].trim() : '';
+        const isPastScheduled = !!(
+          entry &&
+          (entry.status === 'Overdue' ||
+            (entry.status === 'Scheduled' && /^\d{4}-\d{2}-\d{2}$/.test(schedDateRaw) && schedDateRaw < todayIso))
+        );
         let status = 'upcoming';
         if (entry && (entry.status === 'Given' || !entry.status)) status = 'given';
+        else if (isPastScheduled) status = 'overdue';
         else if (entry && entry.status === 'Scheduled') status = 'scheduled';
-        else if (due < today) status = 'overdue';
+        else if (dueIso < todayIso) status = 'overdue';
         else if (diffDays <= 14) status = 'due';
         rows.push({
           vaccineId: v.id || v._id,
@@ -61,9 +70,9 @@ const Imm = {
           dose: d.dose,
           doseLabel: d.label,
           recommendedAge: d.recommendedAge || d.label,
-          dueDate: due.toISOString().split('T')[0],
-          dateGiven: (entry && status === 'given') ? (entry.date || entry.dateGiven || null) : null,
-          dateScheduled: (entry && status === 'scheduled') ? (entry.date || entry.scheduledDate || null) : null,
+          dueDate: dueIso,
+          dateGiven: (entry && status === 'given') ? (entry.dateGiven || entry.date || null) : null,
+          dateScheduled: (entry && (status === 'scheduled' || isPastScheduled)) ? (entry.scheduledDate || entry.date || null) : null,
           scheduledTime: entry?.scheduledTime || '',
           venue: entry?.venue || '',
           lotNumber: entry?.lotNumber || '',
@@ -99,11 +108,18 @@ const Imm = {
     const givenCount = rows.filter(r => r.status === 'given').length;
     const totalCount = rows.length;
 
-    // Age calculation
+    // Age calculation at last FIC completion dose (so FIC achieved <1yr is not downgraded after turning 1)
     const dob = new Date(c.dob);
-    const now = new Date();
-    const ageDays = (now - dob) / 86400000;
+    const givenDates = rows
+      .filter(r => r.status === 'given' && r.dateGiven)
+      .map(r => new Date(r.dateGiven))
+      .filter(dt => !isNaN(dt.getTime()));
+    const refDate = (isCoreFIC && givenDates.length)
+      ? new Date(Math.max(...givenDates.map(dt => dt.getTime())))
+      : new Date();
+    const ageDays = (refDate - dob) / 86400000;
     const isUnder1Year = ageDays <= 365.25;
+    const hasOverdue = rows.some(r => r.status === 'overdue');
 
     let badge = 'Progress';
     let label = 'Immunization in Progress';
@@ -115,12 +131,12 @@ const Imm = {
         badge = 'CIC';
         label = 'Completely Immunized Child (CIC)';
       }
+    } else if (hasOverdue) {
+      badge = 'Overdue';
+      label = 'Has Overdue DOH Doses';
     } else if (givenCount === 0) {
       badge = 'Pending';
       label = 'No Doses Recorded Yet';
-    } else if (this.isOverdue(c)) {
-      badge = 'Overdue';
-      label = 'Has Overdue DOH Doses';
     }
 
     return {
@@ -146,7 +162,7 @@ const Imm = {
   nextDoseOptions(c) {
     const opts = [];
     VACCINE_SCHEDULE.forEach(v => (v.doses || []).forEach(d => {
-      const alreadyGiven = (c.vaccines || []).some(cv => Imm.isMatch(cv.vaccineId, v) && cv.dose === d.dose && (cv.status === 'Given' || !cv.status));
+      const alreadyGiven = (c.vaccines || []).some(cv => Imm.isMatch(cv.vaccineId, v) && Number(cv.dose ?? cv.doseNumber) === Number(d.dose) && (cv.status === 'Given' || !cv.status));
       if (!alreadyGiven) {
         opts.push({
           vaccineId: v.id || v._id,
