@@ -4,11 +4,11 @@ const mongoose = require('mongoose');
 // ── 3NF Prenatal Patient Schema (patient-level attributes only) ──
 
 const prenatalSchema = new mongoose.Schema({
-  familySerialNo:           { type: String, default: '' },
+  familySerialNo:           { type: String, default: '', trim: true, maxlength: 30 },
   dateOfRegistration:       { type: String, default: '' },
-  firstName:                { type: String, required: true, trim: true },
-  middleInitial:            { type: String, default: 'N/A', trim: true },  // "N/A" if none
-  lastName:                 { type: String, required: true, trim: true },
+  firstName:                { type: String, required: true, trim: true, maxlength: 50 },
+  middleInitial:            { type: String, default: 'N/A', trim: true, maxlength: 50 },  // "N/A" if none
+  lastName:                 { type: String, required: true, trim: true, maxlength: 50 },
   contact:                  { type: String, default: '' },
   purokId:                  { type: mongoose.Schema.Types.ObjectId, ref: 'Purok', default: null },
   socioEconomicStatus:      { type: String, enum: ['NHTS', 'Non-NHTS', ''], default: '' },
