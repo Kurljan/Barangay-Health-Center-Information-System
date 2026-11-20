@@ -1743,7 +1743,7 @@ Object.assign(window.Pages, {
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Family Serial No. (FSN)</label>
-              <input type="text" class="maternal-input" id="ap-family-no" placeholder="e.g., FSN-2026-001">
+              <input type="text" class="maternal-input" id="ap-family-no" maxlength="30" placeholder="e.g., FSN-2026-001">
             </div>
           </div>
         </div>
@@ -1761,7 +1761,7 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" style="margin:0;">First Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ap-fname" required placeholder="e.g., Maria" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+              <input type="text" class="maternal-input" id="ap-fname" maxlength="50" required placeholder="e.g., Maria" oninput="this.value=this.value.replace(/[0-9]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper" style="justify-content:space-between;">
@@ -1770,19 +1770,19 @@ Object.assign(window.Pages, {
                   <input type="checkbox" id="ap-mi-na" onchange="Pages.toggleMiddleInitialNA(this, 'ap-mi')"> N/A
                 </label>
               </div>
-              <input type="text" class="maternal-input" id="ap-mi" placeholder="e.g., Santos" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+              <input type="text" class="maternal-input" id="ap-mi" maxlength="50" placeholder="e.g., Santos" oninput="this.value=this.value.replace(/[0-9]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" style="margin:0;">Last Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ap-lname" required placeholder="e.g., Dela Cruz" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+              <input type="text" class="maternal-input" id="ap-lname" maxlength="50" required placeholder="e.g., Dela Cruz" oninput="this.value=this.value.replace(/[0-9]/g,'')">
             </div>
           </div>
 
           <div class="form-group" style="margin-bottom:0;">
             <label class="maternal-label">Address / Purok <span class="req">*</span></label>
-            <input type="text" class="maternal-input" id="ap-address" required placeholder="e.g., Purok 1, Purok 2, Sitio Proper">
+            <input type="text" class="maternal-input" id="ap-address" maxlength="120" required placeholder="e.g., Purok 1, Purok 2, Sitio Proper">
           </div>
         </div>
 
@@ -2491,7 +2491,7 @@ Object.assign(window.Pages, {
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="maternal-label">Family Serial No. (FSN)</label>
-                <input type="text" class="maternal-input" id="ep-family-no" value="${esc(p.familySerialNo || '')}" placeholder="e.g., FSN-2026-001">
+                <input type="text" class="maternal-input" id="ep-family-no" maxlength="30" value="${esc(p.familySerialNo || '')}" placeholder="e.g., FSN-2026-001">
               </div>
             </div>
           </div>
@@ -2509,7 +2509,7 @@ Object.assign(window.Pages, {
                 <div class="maternal-label-wrapper">
                   <label class="maternal-label" style="margin:0;">First Name <span class="req">*</span></label>
                 </div>
-                <input type="text" class="maternal-input" id="ep-fname" value="${esc(p.firstName || p.name || '')}" required placeholder="e.g., Maria" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+                <input type="text" class="maternal-input" id="ep-fname" maxlength="50" value="${esc(p.firstName || p.name || '')}" required placeholder="e.g., Maria" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <div class="maternal-label-wrapper" style="justify-content:space-between;">
@@ -2518,18 +2518,18 @@ Object.assign(window.Pages, {
                     <input type="checkbox" id="ep-mi-na" ${isMiNA ? 'checked' : ''} onchange="Pages.toggleMiddleInitialNA(this, 'ep-mi')"> N/A
                   </label>
                 </div>
-                <input type="text" class="maternal-input" id="ep-mi" value="${esc(isMiNA ? 'N/A' : p.middleInitial || '')}" ${isMiNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g., Santos" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+                <input type="text" class="maternal-input" id="ep-mi" maxlength="50" value="${esc(isMiNA ? 'N/A' : p.middleInitial || '')}" ${isMiNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g., Santos" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <div class="maternal-label-wrapper">
                   <label class="maternal-label" style="margin:0;">Last Name <span class="req">*</span></label>
                 </div>
-                <input type="text" class="maternal-input" id="ep-lname" value="${esc(p.lastName || '')}" required placeholder="e.g., Dela Cruz" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+                <input type="text" class="maternal-input" id="ep-lname" maxlength="50" value="${esc(p.lastName || '')}" required placeholder="e.g., Dela Cruz" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="maternal-label">Address / Purok <span class="req">*</span></label>
-              <input type="text" class="maternal-input" id="ep-address" value="${esc(p.address || '')}" required placeholder="e.g., Purok 1, Purok 2">
+              <input type="text" class="maternal-input" id="ep-address" maxlength="120" value="${esc(p.address || '')}" required placeholder="e.g., Purok 1, Purok 2">
             </div>
           </div>
 
