@@ -445,11 +445,14 @@ const Auth = {
           username: u.username,
           email: u.email || '',
           role: u.role,
+          profession: u.profession !== undefined ? u.profession : (data.user?.profession || ''),
+          permissions: u.permissions || data.user?.permissions || null,
           contact: u.contact || '',
           status: u.status,
-          profilePhoto: u.profilePhoto || null,
+          profilePhoto: u.profilePhotoUrl || u.profilePhoto || null,
+          profilePhotoUrl: u.profilePhotoUrl || u.profilePhoto || null,
         };
-        const roleChanged = data.user && data.user.role !== freshUser.role;
+        const roleChanged = data.user && (data.user.role !== freshUser.role || data.user.profession !== freshUser.profession);
         data.user = freshUser;
         sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
         if (roleChanged && window.Router && window.Router.resolve) {
@@ -1145,7 +1148,7 @@ const Auth = {
               <label for="fp-conf-pw">Confirm New Password</label>
               <div style="position: relative;">
                 <input type="password" id="fp-conf-pw" class="form-control" placeholder="Confirm new password" minlength="6" required style="padding-right: 40px;">
-                <button type="button" onclick="const p = document.getElementById('fp-conf-pw'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye', 'ph-eye-slash'); } else { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
+                <button type="button" onclick="const p = document.getElementById('fp-conf-pw'); const i = this.querySelector('i'); if (p.type === 'password') { p.type = 'text'; i.classList.replace('ph-eye-slash', 'ph-eye'); } else { p.type = 'password'; i.classList.replace('ph-eye', 'ph-eye-slash'); }" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; color: var(--gray-500); cursor: pointer; display: flex;" aria-label="Toggle password visibility">
                   <i class="ph-bold ph-eye-slash" style="font-size: 1.1rem;"></i>
                 </button>
               </div>

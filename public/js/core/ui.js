@@ -358,23 +358,50 @@ const UI = {
       return;
     }
 
-    const canReadMed = window.Permissions ? Permissions.has('canReadMedical') : true;
+    const session = Auth.getSession();
+    const role = (session && session.role) || 'Admin';
+    const canReadMed = window.Permissions ? Permissions.has('canReadMedical', session) : true;
+    const canWriteMed = window.Permissions ? Permissions.has('canWriteMedical', session) : (role !== 'BHW');
     const users = State.cache.users || [];
     const prenatal = canReadMed ? (State.cache.prenatal || []) : [];
     const children = canReadMed ? (State.cache.children || []) : [];
+    const logs = role === 'Admin' ? (State.cache.logs || []) : [];
 
-    const matchedUsers = users.filter(u => (u.name || '').toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q)).slice(0, 3);
-    const matchedPrenatal = prenatal.filter(p => (p.name || '').toLowerCase().includes(q) || (p.address || '').toLowerCase().includes(q)).slice(0, 3);
-    const matchedChildren = children.filter(c => (c.name || '').toLowerCase().includes(q) || (c.motherName || '').toLowerCase().includes(q)).slice(0, 3);
+    const matchedUsers = role === 'Admin'
+      ? users.filter(u =>
+          (u.name || '').toLowerCase().includes(q) ||
+          (u.username || '').toLowerCase().includes(q) ||
+          (u.email || '').toLowerCase().includes(q) ||
+          (u.role || '').toLowerCase().includes(q) ||
+          (u.profession || '').toLowerCase().includes(q)
+        ).slice(0, 4)
+      : [];
+    const matchedPrenatal = prenatal.filter(p =>
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.address || '').toLowerCase().includes(q) ||
+      (p.purok || '').toLowerCase().includes(q) ||
+      (p.familySerialNo || '').toLowerCase().includes(q)
+    ).slice(0, 4);
+    const matchedChildren = children.filter(c =>
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.motherName || '').toLowerCase().includes(q) ||
+      (c.purok || '').toLowerCase().includes(q) ||
+      (c.address || '').toLowerCase().includes(q)
+    ).slice(0, 4);
+    const matchedLogs = logs.filter(l =>
+      (l.action || '').toLowerCase().includes(q) ||
+      (l.target || '').toLowerCase().includes(q) ||
+      (l.details || '').toLowerCase().includes(q) ||
+      (l.username || '').toLowerCase().includes(q)
+    ).slice(0, 3);
 
-    const hasResults = matchedUsers.length || matchedPrenatal.length || matchedChildren.length;
+    const hasResults = matchedUsers.length || matchedPrenatal.length || matchedChildren.length || matchedLogs.length;
     if (!hasResults) {
-      dropdown.innerHTML = '<div style="padding:14px; text-align:center; color:#94a3b8; font-size:0.8rem;">No matching tasks, patients, or staff found</div>';
+      dropdown.innerHTML = '<div style="padding:14px; text-align:center; color:#94a3b8; font-size:0.8rem;">No matching records, patients, or staff found</div>';
       dropdown.style.display = 'block';
       return;
     }
 
-    const role = (Auth.getSession()?.role) || 'Admin';
     const prenatalRoute = role === 'Midwife' ? 'midwife-prenatal' : (role === 'BHW' ? 'bhw-prenatal' : 'admin-prenatal');
     const childRoute = role === 'Midwife' ? 'midwife-immunization' : (role === 'BHW' ? 'bhw-children' : 'admin-immunization');
 
@@ -382,21 +409,23 @@ const UI = {
     if (matchedUsers.length && role === 'Admin') {
       html += '<div style="font-size:0.68rem; font-weight:700; color:#9ca3af; padding:8px 12px 4px; text-transform:uppercase;">Staff & Users</div>';
       matchedUsers.forEach(u => {
-        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="UI.closeSearchDropdown(); Pages.showEditUserModal('${u.id || u._id}')">
-          <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(u.name)}</div><div style="font-size:0.7rem; color:#6b7280;">@${esc(u.username)} · ${u.role}</div></div>
-          <span class="donezo-pill-badge" style="font-size:0.62rem;">${u.role}</span>
+        const uid = String(u.id || u._id || '');
+        const roleLabel = u.role === 'Admin' && u.profession ? `${u.role} • ${u.profession}` : u.role;
+        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="UI.closeSearchDropdown(); State.users.search='${esc(u.username || u.name)}'; Router.navigate('admin-users'); setTimeout(() => Pages.showEditUserModal && Pages.showEditUserModal('${uid}'), 400);">
+          <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(u.name)}</div><div style="font-size:0.7rem; color:#6b7280;">@${esc(u.username)} · ${esc(roleLabel)}</div></div>
+          <span class="donezo-pill-badge" style="font-size:0.62rem;">${esc(u.role)}</span>
         </div>`;
       });
     }
     if (matchedPrenatal.length) {
       html += '<div style="font-size:0.68rem; font-weight:700; color:#9ca3af; padding:8px 12px 4px; text-transform:uppercase;">Prenatal Patients</div>';
       matchedPrenatal.forEach(p => {
-        const pid = p.id || p._id;
-        const onPrenatalClick = role === 'BHW'
+        const pid = String(p.id || p._id || '');
+        const onPrenatalClick = !canWriteMed
           ? `UI.closeSearchDropdown(); Router.navigate('${prenatalRoute}');`
           : `UI.closeSearchDropdown(); Router.navigate('${prenatalRoute}'); setTimeout(() => Pages.showPrenatalDetail && Pages.showPrenatalDetail('${pid}', '${prenatalRoute}'), 350);`;
         html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="${onPrenatalClick}">
-          <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(p.name)}</div><div style="font-size:0.7rem; color:#6b7280;">${esc(p.address || 'Barangay Center')}</div></div>
+          <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(p.name)}</div><div style="font-size:0.7rem; color:#6b7280;">${esc(p.purok || p.address || 'Barangay Center')}</div></div>
           <span style="font-size:0.65rem; color:#0e382c; font-weight:600;">Patient</span>
         </div>`;
       });
@@ -404,13 +433,22 @@ const UI = {
     if (matchedChildren.length) {
       html += '<div style="font-size:0.68rem; font-weight:700; color:#9ca3af; padding:8px 12px 4px; text-transform:uppercase;">Children & Immunization</div>';
       matchedChildren.forEach(c => {
-        const cid = c.id || c._id;
-        const onChildClick = role === 'BHW'
+        const cid = String(c.id || c._id || '');
+        const onChildClick = !canWriteMed
           ? `UI.closeSearchDropdown(); Router.navigate('${childRoute}'); setTimeout(() => Pages.bhwViewSchedule && Pages.bhwViewSchedule('${cid}'), 350);`
           : `UI.closeSearchDropdown(); Router.navigate('${childRoute}'); setTimeout(() => Pages.showChildDetail && Pages.showChildDetail('${cid}', '${childRoute}'), 350);`;
         html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="${onChildClick}">
           <div><div style="font-weight:600; font-size:0.82rem; color:#111827;">${esc(c.name)}</div><div style="font-size:0.7rem; color:#6b7280;">Mother: ${esc(c.motherName || '—')}</div></div>
           <span style="font-size:0.65rem; color:#10b981; font-weight:600;">Immunization</span>
+        </div>`;
+      });
+    }
+    if (matchedLogs.length && role === 'Admin') {
+      html += '<div style="font-size:0.68rem; font-weight:700; color:#9ca3af; padding:8px 12px 4px; text-transform:uppercase;">Audit Events</div>';
+      matchedLogs.forEach(l => {
+        html += `<div style="padding:8px 12px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-radius:8px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="UI.closeSearchDropdown(); Router.navigate('admin-audit');">
+          <div style="min-width:0;overflow:hidden;"><div style="font-weight:600; font-size:0.8rem; color:#111827; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(l.action || 'Event')}: ${esc(l.target || l.details || '')}</div><div style="font-size:0.7rem; color:#6b7280;">By @${esc(l.username || 'system')}</div></div>
+          <span style="font-size:0.65rem; color:#d97706; font-weight:600; flex-shrink:0;">Audit</span>
         </div>`;
       });
     }
@@ -626,7 +664,8 @@ const UI = {
 
         <div style="display:flex; flex-direction:column; gap:22px;">
 
-          <!-- 1. DIRECT CLINICAL ACTIONS -->
+          <!-- 1. DIRECT CLINICAL ACTIONS (Only for clinical write staff: Midwife & Admin-Midwife) -->
+          ${(window.Permissions ? Permissions.has('canWriteMedical', session) : (session?.role === 'Midwife')) ? `
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
               <div style="font-size:0.90rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
@@ -733,6 +772,7 @@ const UI = {
               </div>
             </div>
           </div>
+          ` : ''}
 
           <!-- 2. MAIN ADMINISTRATOR HELP CONTACT -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:18px;">
@@ -888,7 +928,7 @@ const UI = {
 
     const isDash = current === 'admin-dashboard' || current === 'midwife-dashboard' || current === 'bhw-dashboard';
     const isPrenatal = current.includes('prenatal');
-    const isImm = current.includes('immunization');
+    const isImm = current.includes('immunization') || current === 'bhw-children';
     const isScheduler = current.includes('scheduler');
     const isReports = current.includes('reports');
     const isUsers = current.includes('users');
@@ -969,7 +1009,209 @@ const UI = {
       </div>
     `;
 
+    this.renderMobileAppShell(session, {
+      current,
+      isDash,
+      isPrenatal,
+      isImm,
+      isReports,
+      isUsers,
+      isSettings,
+      isAudit,
+      isMyLog,
+      isProfile,
+      canReadMed,
+      canManageSys,
+      prenatalCount,
+      overdueCount
+    });
+
     if (window.lucide) lucide.createIcons();
+  },
+
+  navigateToHome() {
+    const sess = window.Auth ? Auth.getSession() : null;
+    if (!sess) return;
+    const route = sess.role === 'Midwife' ? 'midwife-dashboard' : (sess.role === 'BHW' ? 'bhw-dashboard' : 'admin-dashboard');
+    Router.navigate(route);
+    this.closeSidebar();
+  },
+
+  navigateToProfile() {
+    const sess = window.Auth ? Auth.getSession() : null;
+    if (!sess) return;
+    const route = sess.role === 'Midwife' ? 'midwife-profile' : (sess.role === 'BHW' ? 'bhw-profile' : 'admin-profile');
+    Router.navigate(route);
+    this.closeSidebar();
+  },
+
+  renderMobileAppShell(session, flags = {}) {
+    const { role, name, profilePhoto } = session || {};
+    const {
+      current = '',
+      isDash,
+      isPrenatal,
+      isImm,
+      isReports,
+      isUsers,
+      isSettings,
+      isAudit,
+      isMyLog,
+      isProfile,
+      canReadMed,
+      canManageSys,
+      prenatalCount,
+      overdueCount
+    } = flags;
+
+    // 1. Update mobile top bar title, subtitle & avatar
+    const titleEl = document.getElementById('mobile-topbar-title');
+    const subEl = document.getElementById('mobile-topbar-sub');
+    const mobAvatarEl = document.getElementById('mobile-topbar-avatar');
+    const netDotEl = document.getElementById('mobile-net-dot');
+
+    const routeLabels = {
+      'admin-dashboard': 'Dashboard',
+      'midwife-dashboard': 'Dashboard',
+      'bhw-dashboard': 'Dashboard',
+      'admin-prenatal': 'Prenatal Care',
+      'midwife-prenatal': 'Prenatal Care',
+      'bhw-prenatal': 'Prenatal Care',
+      'admin-immunization': 'Immunization',
+      'midwife-immunization': 'Immunization',
+      'bhw-children': 'Immunization',
+      'admin-scheduler': 'Vaccine Scheduler',
+      'midwife-scheduler': 'Vaccine Scheduler',
+      'admin-reports': 'Health Reports',
+      'midwife-reports': 'Health Reports',
+      'admin-users': 'Health Staff',
+      'admin-settings': 'System Settings',
+      'admin-audit': 'Audit Logs',
+      'admin-my-log': 'My Activity Log',
+      'midwife-my-log': 'My Activity Log',
+      'bhw-my-log': 'My Activity Log',
+      'admin-profile': 'My Profile',
+      'midwife-profile': 'My Profile',
+      'bhw-profile': 'My Profile',
+      'admin-archives': 'Archives',
+      'midwife-archives': 'Archives'
+    };
+
+    if (titleEl) {
+      titleEl.textContent = routeLabels[current] || 'BHIS Health';
+    }
+    if (subEl) {
+      const effProf = window.Permissions ? Permissions.effectiveProfession(session) : '';
+      subEl.textContent = (role === 'Admin' && effProf) ? `Admin • ${effProf}` : `${role || 'Staff'} Portal`;
+    }
+    if (mobAvatarEl) {
+      if (profilePhoto) {
+        mobAvatarEl.style.backgroundImage = `url('${profilePhoto}')`;
+        mobAvatarEl.style.backgroundSize = 'cover';
+        mobAvatarEl.style.backgroundPosition = 'center';
+        mobAvatarEl.textContent = '';
+      } else {
+        mobAvatarEl.style.backgroundImage = '';
+        mobAvatarEl.textContent = (name || 'U').charAt(0).toUpperCase();
+      }
+      mobAvatarEl.classList.toggle('active', Boolean(isProfile));
+    }
+    if (netDotEl) {
+      const online = navigator.onLine;
+      netDotEl.style.background = online ? '#22c55e' : '#f59e0b';
+      netDotEl.title = online ? 'Online' : 'Field Mode (Offline)';
+    }
+
+    // 2. Render Mobile Bottom Navigation Tabs (5 ergonomic tabs)
+    const bottomNav = document.getElementById('mobile-bottom-nav');
+    if (!bottomNav) return;
+
+    const dashRoute = role === 'Midwife' ? 'midwife-dashboard' : (role === 'BHW' ? 'bhw-dashboard' : 'admin-dashboard');
+    const prenatalRoute = role === 'Midwife' ? 'midwife-prenatal' : (role === 'BHW' ? 'bhw-prenatal' : 'admin-prenatal');
+    const immRoute = role === 'Midwife' ? 'midwife-immunization' : (role === 'BHW' ? 'bhw-children' : 'admin-immunization');
+    const reportsRoute = role === 'Midwife' ? 'midwife-reports' : 'admin-reports';
+    const myLogRoute = role === 'Midwife' ? 'midwife-my-log' : (role === 'BHW' ? 'bhw-my-log' : 'admin-my-log');
+    const profileRoute = role === 'Midwife' ? 'midwife-profile' : (role === 'BHW' ? 'bhw-profile' : 'admin-profile');
+
+    let tabsHtml = `
+      <button type="button" class="mobile-nav-tab ${isDash ? 'active' : ''}" onclick="Router.navigate('${dashRoute}');UI.closeSidebar()">
+        <div class="mobile-nav-icon-wrap">
+          <i class="${isDash ? 'ph-fill' : 'ph-bold'} ph-squares-four"></i>
+        </div>
+        <span>Home</span>
+      </button>
+    `;
+
+    if (canReadMed) {
+      tabsHtml += `
+        <button type="button" class="mobile-nav-tab ${isPrenatal ? 'active' : ''}" onclick="Router.navigate('${prenatalRoute}');UI.closeSidebar()">
+          <div class="mobile-nav-icon-wrap">
+            <i class="${isPrenatal ? 'ph-fill' : 'ph-bold'} ph-heartbeat"></i>
+            ${prenatalCount ? `<span class="mobile-nav-badge">${prenatalCount}</span>` : ''}
+          </div>
+          <span>Prenatal</span>
+        </button>
+        <button type="button" class="mobile-nav-tab ${isImm ? 'active' : ''}" onclick="Router.navigate('${immRoute}');UI.closeSidebar()">
+          <div class="mobile-nav-icon-wrap">
+            <i class="${isImm ? 'ph-fill' : 'ph-bold'} ph-syringe"></i>
+            ${overdueCount ? `<span class="mobile-nav-badge badge-alert">${overdueCount}</span>` : ''}
+          </div>
+          <span>Vaccines</span>
+        </button>
+      `;
+      if (role !== 'BHW') {
+        tabsHtml += `
+          <button type="button" class="mobile-nav-tab ${isReports ? 'active' : ''}" onclick="Router.navigate('${reportsRoute}');UI.closeSidebar()">
+            <div class="mobile-nav-icon-wrap">
+              <i class="${isReports ? 'ph-fill' : 'ph-bold'} ph-files"></i>
+            </div>
+            <span>Reports</span>
+          </button>
+        `;
+      } else {
+        tabsHtml += `
+          <button type="button" class="mobile-nav-tab ${isMyLog ? 'active' : ''}" onclick="Router.navigate('${myLogRoute}');UI.closeSidebar()">
+            <div class="mobile-nav-icon-wrap">
+              <i class="${isMyLog ? 'ph-fill' : 'ph-bold'} ph-clock-counter-clockwise"></i>
+            </div>
+            <span>Activity</span>
+          </button>
+        `;
+      }
+    } else if (canManageSys) {
+      tabsHtml += `
+        <button type="button" class="mobile-nav-tab ${isUsers ? 'active' : ''}" onclick="Router.navigate('admin-users');UI.closeSidebar()">
+          <div class="mobile-nav-icon-wrap">
+            <i class="${isUsers ? 'ph-fill' : 'ph-bold'} ph-users"></i>
+          </div>
+          <span>Staff</span>
+        </button>
+        <button type="button" class="mobile-nav-tab ${isSettings ? 'active' : ''}" onclick="Router.navigate('admin-settings');UI.closeSidebar()">
+          <div class="mobile-nav-icon-wrap">
+            <i class="${isSettings ? 'ph-fill' : 'ph-bold'} ph-gear"></i>
+          </div>
+          <span>Settings</span>
+        </button>
+        <button type="button" class="mobile-nav-tab ${isAudit ? 'active' : ''}" onclick="Router.navigate('admin-audit');UI.closeSidebar()">
+          <div class="mobile-nav-icon-wrap">
+            <i class="${isAudit ? 'ph-fill' : 'ph-bold'} ph-shield-check"></i>
+          </div>
+          <span>Audit</span>
+        </button>
+      `;
+    }
+
+    const isMoreActive = (canReadMed && (isUsers || isSettings || isAudit || (role !== 'BHW' && isMyLog) || isProfile)) || (!canReadMed && (isMyLog || isProfile));
+    tabsHtml += `
+      <button type="button" class="mobile-nav-tab ${isMoreActive ? 'active' : ''}" onclick="UI.toggleSidebar()">
+        <div class="mobile-nav-icon-wrap">
+          <i class="ph-bold ph-dots-three-circle"></i>
+        </div>
+        <span>Menu</span>
+      </button>
+    `;
+
+    bottomNav.innerHTML = tabsHtml;
   },
 
   toggleSidebar() {
@@ -1006,16 +1248,32 @@ const UI = {
 
   updateSidebarAvatar(photoSrc) {
     const avatarEl = document.getElementById('sidebar-avatar');
-    if (!avatarEl) return;
+    const mobAvatarEl = document.getElementById('mobile-topbar-avatar');
     const sess = Auth.getSession();
-    if (photoSrc) {
-      avatarEl.style.backgroundImage = `url('${photoSrc}')`;
-      avatarEl.style.backgroundSize = 'cover';
-      avatarEl.style.backgroundPosition = 'center';
-      avatarEl.textContent = '';
-    } else {
-      avatarEl.style.backgroundImage = '';
-      avatarEl.textContent = sess ? sess.name.charAt(0).toUpperCase() : '?';
+    const initial = sess && sess.name ? sess.name.charAt(0).toUpperCase() : '?';
+
+    if (avatarEl) {
+      if (photoSrc) {
+        avatarEl.style.backgroundImage = `url('${photoSrc}')`;
+        avatarEl.style.backgroundSize = 'cover';
+        avatarEl.style.backgroundPosition = 'center';
+        avatarEl.textContent = '';
+      } else {
+        avatarEl.style.backgroundImage = '';
+        avatarEl.textContent = initial;
+      }
+    }
+
+    if (mobAvatarEl) {
+      if (photoSrc) {
+        mobAvatarEl.style.backgroundImage = `url('${photoSrc}')`;
+        mobAvatarEl.style.backgroundSize = 'cover';
+        mobAvatarEl.style.backgroundPosition = 'center';
+        mobAvatarEl.textContent = '';
+      } else {
+        mobAvatarEl.style.backgroundImage = '';
+        mobAvatarEl.textContent = initial;
+      }
     }
   },
 };
