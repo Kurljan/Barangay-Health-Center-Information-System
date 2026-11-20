@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema({
   lastLogin:          { type: Date, default: null },
   lastActive:         { type: Date, default: null },
   isOnline:           { type: Boolean, default: false },
-  profilePhoto:       { type: String, default: null },  // base64 data URL or null
+  profilePhotoUrl:    { type: String, default: null },  // file path/URL or null
   mustChangePassword: { type: Boolean, default: false }, // force change on next login
   isFirstLogin:       { type: Boolean, default: false },
   isOtpVerified:      { type: Boolean, default: false },
@@ -29,6 +29,28 @@ const userSchema = new mongoose.Schema({
   googleId:           { type: String, default: null },
   googleEmail:        { type: String, default: null, trim: true, lowercase: true },
 }, { timestamps: true });
+
+// Backward-compatible virtual alias for profilePhoto -> profilePhotoUrl
+userSchema.virtual('profilePhoto')
+  .get(function () {
+    return this.profilePhotoUrl || null;
+  })
+  .set(function (val) {
+    this.profilePhotoUrl = val || null;
+  });
+
+// Ensure pendingProfession always has the full 5-field structure
+userSchema.pre('validate', function (next) {
+  const pp = this.pendingProfession || {};
+  this.pendingProfession = {
+    profession:  pp.profession || '',
+    codeHash:    pp.codeHash || '',
+    requestedBy: pp.requestedBy || '',
+    requestedAt: pp.requestedAt || null,
+    expiresAt:   pp.expiresAt || null,
+  };
+  next();
+});
 
 // Hash password before saving
 userSchema.pre('save', async function (next) {
@@ -42,12 +64,17 @@ userSchema.methods.comparePassword = function (plain) {
   return bcrypt.compare(plain, this.passwordHash);
 };
 
-// Strip passwordHash from JSON responses
+// Strip passwordHash from JSON responses and keep profilePhoto compatibility
 userSchema.methods.toJSON = function () {
-  const obj = this.toObject();
+  const obj = this.toObject({ virtuals: true });
   delete obj.passwordHash;
+  if (obj.profilePhoto === undefined) {
+    obj.profilePhoto = obj.profilePhotoUrl || null;
+  }
   return obj;
 };
+
+userSchema.set('toObject', { virtuals: true });
 
 const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
 userSchema.plugin(timestampConcurrencyPlugin);

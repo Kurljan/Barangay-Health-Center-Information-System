@@ -1,64 +1,86 @@
 'use strict';
 const mongoose = require('mongoose');
 
-const vaccineGivenSchema = new mongoose.Schema({
-  vaccineId:      { type: String, required: true },  // e.g. 'bcg', 'hepb', 'pentavalent', or ObjectId
-  vaccineRef:     { type: mongoose.Schema.Types.ObjectId, ref: 'Vaccine', default: null },
-  dose:           { type: Number, required: true },   // 1, 2, 3...
-  date:           { type: String, default: '' },   // ISO date given or scheduled
-  status:         { type: String, enum: ['Scheduled', 'Given'], default: 'Given' },
-  givenBy:        { type: String, default: '' },      // Vaccinator name / role
-  administeredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-  lotNumber: { type: String, default: '' },      // Vaccine vial lot/batch number
-  site:          { type: String, default: '' },      // Injection or administration site
-  remarks:       { type: String, default: '' },      // Clinical notes / AEFI observations
-  scheduledTime: { type: String, default: '' },      // Time or session (e.g., Morning 8:00 AM - 11:30 AM)
-  venue:         { type: String, default: '' },      // Vaccination clinic / site (e.g., Barangay Health Center)
-}, { _id: true });
-
 const childSchema = new mongoose.Schema({
-  name:        { type: String, default: '', trim: true },
-  firstName:   { type: String, trim: true, default: '' },
+  firstName:   { type: String, required: true, trim: true },
   middleName:  { type: String, trim: true, default: '' },
-  lastName:    { type: String, trim: true, default: '' },
+  lastName:    { type: String, required: true, trim: true },
   suffix:      { type: String, trim: true, default: '' },
   dob:         { type: String, required: true },    // Date of birth (ISO date string)
   sex:         { type: String, required: true, enum: ['Male', 'Female'] },
-  motherName:  { type: String, required: true, trim: true },
   motherId:    { type: mongoose.Schema.Types.ObjectId, ref: 'PrenatalPatient', default: null },
-  address:     { type: String, default: '' },
-  purok:       { type: String, default: '' },
   purokId:     { type: mongoose.Schema.Types.ObjectId, ref: 'Purok', default: null },
   contact:     { type: String, default: '' },
-  vaccines:    [vaccineGivenSchema],               // Array of doses actually given
-  createdBy:   { type: String, default: '' },
-  createdById: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   archived:    { type: Boolean, default: false },
+  createdById: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 
-// Pre-validate hook to ensure name field is always synchronized
+function computeChildFullName(doc) {
+  if (doc.firstName || doc.lastName) {
+    const parts = [doc.firstName, doc.middleName, doc.lastName, doc.suffix].filter(Boolean);
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+  return doc._legacyName || '';
+}
+
 childSchema.pre('validate', function(next) {
-  if (this.firstName || this.lastName) {
-    const parts = [this.firstName, this.middleName, this.lastName, this.suffix].filter(Boolean);
-    this.name = parts.join(' ').replace(/\s+/g, ' ').trim();
+  if (!this.firstName && !this.lastName && this._legacyName) {
+    const parts = String(this._legacyName).trim().split(/\s+/);
+    this.firstName = parts[0] || '';
+    this.lastName = parts.length > 1 ? parts.slice(1).join(' ') : parts[0];
+  }
+  if (this.archived === undefined || this.archived === null) {
+    this.archived = false;
+  }
+  if (this.dob) {
+    const cleanDob = String(this.dob).split('T')[0].trim();
+    const year = Number(cleanDob.slice(0, 4));
+    const currentYear = new Date().getFullYear();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDob) || isNaN(year) || year < currentYear - 18) {
+      return next(new Error(`Unrealistic Date of Birth "${this.dob}". Child DOB must be within the last 18 years.`));
+    }
   }
   next();
 });
 
-// Virtual for full name
+// Derived virtuals for name, fullName, and motherName (3NF: not duplicated in storage)
+childSchema.virtual('name')
+  .get(function() {
+    return computeChildFullName(this);
+  })
+  .set(function(val) {
+    this._legacyName = val;
+  });
+
 childSchema.virtual('fullName').get(function() {
-  if (this.firstName || this.lastName) {
-    const parts = [this.firstName, this.middleName, this.lastName, this.suffix].filter(Boolean);
-    return parts.join(' ').replace(/\s+/g, ' ').trim();
-  }
-  return this.name || '';
+  return computeChildFullName(this);
 });
+
+childSchema.virtual('motherName')
+  .get(function() {
+    if (this.motherId && typeof this.motherId === 'object') {
+      if (this.motherId.name) return this.motherId.name;
+      if (this.motherId.firstName || this.motherId.lastName) {
+        const rawMi = (this.motherId.middleInitial || '').trim();
+        const mi = rawMi && rawMi !== 'N/A'
+          ? (rawMi.length === 1 ? ` ${rawMi}.` : ` ${rawMi}`)
+          : '';
+        return `${this.motherId.firstName || ''}${mi} ${this.motherId.lastName || ''}`.trim();
+      }
+    }
+    return this._motherName || '';
+  })
+  .set(function(val) {
+    this._motherName = val;
+  });
 
 childSchema.set('toJSON', { virtuals: true });
 childSchema.set('toObject', { virtuals: true });
 
 childSchema.index({ archived: 1, createdAt: -1 });
-childSchema.index({ name: 1 });
+childSchema.index({ lastName: 1, firstName: 1 });
+childSchema.index({ motherId: 1 });
+childSchema.index({ purokId: 1 });
 
 const { timestampConcurrencyPlugin } = require('../utils/timestampConcurrency');
 childSchema.plugin(timestampConcurrencyPlugin);
