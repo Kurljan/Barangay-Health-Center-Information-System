@@ -5,11 +5,17 @@ const { protectRoute, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Allow any authenticated staff (Admin, Midwife, BHW) to get active personnel list for vaccinator/provider dropdowns
+// Allow any authenticated staff (Admin, Midwife, BHW) to get active clinical personnel list for vaccinator/provider dropdowns
 router.get('/staff', protectRoute, async (req, res, next) => {
   try {
     const User = require('../models/User');
-    const staff = await User.find({ status: 'Active' })
+    const staff = await User.find({
+      status: 'Active',
+      $or: [
+        { role: { $in: ['Midwife', 'BHW'] } },
+        { role: 'Admin', profession: { $in: ['Midwife', 'BHW'] } },
+      ],
+    })
       .select('name role profession username contact email')
       .sort({ role: 1, name: 1 })
       .lean();

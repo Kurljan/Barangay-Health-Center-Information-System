@@ -7,7 +7,7 @@ const express = require('express');
 const cors = require('cors');
 
 const { apiRouter } = require('./routers');
-const { errorHandler, securityHeaders } = require('./middleware');
+const { errorHandler, securityHeaders, sanitizeInput } = require('./middleware');
 const { apiLimiter, writeLimiter } = require('./middleware/rateLimiter');
 
 const app = express();
@@ -46,8 +46,14 @@ app.use(cors({
   credentials: true,
 }));
 
-app.use(express.json({ limit: '2mb' })); // Standard API payload limit (scoped 25mb allowed on /api/reports)
+const jsonParser2mb = express.json({ limit: '2mb' });
+app.use((req, res, next) => {
+  // Allow /api/reports to use its route-scoped 25mb JSON parser for scanned PDF/image uploads
+  if (req.path.startsWith('/api/reports')) return next();
+  return jsonParser2mb(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(sanitizeInput);
 
 // Ensure MongoDB is connected (serverless-safe; no-op when already connected)
 let dbConnPromise = null;

@@ -540,7 +540,7 @@ Object.assign(window.Pages, {
       if (diffMin < 60) return `${diffMin}m ago`;
       const diffHr = Math.floor(diffMin / 60);
       if (diffHr < 24) return `${diffHr}h ago`;
-      const diffDay = Math.floor(diffMin / 24);
+      const diffDay = Math.floor(diffHr / 24);
       if (diffDay === 1) return 'Yesterday';
       if (diffDay < 7) return `${diffDay}d ago`;
       return dt.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
@@ -594,7 +594,7 @@ Object.assign(window.Pages, {
     const overdueList = children.filter(c => typeof Imm !== 'undefined' && Imm.isOverdue ? Imm.isOverdue(c) : false);
     const highRiskList = prenatal.filter(p => p.highRisk);
     const ficChildrenList = children.filter(c => typeof Imm !== 'undefined' && Imm.isFIC ? Imm.isFIC(c) : false);
-    const ficRate = children.length > 0 ? Math.round((ficChildrenList.length / children.length) * 100) : 85;
+    const ficRate = children.length > 0 ? Math.round((ficChildrenList.length / children.length) * 100) : 0;
     const totalRecords = (counts.totalPrenatal || prenatal.length) + (counts.totalChildren || children.length) + (counts.totalUsers || users.length) + (counts.totalLogs || logs.length);
 
     // Gateway configs
@@ -608,9 +608,18 @@ Object.assign(window.Pages, {
     const adminName = session.name || session.username || 'Health Admin';
     const userInitials = (adminName.trim().split(/\s+/).map(n => n[0]).join('').slice(0, 2).toUpperCase()) || 'AD';
 
-    // Active tab state
+    // Active tab state & Admin Dashboard Preferences (Settings → Dashboard Preferences)
     window._adminDashTab = window._adminDashTab || 'system';
     const activeTab = window._adminDashTab;
+    const savedPrefs = (typeof Store !== 'undefined' && Store.get && typeof STORAGE !== 'undefined' && STORAGE.DASH_PREFS)
+      ? (Store.get(STORAGE.DASH_PREFS) || {})
+      : {};
+    const dashPrefs = {
+      showUsers: savedPrefs.showUsers !== false,
+      showPrenatal: savedPrefs.showPrenatal !== false,
+      showChildren: savedPrefs.showChildren !== false,
+      showAlerts: savedPrefs.showAlerts !== false,
+    };
 
     el.innerHTML = `
       <div class="med-dash-wrapper">
@@ -640,6 +649,7 @@ Object.assign(window.Pages, {
               <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
             </div>
             <div class="med-pill-right" style="position:relative;">
+              ${dashPrefs.showAlerts ? `
               <button class="med-pill-icon-btn" onclick="UI.toggleNotifications(event)" title="Alerts &amp; Follow-ups" style="position:relative;">
                 <i class="ph-bold ph-bell"></i>
                 ${(overdueList.length || highRiskList.length) && sessionStorage.getItem('bhis_notif_seen') !== '1' ? '<span id="notif-bell-dot" style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
@@ -674,6 +684,7 @@ Object.assign(window.Pages, {
                   }))
                 ]
               )}
+              ` : ''}
 
               <div class="med-avatar-circle" title="${esc(adminName)} (${session.role})">
                 ${userInitials}
@@ -722,6 +733,7 @@ Object.assign(window.Pages, {
             </div>
 
             <!-- 2. Active Sessions & Staff -->
+            ${dashPrefs.showUsers ? `
             <div class="admin-telemetry-card">
               <div class="admin-telemetry-top">
                 <div>
@@ -734,6 +746,7 @@ Object.assign(window.Pages, {
               </div>
               <div class="admin-telemetry-sub"><span class="pulse-dot"></span> ${onlineCount} active sessions right now</div>
             </div>
+            ` : ''}
 
             <!-- 3. System Usage & Database Volume -->
             <div class="admin-telemetry-card">
@@ -794,8 +807,9 @@ Object.assign(window.Pages, {
           </div>
 
           <!-- MAIN 2-COLUMN PRESENCE & AUDIT GRID -->
-          <div class="admin-presence-grid">
+          <div class="admin-presence-grid" ${!dashPrefs.showUsers ? 'style="grid-template-columns:1fr;"' : ''}>
             <!-- LEFT: HEALTH PERSONNEL PRESENCE DIRECTORY (ONLINE FIRST) -->
+            ${dashPrefs.showUsers ? `
             <div class="admin-card-presence">
               <div class="admin-presence-header">
                 <div class="admin-presence-title">
@@ -848,6 +862,7 @@ Object.assign(window.Pages, {
                 }).join('')}
               </div>
             </div>
+            ` : ''}
 
             <!-- RIGHT: REAL-TIME SECURITY & ACTIVITY AUDIT STREAM -->
             <div class="admin-card-presence">
@@ -913,6 +928,7 @@ Object.assign(window.Pages, {
             </div>
             <div class="admin-clinical-grid">
               <!-- Prenatal -->
+              ${dashPrefs.showPrenatal ? `
               <div class="admin-clinical-box" onclick="Router.navigate('admin-prenatal')">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                   <div>
@@ -928,8 +944,10 @@ Object.assign(window.Pages, {
                   <span style="font-weight:700; color:#0369a1;">Manage &rarr;</span>
                 </div>
               </div>
+              ` : ''}
 
               <!-- Immunization -->
+              ${dashPrefs.showChildren ? `
               <div class="admin-clinical-box" onclick="Router.navigate('admin-immunization')">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                   <div>
@@ -941,10 +959,11 @@ Object.assign(window.Pages, {
                   </div>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.74rem; color:#64748b;">
-                  <span>${overdueList.length} Doses Overdue</span>
+                  <span>${dashPrefs.showAlerts ? `${overdueList.length} Doses Overdue` : 'EPI Registry'}</span>
                   <span style="font-weight:700; color:#15803d;">Manage &rarr;</span>
                 </div>
               </div>
+              ` : ''}
 
               <!-- Scheduler -->
               <div class="admin-clinical-box" onclick="Router.navigate('admin-scheduler')">
@@ -1019,6 +1038,7 @@ Object.assign(window.Pages, {
 
             <!-- Mini stats row -->
             <div class="med-profiles-row">
+              ${dashPrefs.showPrenatal ? `
               <div class="med-mini-profile-card" onclick="Router.navigate('admin-prenatal')" style="cursor:pointer;">
                 <div class="med-profile-avatar-initials" style="background:#e0f2fe; color:#0369a1; border-color:#bae6fd;">
                   <i class="ph-bold ph-heartbeat"></i>
@@ -1028,16 +1048,19 @@ Object.assign(window.Pages, {
                   <div class="med-profile-sub">${highRiskList.length} High-Risk Triage</div>
                 </div>
               </div>
+              ` : ''}
 
+              ${dashPrefs.showChildren ? `
               <div class="med-mini-profile-card" onclick="Router.navigate('admin-immunization')" style="cursor:pointer;">
                 <div class="med-profile-avatar-initials" style="background:#dcfce7; color:#15803d; border-color:#bbf7d0;">
                   <i class="ph-bold ph-baby"></i>
                 </div>
                 <div class="med-profile-meta">
                   <div class="med-profile-name">${children.length} Infants Registered</div>
-                  <div class="med-profile-sub">${overdueList.length} Overdue Doses</div>
+                  <div class="med-profile-sub">${dashPrefs.showAlerts ? `${overdueList.length} Overdue Doses` : `${ficRate}% FIC`}</div>
                 </div>
               </div>
+              ` : ''}
 
               <div class="med-mini-profile-card" onclick="Router.navigate('admin-reports')" style="cursor:pointer;">
                 <div class="med-profile-avatar-initials" style="background:#fef3c7; color:#b45309; border-color:#fde68a;">
@@ -1179,6 +1202,7 @@ Object.assign(window.Pages, {
               <div class="med-card-title" style="margin-bottom: 4px;">Priority Clinical Programs</div>
 
               <!-- Primary Care: High-Risk Maternal -->
+              ${dashPrefs.showPrenatal ? `
               <div class="med-diag-box med-diag-primary" onclick="Router.navigate('admin-prenatal')" style="cursor:pointer;" title="View High-Risk Mothers">
                 <div class="med-diag-icon-circle" style="background:#e11d48;">
                   <i class="ph-bold ph-heartbeat"></i>
@@ -1190,8 +1214,10 @@ Object.assign(window.Pages, {
                 </div>
                 <div class="med-diag-badge-square" style="background:${highRiskList.length ? '#e11d48' : 'var(--med-green)'};"></div>
               </div>
+              ` : ''}
 
               <!-- Secondary Care: Infant Defaulters -->
+              ${dashPrefs.showAlerts && dashPrefs.showChildren ? `
               <div class="med-diag-box med-diag-secondary" onclick="Router.navigate('admin-immunization')" style="cursor:pointer;" title="View Defaulters">
                 <div class="med-diag-meta" style="flex:1;">
                   <div class="med-diag-title">Infant Immunization Defaulters</div>
@@ -1202,6 +1228,7 @@ Object.assign(window.Pages, {
                   <i class="ph-bold ph-syringe"></i>
                 </div>
               </div>
+              ` : ''}
 
               <!-- Bottom Action Navigation Pills -->
               <div class="med-diag-actions-row">
@@ -1569,7 +1596,7 @@ Object.assign(window.Pages, {
     const overdueVisit = prenatal.filter(p => isPrenatalOverdue(p));
     const overdueVaccine = children.filter(c => Imm.isOverdue(c));
     const ficChildrenList = children.filter(c => Imm.isFIC(c));
-    const ficRate = children.length > 0 ? Math.round((ficChildrenList.length / children.length) * 100) : 85;
+    const ficRate = children.length > 0 ? Math.round((ficChildrenList.length / children.length) * 100) : 0;
     const totalPatients = prenatal.length + children.length;
 
     // Real Patient Profiles for Midwife Dashboard
@@ -2472,29 +2499,16 @@ Object.assign(window.Pages, {
 
   openCalculationEngine() {
     const route = (Router.currentRoute && Router.currentRoute.startsWith('admin')) ? 'admin-immunization' : 'midwife-immunization';
+    State.children.activeTab = 'config';
     Router.navigate(route);
-    setTimeout(() => {
-      if (typeof Pages.switchImmTab === 'function') {
-        Pages.switchImmTab('config');
-      }
-      const el = document.getElementById('imm-config-calc-section');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 200);
   },
 
   openOverdueTriage() {
     const route = (Router.currentRoute && Router.currentRoute.startsWith('admin')) ? 'admin-immunization' : 'midwife-immunization';
+    State.children.activeTab = 'scheduler';
+    State.children.schedulerFilter = 'overdue';
+    State.children.schedulerPage = 1;
     Router.navigate(route);
-    setTimeout(() => {
-      if (typeof Pages.switchImmTab === 'function') {
-        Pages.switchImmTab('scheduler');
-      }
-      const filterEl = document.getElementById('imm-sch-status-filter');
-      if (filterEl) {
-        filterEl.value = 'overdue';
-        filterEl.dispatchEvent(new Event('change'));
-      }
-    }, 200);
   },
 
   async verifyAdminControlCode(inputId = 'guide-admin-code-input', feedbackId = 'guide-admin-verify-feedback') {

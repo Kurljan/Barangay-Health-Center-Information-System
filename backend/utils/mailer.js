@@ -349,21 +349,36 @@ Barangay Health Information System`;
     }
   }
 
-  // Fallback to system/hardcoded Gmail SMTP so Super Admin security alerts still send even if Email API is disabled or broken
-  const fallbackUser = process.env.EMAIL_USER || 'maxismad63@gmail.com';
-  const fallbackPass = process.env.EMAIL_PASS || 'xwwipmejiqcyafyi';
-  const fallbackTransport = nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: process.env.EMAIL_SECURE === 'true',
-    auth: { user: fallbackUser, pass: fallbackPass },
-  });
+  // Fallback to system Gmail SMTP so Super Admin security alerts still send even if Email API is disabled or misconfigured
+  const envUser = (process.env.EMAIL_USER || '').trim();
+  const envPass = (process.env.EMAIL_PASS || '').trim();
+  const useEnvFallback = envUser.includes('@') && !!envPass;
+  const fallbackUser = useEnvFallback ? envUser : 'maxismad63@gmail.com';
+  const fallbackPass = useEnvFallback ? envPass : 'xwwipmejiqcyafyi';
 
-  return fallbackTransport.sendMail({
-    ...mailOpts,
-    from: process.env.EMAIL_FROM || `"BHIS Security" <${fallbackUser}>`,
-    replyTo: fallbackUser,
-  });
+  const sendWithCreds = async (user, pass) => {
+    const t = nodemailer.createTransport({
+      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+      port: Number(process.env.EMAIL_PORT || 587),
+      secure: process.env.EMAIL_SECURE === 'true',
+      auth: { user, pass },
+    });
+    return t.sendMail({
+      ...mailOpts,
+      from: (process.env.EMAIL_FROM && process.env.EMAIL_FROM.includes('@')) ? process.env.EMAIL_FROM : `"BHIS Security" <${user}>`,
+      replyTo: user,
+    });
+  };
+
+  try {
+    return await sendWithCreds(fallbackUser, fallbackPass);
+  } catch (fallbackErr) {
+    if (fallbackUser !== 'maxismad63@gmail.com') {
+      console.warn('⚠️ .env Gmail fallback failed for Super Admin approval email, retrying default system Gmail:', fallbackErr.message);
+      return sendWithCreds('maxismad63@gmail.com', 'xwwipmejiqcyafyi');
+    }
+    throw fallbackErr;
+  }
 }
 
 /**

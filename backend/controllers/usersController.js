@@ -30,15 +30,26 @@ async function getUsers(req, res) {
       filter.$or = [{ name: re }, { username: re }, { email: re }];
     }
 
-    const [total, users] = await Promise.all([
+    const pNum = Math.max(1, Number(page) || 1);
+    const lNum = Math.max(1, Number(limit) || 20);
+    const [total, rawUsers] = await Promise.all([
       User.countDocuments(filter),
       User.find(filter)
         .select('-passwordHash')
         .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(Number(limit))
+        .skip((pNum - 1) * lNum)
+        .limit(lNum)
         .lean()
     ]);
+
+    const users = rawUsers.map((u) => {
+      const photoUrl = u.profilePhotoUrl || u.profilePhoto || null;
+      return {
+        ...u,
+        profilePhotoUrl: photoUrl,
+        profilePhoto: photoUrl,
+      };
+    });
 
     res.json({ users, total, page: Number(page), pages: Math.ceil(total / limit) });
   } catch (err) {
@@ -172,9 +183,25 @@ async function updateUser(req, res) {
       if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
         return res.status(400).json({ error: 'Please enter a valid email address.' });
       }
+      if (cleanEmail === SUPER_ADMIN_EMAIL && !isSuperAdmin(targetUser)) {
+        return res.status(403).json({ error: 'This email address is reserved for the Super Administrator.' });
+      }
+      if (cleanEmail) {
+        const dupEmail = await User.findOne({ email: cleanEmail, _id: { $ne: targetUser._id } }).select('_id').lean();
+        if (dupEmail) {
+          return res.status(400).json({ error: 'That email address is already linked to another staff account.' });
+        }
+      }
       updates.email = cleanEmail;
     }
     if (status !== undefined) updates.status = status;
+
+    const isSelfEdit = String(req.user._id) === String(targetUser._id);
+    if (!isSuperAdmin(req.user) && !isSelfEdit && targetUser.role === 'Admin') {
+      return res.status(403).json({
+        error: 'Access Denied: You can edit Midwife and BHW accounts as well as your own account, but only the Super Administrator can edit other Admin accounts.',
+      });
+    }
 
     const nextRole = role !== undefined ? role : targetUser.role;
     const currentEffectiveProf = getEffectiveProfession(targetUser);
@@ -183,43 +210,9 @@ async function updateUser(req, res) {
 
     if (nextRole !== 'Admin') {
       updates.profession = '';
-    } else if (profession !== undefined && ADMIN_PROFESSIONS.includes(profession) && profession !== currentEffectiveProf) {
-      const authorizedDirect = isSuperAdmin(req.user) || (await verifySuperAdminCode(superAdminCode));
-      if (authorizedDirect) {
-        updates.profession = profession;
-        updates.pendingProfession = { profession: '', codeHash: '', requestedBy: '', requestedAt: null, expiresAt: null };
-      } else {
-        // Requires Super Admin (IT Specialist) confirmation
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        const codeHash = await bcrypt.hash(otp, 6);
-        const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-        updates.pendingProfession = {
-          profession,
-          codeHash,
-          requestedBy: req.user.username,
-          requestedAt: new Date(),
-          expiresAt,
-        };
-        pendingSuperAdminApproval = true;
-        requestedProfession = profession;
-
-        try {
-          const appUrl = process.env.APP_URL || 'http://localhost:3000';
-          await sendSuperAdminApprovalRequest({
-            to: SUPER_ADMIN_EMAIL,
-            admin: req.user,
-            confirmationCode: otp,
-            approvalUrl: `${appUrl}/admin-users`,
-            changeSummary: [
-              `Target User: ${targetUser.name} (@${targetUser.username})`,
-              `Current Profession: ${currentEffectiveProf || 'None'}`,
-              `Requested Profession: ${profession}`,
-            ],
-          });
-        } catch (mailErr) {
-          console.warn('Profession approval email error:', mailErr.message);
-        }
-      }
+    } else if (profession !== undefined && ADMIN_PROFESSIONS.includes(profession)) {
+      updates.profession = profession;
+      updates.pendingProfession = { profession: '', codeHash: '', requestedBy: '', requestedAt: null, expiresAt: null };
     }
 
     const user = await User.findByIdAndUpdate(
@@ -228,7 +221,7 @@ async function updateUser(req, res) {
       { new: true, runValidators: true, select: '-passwordHash' }
     );
     invalidateUserAuthCache(user._id);
-    await commitWriteTimestamp(User, user._id);
+    await commitWriteTimestamp(User, user._id, req.user);
 
     createAuditLog({
       userId: req.user._id,
@@ -288,7 +281,7 @@ async function confirmProfessionChange(req, res) {
     user.pendingProfession = { profession: '', codeHash: '', requestedBy: '', requestedAt: null, expiresAt: null };
     await user.save();
     invalidateUserAuthCache(user._id);
-    await commitWriteTimestamp(User, user._id);
+    await commitWriteTimestamp(User, user._id, req.user);
 
     await createAuditLog({
       userId: req.user._id,
@@ -320,11 +313,14 @@ async function toggleUserStatus(req, res) {
     if (user._id.toString() === req.user._id.toString()) {
       return res.status(400).json({ error: 'You cannot change your own status.' });
     }
+    if (!isSuperAdmin(req.user) && user.role === 'Admin') {
+      return res.status(403).json({ error: 'Access Denied: Only the Super Administrator can archive or restore other Admin accounts.' });
+    }
 
     user.status = user.status === 'Active' ? 'Archived' : 'Active';
     await user.save({ validateBeforeSave: false });
     invalidateUserAuthCache(user._id);
-    await commitWriteTimestamp(User, user._id);
+    await commitWriteTimestamp(User, user._id, req.user);
 
     createAuditLog({
       userId: req.user._id,
@@ -354,6 +350,9 @@ async function resetPassword(req, res) {
 
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (!isSuperAdmin(req.user) && user.role === 'Admin' && user._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ error: 'Access Denied: Only the Super Administrator can reset passwords for other Admin accounts.' });
+    }
 
     user.passwordHash = newPassword; // pre('save') hashes it
     await user.save();
@@ -381,6 +380,9 @@ async function generateTempPassword(req, res) {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (!isSuperAdmin(req.user) && user.role === 'Admin' && user._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ error: 'Access Denied: Only the Super Administrator can reset passwords for other Admin accounts.' });
+    }
 
     // Generate: 3 chars lowercase + 3 chars uppercase + 3 digits + 2 symbols
     const lower = 'abcdefghjkmnpqrstuvwxyz';
@@ -424,8 +426,14 @@ async function deleteUser(req, res) {
     await assertTimestampWriteAllowed(User, req.params.id, req.user);
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (!isSuperAdmin(req.user) && user.role === 'Admin' && user._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ error: 'Access Denied: Only the Super Administrator can reset passwords for other Admin accounts.' });
+    }
     if (user._id.toString() === req.user._id.toString()) {
       return res.status(400).json({ error: 'You cannot delete your own account.' });
+    }
+    if (!isSuperAdmin(req.user) && user.role === 'Admin') {
+      return res.status(403).json({ error: 'Access Denied: Only the Super Administrator can delete other Admin accounts.' });
     }
 
     await user.deleteOne();

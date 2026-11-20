@@ -29,6 +29,8 @@ async function getCachedAuthUser(userId) {
   const lookupPromise = User.findById(key).select('-passwordHash').lean()
     .then(user => {
       if (user) {
+        user.profilePhotoUrl = user.profilePhotoUrl || user.profilePhoto || null;
+        user.profilePhoto = user.profilePhotoUrl;
         userAuthCache.set(key, { user, expiresAt: Date.now() + USER_CACHE_TTL_MS });
       } else {
         userAuthCache.delete(key);

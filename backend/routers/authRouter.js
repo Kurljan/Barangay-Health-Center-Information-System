@@ -32,6 +32,7 @@ router.post('/reset-via-token', otpVerifyLimiter, authController.resetViaToken);
 // ── Protected Auth Routes (Require Valid JWT Session) ──
 router.post('/logout', protectRoute, authController.logout);
 router.get('/me', protectRoute, authController.getMe);
+router.put('/update-profile', protectRoute, authController.updateProfile);
 router.put('/change-username', protectRoute, authController.changeUsername);
 router.put('/change-email', protectRoute, authController.changeEmail);
 router.put('/change-password', protectRoute, authController.changePassword);

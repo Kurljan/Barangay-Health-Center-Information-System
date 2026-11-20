@@ -1,10 +1,14 @@
 'use strict';
 require('dotenv').config();
 const https = require('https');
+const fs = require('fs');
+const path = require('path');
 const { getActiveConfig } = require('./configHelper');
 const Prenatal = require('../models/PrenatalPatient');
 const Child = require('../models/Child');
 const User = require('../models/User');
+const Purok = require('../models/Purok');
+const Vaccine = require('../models/Vaccine');
 const AuditLog = require('../models/AuditLog');
 const Settings = require('../models/Settings');
 
@@ -56,12 +60,7 @@ async function resolveDriveAccessToken(cfg, explicitAccessToken) {
     return explicitAccessToken.trim();
   }
 
-  // Check custom Drive access token
-  if (cfg.accessToken && !cfg.accessToken.includes('••••')) {
-    return cfg.accessToken.trim();
-  }
-
-  // Refresh token exchange if available
+  // Prefer refresh token exchange first so expired 1-hour access tokens auto-refresh
   if (cfg.refreshToken && cfg.clientId && cfg.clientSecret) {
     try {
       const formBody = new URLSearchParams({
@@ -82,6 +81,11 @@ async function resolveDriveAccessToken(cfg, explicitAccessToken) {
     } catch (err) {
       console.warn('⚠️ Google Drive refresh token exchange failed:', err.message);
     }
+  }
+
+  // Fallback to stored Drive access token
+  if (cfg.accessToken && !cfg.accessToken.includes('••••')) {
+    return cfg.accessToken.trim();
   }
 
   return null;
@@ -177,6 +181,36 @@ async function testDriveConnection({ folderId, accessToken, customConfig }) {
   });
 }
 
+function extractBase64AvatarIfNeeded(userDoc) {
+  const u = { ...userDoc };
+  delete u.passwordHash;
+  delete u.password;
+  if (u.pendingProfession && typeof u.pendingProfession === 'object') {
+    u.pendingProfession = { ...u.pendingProfession };
+    delete u.pendingProfession.codeHash;
+  }
+  const rawPhoto = u.profilePhotoUrl || u.profilePhoto || null;
+  if (rawPhoto && String(rawPhoto).startsWith('data:image/')) {
+    const match = String(rawPhoto).match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    const rawExt = match ? match[1].toLowerCase().replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '') : 'png';
+    const ext = ['jpg', 'png', 'webp', 'gif', 'svg'].includes(rawExt) ? rawExt : 'png';
+    const fileName = `avatar_${u._id}.${ext}`;
+    const publicRelUrl = `/uploads/avatars/${fileName}`;
+    if (match) {
+      try {
+        const avatarsDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'avatars');
+        fs.mkdirSync(avatarsDir, { recursive: true });
+        fs.writeFileSync(path.join(avatarsDir, fileName), Buffer.from(match[2], 'base64'));
+      } catch (_) {}
+    }
+    u.profilePhotoUrl = publicRelUrl;
+  } else {
+    u.profilePhotoUrl = rawPhoto || null;
+  }
+  delete u.profilePhoto;
+  return u;
+}
+
 /**
  * Export and upload an encrypted/formatted JSON database snapshot to Google Drive
  */
@@ -184,13 +218,43 @@ async function backupDatabaseToDrive({ user, folderId, accessToken, customConfig
   const timestampStr = new Date().toISOString().replace(/[:.]/g, '-');
   const dateFormatted = new Date().toISOString().split('T')[0];
 
-  // Fetch full clinical collections using parallel lean queries
-  const [prenatals, children, users, settingsDoc] = await Promise.all([
+  // Fetch full 3NF clinical and lookup collections using parallel lean queries
+  const PrenatalVisit = require('../models/PrenatalVisit');
+  const PrenatalSupplement = require('../models/PrenatalSupplement');
+  const PrenatalLab = require('../models/PrenatalLab');
+  const PrenatalDelivery = require('../models/PrenatalDelivery');
+  const PostpartumVisit = require('../models/PostpartumVisit');
+  const ImmunizationRecord = require('../models/ImmunizationRecord');
+
+  const [
+    prenatals,
+    children,
+    rawUsers,
+    puroks,
+    vaccines,
+    settingsDoc,
+    prenatalVisits,
+    prenatalSupplements,
+    prenatalLabs,
+    prenatalDeliveries,
+    postpartumVisits,
+    immunizationRecords,
+  ] = await Promise.all([
     Prenatal.find({}).lean(),
     Child.find({}).lean(),
-    User.find({}).select('-password').lean(),
+    User.find({}).select('-passwordHash -pendingProfession.codeHash -profilePhoto').lean(),
+    Purok.find({}).lean(),
+    Vaccine.find({}).lean(),
     Settings.findOne({}).lean(),
+    PrenatalVisit.find({}).lean().catch(() => []),
+    PrenatalSupplement.find({}).lean().catch(() => []),
+    PrenatalLab.find({}).lean().catch(() => []),
+    PrenatalDelivery.find({}).lean().catch(() => []),
+    PostpartumVisit.find({}).lean().catch(() => []),
+    ImmunizationRecord.find({}).lean().catch(() => []),
   ]);
+
+  const users = rawUsers.map(extractBase64AvatarIfNeeded);
 
   const backupData = {
     system: 'Barangay Kibalabag Health Information System (BHIS)',
@@ -203,13 +267,25 @@ async function backupDatabaseToDrive({ user, folderId, accessToken, customConfig
       healthCenter: settingsDoc?.healthCenterName || 'Kibalabag Barangay Health Center',
     },
     summaryCounts: {
-      prenatalPatients: prenatals.length,
-      children: children.length,
-      staffUsers: users.length,
+      prenatalPatients: prenatals.filter((p) => !p.archived).length,
+      children: children.filter((c) => !c.archived).length,
+      staffUsers: users.filter((u) => u.status !== 'Archived').length,
+      puroks: puroks.filter((p) => p.isActive !== false).length,
+      vaccines: vaccines.filter((v) => v.isActive !== false).length,
+      prenatalVisits: prenatalVisits.length,
+      immunizationRecords: immunizationRecords.length,
     },
     data: {
+      puroks,
+      vaccines,
       prenatalPatients: prenatals,
-      children: children,
+      prenatalVisits,
+      prenatalSupplements,
+      prenatalLabs,
+      prenatalDeliveries,
+      postpartumVisits,
+      children,
+      immunizationRecords,
       staffUsers: users,
     },
   };

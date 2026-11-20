@@ -861,6 +861,9 @@ Object.assign(window.Pages, {
     }
   },
   async adminSettings(el, session, activeTab = 'general') {
+    if (activeTab === 'api' && !State._apiTabUnlocked) {
+      activeTab = 'general';
+    }
     if (activeTab !== 'api') State._apiTabUnlocked = false;
     // Check if redirected from email approval link (?envApproved=1 or ?confirmEnv=...)
     const currentParams = (window.location.search || '') + (window.location.hash || '');
@@ -887,7 +890,7 @@ Object.assign(window.Pages, {
                 if (window.history && window.history.replaceState) {
                   window.history.replaceState(null, '', window.location.pathname);
                 }
-                Pages.adminSettings(el, session, 'api');
+                Pages.adminSettings(el, session, State._apiTabUnlocked ? 'api' : 'general');
               } catch (e) {
                 UI.toast('Approval failed: ' + e.message, 'error');
               }
@@ -982,7 +985,7 @@ Object.assign(window.Pages, {
                       </label>
                       <div style="position:relative;">
                         <i class="ph ph-map-pin" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
-                        <input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" required placeholder="e.g. Kibalabag" oninput="Pages.updateFacilityPreviewCard()" style="border-radius:8px;padding-left:38px;">
+                        <input type="text" class="form-control" id="s-bgy" value="${esc(s.barangayName || '')}" data-prev-bgy="${esc(s.barangayName || '')}" required placeholder="e.g. Kibalabag" oninput="Pages.onBarangayNameInput(this)" onchange="Pages.onBarangayNameInput(this)" style="border-radius:8px;padding-left:38px;">
                       </div>
                       <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Local barangay governmental unit name</span>
                     </div>
@@ -993,7 +996,7 @@ Object.assign(window.Pages, {
                       </label>
                       <div style="position:relative;">
                         <i class="ph ph-buildings" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1.05rem;"></i>
-                        <input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" required placeholder="e.g. Malaybalay City" style="border-radius:8px;padding-left:38px;">
+                        <input type="text" class="form-control" id="s-mun" value="${esc(s.municipality || '')}" data-prev-mun="${esc(s.municipality || '')}" required placeholder="e.g. Malaybalay City" oninput="Pages.onMunicipalityInput(this)" style="border-radius:8px;padding-left:38px;">
                       </div>
                       <span style="font-size:0.74rem;color:#64748b;margin-top:4px;display:block;">Component city or municipality</span>
                     </div>
@@ -1344,6 +1347,8 @@ Object.assign(window.Pages, {
                     type="text"
                     class="form-control"
                     id="s-email-user"
+                    name="smtp_email_user"
+                    autocomplete="off"
                     value="${esc(s.emailUser || '')}"
                     placeholder="e.g. clinic.kibalabag@gmail.com"
                     oninput="Pages.updateEnvPill('pill-email-env', this.value, '${esc(cfg.email?.envUser || '')}')"
@@ -1371,6 +1376,8 @@ Object.assign(window.Pages, {
                       type="password"
                       class="form-control"
                       id="s-email-pass"
+                      name="smtp_app_password"
+                      autocomplete="new-password"
                       placeholder="${cfg.email?.hasPassword ? '•••••••••••••••• (Configured — leave blank to keep unchanged)' : 'Enter SMTP password or App Password'}"
                       style="padding-right:40px;"
                     >
@@ -2192,6 +2199,50 @@ Object.assign(window.Pages, {
     container.style.display = 'block';
   },
 
+  onBarangayNameInput(inputEl) {
+    const rawBgy = (inputEl?.value || '').trim();
+    const formattedBgy = rawBgy
+      ? rawBgy.replace(/\b([a-z])/g, (_, ch) => ch.toUpperCase())
+      : '';
+    const prevBgy = (inputEl?.dataset?.prevBgy || '').trim();
+    const hcnEl = document.getElementById('s-hcn');
+    const addrEl = document.getElementById('s-addr');
+    const mun = (document.getElementById('s-mun')?.value || '').trim();
+
+    // Always sync Health Center Official Name live with Barangay Name (e.g. "manalog" -> "Manalog Barangay Health Center")
+    if (hcnEl) {
+      hcnEl.value = formattedBgy ? `${formattedBgy} Barangay Health Center` : 'Barangay Health Center';
+    }
+
+    // Sync Physical Facility Address live with Barangay Name
+    if (addrEl) {
+      const curAddr = (addrEl.value || '').trim();
+      if (!curAddr) {
+        addrEl.value = formattedBgy ? `Brgy. ${formattedBgy}${mun ? ', ' + mun : ''}` : mun;
+      } else if (/^Brgy\.?\s+[^,]*/i.test(curAddr)) {
+        addrEl.value = curAddr.replace(/^Brgy\.?\s+[^,]*/i, formattedBgy ? `Brgy. ${formattedBgy}` : 'Brgy.');
+      } else if (prevBgy && curAddr.toLowerCase().includes(prevBgy.toLowerCase())) {
+        const re = new RegExp(prevBgy.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        addrEl.value = curAddr.replace(re, formattedBgy);
+      }
+    }
+
+    if (inputEl) inputEl.dataset.prevBgy = rawBgy;
+    this.updateFacilityPreviewCard();
+  },
+
+  onMunicipalityInput(inputEl) {
+    const mun = (inputEl?.value || '').trim();
+    const prevMun = (inputEl?.dataset?.prevMun || '').trim();
+    const addrEl = document.getElementById('s-addr');
+    if (addrEl && prevMun && addrEl.value && addrEl.value.toLowerCase().includes(prevMun.toLowerCase())) {
+      const re = new RegExp(prevMun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      addrEl.value = addrEl.value.replace(re, mun);
+    }
+    if (inputEl) inputEl.dataset.prevMun = mun;
+    this.updateFacilityPreviewCard();
+  },
+
   updateFacilityPreviewCard() {
     const bgy = document.getElementById('s-bgy')?.value.trim();
     const hcn = document.getElementById('s-hcn')?.value.trim();
@@ -2204,8 +2255,8 @@ Object.assign(window.Pages, {
     const pTel = document.getElementById('preview-facility-tel');
 
     if (pBrgy) pBrgy.textContent = bgy || '—';
-    if (pName) pName.textContent = hcn || 'Barangay Health Center';
-    if (pAddr) pAddr.textContent = addr || '—';
+    if (pName) pName.textContent = hcn || (bgy ? `${bgy} Barangay Health Center` : 'Barangay Health Center');
+    if (pAddr) pAddr.textContent = addr || (bgy ? `Brgy. ${bgy}` : '—');
     if (pTel) pTel.textContent = tel || '—';
   },
 
@@ -2273,109 +2324,122 @@ Object.assign(window.Pages, {
 
   saveSettings(e, tabSource = 'general') {
     e.preventDefault();
+    const isApiTab = tabSource === 'api';
+    if (isApiTab && !State._apiTabUnlocked) {
+      UI.toast('Super Admin PIN is required to modify API & Cloud Integrations.', 'error');
+      this.promptApiPinAndSwitch();
+      return;
+    }
     const expectedWriteTS = (window.Concurrency && Concurrency.getExpectedWriteTS())
       || State.cache.settings?.writeTS
       || State.cache.settings?.updatedAt
       || null;
-    UI.confirm('System Settings', 'Are you sure you want to save these system settings and API configurations?', async () => {
+    const confirmTitle = isApiTab ? 'API & Cloud Integrations' : 'Facility & Barangay Details';
+    const confirmMsg = isApiTab
+      ? 'Are you sure you want to save these API and cloud integration configurations?'
+      : 'Are you sure you want to save these barangay and health center details?';
+    UI.confirm(confirmTitle, confirmMsg, async () => {
       const settings = {};
       if (expectedWriteTS) settings.expectedWriteTS = expectedWriteTS;
 
-      // General fields
-      const bgy = document.getElementById('s-bgy');
-      const mun = document.getElementById('s-mun');
-      const hcn = document.getElementById('s-hcn');
-      const addr = document.getElementById('s-addr');
-      const tel = document.getElementById('s-tel');
-      const logo = document.getElementById('s-logo');
+      if (!isApiTab) {
+        // Strictly send only Facility & Barangay identity fields (never API/env settings)
+        const bgy = document.getElementById('s-bgy');
+        const mun = document.getElementById('s-mun');
+        const hcn = document.getElementById('s-hcn');
+        const addr = document.getElementById('s-addr');
+        const tel = document.getElementById('s-tel');
+        const logo = document.getElementById('s-logo');
 
-      if (bgy) settings.barangayName = bgy.value.trim();
-      if (mun) settings.municipality = mun.value.trim();
-      if (hcn) settings.healthCenterName = hcn.value.trim();
-      if (addr) settings.address = addr.value.trim();
-      if (tel) settings.contact = tel.value.trim();
-      if (logo) settings.facilityLogo = logo.value.trim();
+        if (bgy) settings.barangayName = bgy.value.trim();
+        if (mun) settings.municipality = mun.value.trim();
+        if (hcn) settings.healthCenterName = hcn.value.trim();
+        if (addr) settings.address = addr.value.trim();
+        if (tel) settings.contact = tel.value.trim();
+        if (logo) settings.facilityLogo = logo.value.trim();
+      } else {
+        // Strictly send API & Cloud Integrations fields
+        // Google OAuth fields
+        const gEnabled = document.getElementById('s-google-enabled');
+        const gClientId = document.getElementById('s-google-client-id');
+        const gSecret = document.getElementById('s-google-client-secret');
 
-      // Google OAuth fields
-      const gEnabled = document.getElementById('s-google-enabled');
-      const gClientId = document.getElementById('s-google-client-id');
-      const gSecret = document.getElementById('s-google-client-secret');
+        if (gEnabled) settings.googleAuthEnabled = gEnabled.checked;
+        if (gClientId) settings.googleClientId = gClientId.value.trim();
+        if (gSecret) settings.googleClientSecret = gSecret.value.trim();
 
-      if (gEnabled) settings.googleAuthEnabled = gEnabled.checked;
-      if (gClientId) settings.googleClientId = gClientId.value.trim();
-      if (gSecret) settings.googleClientSecret = gSecret.value.trim();
+        // Email / SMTP fields
+        const eEnabled = document.getElementById('s-email-enabled');
+        const eHost = document.getElementById('s-email-host');
+        const ePort = document.getElementById('s-email-port');
+        const eSecure = document.getElementById('s-email-secure');
+        const eUser = document.getElementById('s-email-user');
+        const ePass = document.getElementById('s-email-pass');
+        const eFrom = document.getElementById('s-email-from');
+        const eUrl = document.getElementById('s-app-url');
 
-      // Email / SMTP fields
-      const eEnabled = document.getElementById('s-email-enabled');
-      const eHost = document.getElementById('s-email-host');
-      const ePort = document.getElementById('s-email-port');
-      const eSecure = document.getElementById('s-email-secure');
-      const eUser = document.getElementById('s-email-user');
-      const ePass = document.getElementById('s-email-pass');
-      const eFrom = document.getElementById('s-email-from');
-      const eUrl = document.getElementById('s-app-url');
+        if (eEnabled) settings.emailEnabled = eEnabled.checked;
+        if (eHost) settings.emailHost = eHost.value.trim();
+        if (ePort) settings.emailPort = Number(ePort.value) || 587;
+        if (eSecure) settings.emailSecure = eSecure.checked;
+        if (eUser) settings.emailUser = eUser.value.trim();
+        if (ePass && ePass.value.trim()) settings.emailPass = ePass.value.trim();
+        if (eFrom) settings.emailFrom = eFrom.value.trim();
+        if (eUrl) settings.appUrl = eUrl.value.trim();
 
-      if (eEnabled) settings.emailEnabled = eEnabled.checked;
-      if (eHost) settings.emailHost = eHost.value.trim();
-      if (ePort) settings.emailPort = Number(ePort.value) || 587;
-      if (eSecure) settings.emailSecure = eSecure.checked;
-      if (eUser) settings.emailUser = eUser.value.trim();
-      if (ePass && ePass.value.trim()) settings.emailPass = ePass.value.trim();
-      if (eFrom) settings.emailFrom = eFrom.value.trim();
-      if (eUrl) settings.appUrl = eUrl.value.trim();
+        // SMS fields
+        const sEnabled = document.getElementById('s-sms-enabled');
+        const sKey = document.getElementById('s-sms-apikey');
+        const sSender = document.getElementById('s-sms-sender');
 
-      // SMS fields
-      const sEnabled = document.getElementById('s-sms-enabled');
-      const sKey = document.getElementById('s-sms-apikey');
-      const sSender = document.getElementById('s-sms-sender');
+        if (sEnabled) settings.smsEnabled = sEnabled.checked;
+        if (sKey && sKey.value.trim()) settings.smsApiKey = sKey.value.trim();
+        if (sSender) settings.smsSenderName = sSender.value.trim();
 
-      if (sEnabled) settings.smsEnabled = sEnabled.checked;
-      if (sKey && sKey.value.trim()) settings.smsApiKey = sKey.value.trim();
-      if (sSender) settings.smsSenderName = sSender.value.trim();
+        // reCAPTCHA fields
+        const rcEnabled = document.getElementById('s-recaptcha-enabled');
+        const rcSiteKey = document.getElementById('s-recaptcha-sitekey');
+        const rcSecretKey = document.getElementById('s-recaptcha-secretkey');
 
-      // reCAPTCHA fields
-      const rcEnabled = document.getElementById('s-recaptcha-enabled');
-      const rcSiteKey = document.getElementById('s-recaptcha-sitekey');
-      const rcSecretKey = document.getElementById('s-recaptcha-secretkey');
+        if (rcEnabled) settings.reCaptchaEnabled = rcEnabled.checked;
+        if (rcSiteKey) settings.reCaptchaSiteKey = rcSiteKey.value.trim();
+        if (rcSecretKey && rcSecretKey.value.trim()) settings.reCaptchaSecretKey = rcSecretKey.value.trim();
 
-      if (rcEnabled) settings.reCaptchaEnabled = rcEnabled.checked;
-      if (rcSiteKey) settings.reCaptchaSiteKey = rcSiteKey.value.trim();
-      if (rcSecretKey && rcSecretKey.value.trim()) settings.reCaptchaSecretKey = rcSecretKey.value.trim();
+        // Google Calendar & Tasks fields
+        const gcEnabled = document.getElementById('s-gcal-enabled');
+        const gcId = document.getElementById('s-gcal-id');
+        const gcClientId = document.getElementById('s-gcal-client-id');
+        const gcClientSecret = document.getElementById('s-gcal-client-secret');
+        const gcRefreshToken = document.getElementById('s-gcal-refresh-token');
+        const gcAccessToken = document.getElementById('s-gcal-access-token');
 
-      // Google Calendar & Tasks fields
-      const gcEnabled = document.getElementById('s-gcal-enabled');
-      const gcId = document.getElementById('s-gcal-id');
-      const gcClientId = document.getElementById('s-gcal-client-id');
-      const gcClientSecret = document.getElementById('s-gcal-client-secret');
-      const gcRefreshToken = document.getElementById('s-gcal-refresh-token');
-      const gcAccessToken = document.getElementById('s-gcal-access-token');
+        if (gcEnabled) settings.googleCalendarEnabled = gcEnabled.checked;
+        if (gcId) settings.googleCalendarId = gcId.value.trim() || 'primary';
+        if (gcClientId) settings.googleCalendarClientId = gcClientId.value.trim();
+        if (gcClientSecret && gcClientSecret.value.trim()) settings.googleCalendarClientSecret = gcClientSecret.value.trim();
+        if (gcRefreshToken && gcRefreshToken.value.trim()) settings.googleCalendarRefreshToken = gcRefreshToken.value.trim();
+        if (gcAccessToken && gcAccessToken.value.trim()) settings.googleCalendarAccessToken = gcAccessToken.value.trim();
 
-      if (gcEnabled) settings.googleCalendarEnabled = gcEnabled.checked;
-      if (gcId) settings.googleCalendarId = gcId.value.trim() || 'primary';
-      if (gcClientId) settings.googleCalendarClientId = gcClientId.value.trim();
-      if (gcClientSecret && gcClientSecret.value.trim()) settings.googleCalendarClientSecret = gcClientSecret.value.trim();
-      if (gcRefreshToken && gcRefreshToken.value.trim()) settings.googleCalendarRefreshToken = gcRefreshToken.value.trim();
-      if (gcAccessToken && gcAccessToken.value.trim()) settings.googleCalendarAccessToken = gcAccessToken.value.trim();
+        // Google Drive fields
+        const gdEnabled = document.getElementById('s-gdrive-enabled');
+        const gdFolder = document.getElementById('s-gdrive-folder-id');
+        const gdToken = document.getElementById('s-gdrive-access-token');
 
-      // Google Drive fields
-      const gdEnabled = document.getElementById('s-gdrive-enabled');
-      const gdFolder = document.getElementById('s-gdrive-folder-id');
-      const gdToken = document.getElementById('s-gdrive-access-token');
+        if (gdEnabled) settings.googleDriveEnabled = gdEnabled.checked;
+        if (gdFolder) settings.googleDriveFolderId = gdFolder.value.trim();
+        if (gdToken && gdToken.value.trim()) settings.googleDriveAccessToken = gdToken.value.trim();
 
-      if (gdEnabled) settings.googleDriveEnabled = gdEnabled.checked;
-      if (gdFolder) settings.googleDriveFolderId = gdFolder.value.trim();
-      if (gdToken && gdToken.value.trim()) settings.googleDriveAccessToken = gdToken.value.trim();
+        // Facility Map fields
+        const mapEnabled = document.getElementById('s-map-enabled');
+        const mapEmbedUrl = document.getElementById('s-map-embed-url');
+        const mapTitle = document.getElementById('s-map-title');
+        const mapDirections = document.getElementById('s-map-directions');
 
-      // Facility Map fields
-      const mapEnabled = document.getElementById('s-map-enabled');
-      const mapEmbedUrl = document.getElementById('s-map-embed-url');
-      const mapTitle = document.getElementById('s-map-title');
-      const mapDirections = document.getElementById('s-map-directions');
-
-      if (mapEnabled) settings.facilityMapEnabled = mapEnabled.checked;
-      if (mapEmbedUrl) settings.facilityMapEmbedUrl = mapEmbedUrl.value.trim();
-      if (mapTitle) settings.facilityMapTitle = mapTitle.value.trim();
-      if (mapDirections) settings.facilityMapDirections = mapDirections.value.trim();
+        if (mapEnabled) settings.facilityMapEnabled = mapEnabled.checked;
+        if (mapEmbedUrl) settings.facilityMapEmbedUrl = mapEmbedUrl.value.trim();
+        if (mapTitle) settings.facilityMapTitle = mapTitle.value.trim();
+        if (mapDirections) settings.facilityMapDirections = mapDirections.value.trim();
+      }
 
       try {
         const res = await API.put('/settings', settings);
@@ -2386,7 +2450,7 @@ Object.assign(window.Pages, {
         }
 
         if (res.pendingApproval) {
-          Pages.showEnvPendingApprovalModal(res.requestId, res.targetEmail || 'maxismad63@gmail.com');
+          Pages.showEnvPendingApprovalModal(res.requestId, res.targetEmail || 'maxismad63@gmail.com', res.emailSent !== false, res.emailError || '');
           return;
         }
 
@@ -2394,15 +2458,18 @@ Object.assign(window.Pages, {
         State.cache.settings = saved;
         Store.set(STORAGE.SETTINGS, saved);
         if (window.Auth && window.Auth.applyApiFlags) {
-          await window.Auth.applyApiFlags();
+          await window.Auth.applyApiFlags(true);
         }
-        UI.toast('Settings and API credentials saved successfully!', 'success');
+        UI.toast(
+          isApiTab ? 'API and cloud integration settings saved successfully!' : 'Facility and barangay details saved successfully!',
+          'success'
+        );
         const sideEl = document.getElementById('sidebar-barangay');
         if (sideEl && saved.barangayName) sideEl.textContent = saved.barangayName;
 
         // Refresh settings view
         const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
-        if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), tabSource);
+        if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), isApiTab && State._apiTabUnlocked ? 'api' : 'general');
       } catch (err) {
         UI.toast('Failed to save settings: ' + err.message, 'error');
       }
@@ -2436,7 +2503,7 @@ Object.assign(window.Pages, {
           }
 
           if (res.pendingApproval) {
-            Pages.showEnvPendingApprovalModal(res.requestId, res.targetEmail || 'maxismad63@gmail.com');
+            Pages.showEnvPendingApprovalModal(res.requestId, res.targetEmail || 'maxismad63@gmail.com', res.emailSent !== false, res.emailError || '');
             return;
           }
 
@@ -2556,12 +2623,12 @@ Object.assign(window.Pages, {
   /**
    * Pending Super Admin Approval Modal for Non-Superadmin changes
    */
-  showEnvPendingApprovalModal(requestId, targetEmail = 'maxismad63@gmail.com') {
+  showEnvPendingApprovalModal(requestId, targetEmail = 'maxismad63@gmail.com', emailSent = true, emailError = '') {
     UI.showModal(`
       <div style="padding:10px 4px;">
         <div style="text-align:center;margin-bottom:20px;">
-          <div style="width:64px;height:64px;border-radius:50%;background:#eff6ff;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:12px;border:2px solid #bfdbfe;">
-            <i class="ph-bold ph-paper-plane-tilt"></i>
+          <div style="width:64px;height:64px;border-radius:50%;background:${emailSent ? '#eff6ff' : '#fef2f2'};color:${emailSent ? '#1d4ed8' : '#dc2626'};display:inline-flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:12px;border:2px solid ${emailSent ? '#bfdbfe' : '#fecaca'};">
+            <i class="ph-bold ${emailSent ? 'ph-paper-plane-tilt' : 'ph-warning-circle'}"></i>
           </div>
           <h2 style="font-family:'Outfit',sans-serif;font-size:1.35rem;font-weight:800;color:#0f172a;margin:0 0 6px;">Super Admin Approval Required</h2>
           <p style="font-size:0.84rem;color:#64748b;margin:0;line-height:1.5;">
@@ -2569,6 +2636,7 @@ Object.assign(window.Pages, {
           </p>
         </div>
 
+        ${emailSent ? `
         <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:16px 18px;margin-bottom:18px;">
           <div style="font-size:0.82rem;font-weight:700;color:#1e40af;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
             <i class="ph-bold ph-envelope"></i> Alert Dispatched to ${targetEmail}
@@ -2577,6 +2645,16 @@ Object.assign(window.Pages, {
             An email containing the confirmation code and one-click authorization link was sent to <strong>${targetEmail}</strong>. Once approved, the changes will apply automatically and you will receive an email notification.
           </p>
         </div>
+        ` : `
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px 18px;margin-bottom:18px;">
+          <div style="font-size:0.82rem;font-weight:700;color:#991b1b;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+            <i class="ph-bold ph-warning"></i> Email Delivery Failed
+          </div>
+          <p style="font-size:0.77rem;color:#7f1d1d;margin:0;line-height:1.45;">
+            Could not deliver the confirmation email to <strong>${targetEmail}</strong>${emailError ? ` (${esc(emailError)})` : ''}. Please verify your SMTP Email &amp; App Password or enter the Super Admin Master PIN below.
+          </p>
+        </div>
+        `}
 
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 18px;margin-bottom:20px;">
           <label style="font-size:0.78rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:8px;">
@@ -2631,7 +2709,7 @@ Object.assign(window.Pages, {
         await window.Auth.applyApiFlags(true);
       }
       const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
-      if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), 'api');
+      if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), State._apiTabUnlocked ? 'api' : 'general');
     } catch (err) {
       if (errEl) { errEl.style.display = 'block'; errEl.textContent = err.message || 'Invalid confirmation code.'; }
     }
@@ -2653,7 +2731,7 @@ Object.assign(window.Pages, {
             UI.toast('Environment changes have been approved and applied!', 'success');
             if (window.Auth && window.Auth.applyApiFlags) window.Auth.applyApiFlags(true);
             const mainEl = document.getElementById('main-content') || document.getElementById('page-container');
-            if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), 'api');
+            if (mainEl) Pages.adminSettings(mainEl, Auth.getSession(), State._apiTabUnlocked ? 'api' : 'general');
           }, 1500);
         }
       } catch (e) {}
@@ -2750,7 +2828,7 @@ Object.assign(window.Pages, {
 
               <div style="display:flex;justify-content:center;gap:6px;align-items:center;flex-wrap:wrap;">
                 <span class="badge ${roleBadgeClass}" style="font-weight:700;font-size:0.80rem;">
-                  <i class="ph-bold ${roleIcon}"></i> ${esc(s.role)}
+                  <i class="ph-bold ${roleIcon}"></i> ${esc(s.role)}${s.role === 'Admin' && s.profession ? ' + ' + esc(s.profession) : (s.role === 'Midwife' ? ' • Clinical Midwife' : (s.role === 'BHW' ? ' • Barangay Health Worker' : ''))}
                 </span>
                 <span class="badge badge-administered" style="font-size:0.75rem;font-weight:700;">
                   <i class="ph-bold ph-check"></i> Active
@@ -2800,6 +2878,16 @@ Object.assign(window.Pages, {
                   <div class="profile-info-content">
                     <div class="profile-info-label">Contact Number</div>
                     <div class="profile-info-val">${esc(s.contact || '—')}</div>
+                  </div>
+                </div>
+
+                <div class="profile-info-row">
+                  <div class="profile-info-icon">
+                    <i class="ph-bold ph-user-focus"></i>
+                  </div>
+                  <div class="profile-info-content">
+                    <div class="profile-info-label">Role &amp; Profession</div>
+                    <div class="profile-info-val">${s.role === 'Admin' ? `Admin + ${esc(s.profession || 'Midwife')}` : (s.role === 'Midwife' ? 'Midwife (Rural Health Midwife)' : 'BHW (Barangay Health Worker)')}</div>
                   </div>
                 </div>
 
@@ -3005,6 +3093,55 @@ Object.assign(window.Pages, {
                   <strong style="font-size:0.88rem;color:#0f172a;display:block;margin-top:3px;">JWT Protected · Google SSO Ready</strong>
                 </div>
               </div>
+
+              ${s.role === 'Admin' ? `
+              <!-- Editable Role + Profession Section for Admin -->
+              <div style="margin-top:16px;padding:16px 18px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                  <div style="font-size:0.88rem;font-weight:800;color:#0e382c;display:flex;align-items:center;gap:8px;">
+                    <i class="ph-bold ph-user-gear" style="font-size:1.15rem;color:#15803d;"></i>
+                    <span>Editable Admin Role + Clinical Profession</span>
+                  </div>
+                  <span class="badge badge-administered" style="font-size:0.72rem;font-weight:700;">
+                    Current: ${esc(s.role)} + ${esc(s.profession || 'Midwife')}
+                  </span>
+                </div>
+                <p style="font-size:0.79rem;color:#166534;margin:0 0 12px;line-height:1.45;">
+                  Assign your dual <strong>Role + Profession</strong> (e.g. <strong>Admin + Midwife</strong> or <strong>Admin + BHW</strong>) so you are recognized as an authorized clinical vaccinator and prenatal care provider across the system.
+                </p>
+                <form onsubmit="Pages.saveMyRoleProfession(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                  <select id="profile-role-profession-select" class="form-control" style="flex:1;min-width:240px;border-radius:8px;font-weight:600;border-color:#86efac;background:#ffffff;">
+                    <option value="Midwife" ${(s.profession || 'Midwife') === 'Midwife' ? 'selected' : ''}>Admin + Midwife (Full System + Clinical Vaccinator &amp; Maternal Care)</option>
+                    <option value="BHW" ${s.profession === 'BHW' ? 'selected' : ''}>Admin + BHW (Full System + Clinical Vaccinator &amp; Community Outreach)</option>
+                    <option value="IT Specialist" ${s.profession === 'IT Specialist' ? 'selected' : ''}>Admin + IT Specialist (System Only — Non-Clinical)</option>
+                  </select>
+                  <button type="submit" id="btn-save-role-prof" class="btn-prenatal-primary" style="white-space:nowrap;">
+                    <i class="ph-bold ph-floppy-disk"></i> Save Role + Profession
+                  </button>
+                </form>
+              </div>
+              ` : `
+              <!-- Read-Only Role + Profession Section for Midwife & BHW -->
+              <div style="margin-top:16px;padding:16px 18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                  <div style="font-size:0.88rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px;">
+                    <i class="ph-bold ph-identification-badge" style="font-size:1.15rem;color:#0e382c;"></i>
+                    <span>Assigned Role &amp; Clinical Profession</span>
+                  </div>
+                  <span class="badge" style="background:#e2e8f0;color:#334155;font-size:0.72rem;font-weight:700;">
+                    <i class="ph-bold ph-lock-key"></i> View Only (Managed by Admin)
+                  </span>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                  <input type="text" class="form-control" readonly disabled
+                    value="${s.role === 'Midwife' ? 'Midwife • Rural Health Midwife (Clinical Vaccinator & Maternal Care)' : 'BHW • Barangay Health Worker (Clinical Vaccinator & Community Outreach)'}"
+                    style="flex:1;min-width:240px;border-radius:8px;font-weight:700;color:#0e382c;background:#f1f5f9;border-color:#cbd5e1;cursor:not-allowed;">
+                </div>
+                <small style="display:block;margin-top:6px;font-size:0.75rem;color:#64748b;">
+                  Your clinical role and profession are visible on your account and vaccinator records. Only a System Administrator can modify staff role assignments.
+                </small>
+              </div>
+              `}
             </div>
 
           </div>
@@ -3020,6 +3157,49 @@ Object.assign(window.Pages, {
     btn.innerHTML = isHidden
       ? '<i class="ph-bold ph-eye-slash"></i>'
       : '<i class="ph-bold ph-eye"></i>';
+  },
+
+  async saveMyRoleProfession(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const sel = document.getElementById('profile-role-profession-select');
+    const profession = sel ? sel.value : 'Midwife';
+    const btn = document.getElementById('btn-save-role-prof');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    try {
+      const s = Auth.getSession() || {};
+      const res = await API.put('/auth/update-profile', {
+        name: s.name || 'Barangay Health Admin',
+        contact: s.contact || '',
+        profession,
+      });
+      State.cache.staff = null;
+      State.cache.allUsers = null;
+      const raw = sessionStorage.getItem(STORAGE.SESSION);
+      if (raw) {
+        const data = JSON.parse(raw);
+        if (data.user) {
+          data.user.profession = profession;
+          if (res && res.user && res.user.permissions) {
+            data.user.permissions = res.user.permissions;
+          }
+        }
+        sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+      }
+      if (window.Auth && Auth.syncSession) {
+        await Auth.syncSession().catch(() => {});
+      }
+      if (window.UI && UI.renderSidebar) {
+        UI.renderSidebar(Auth.getSession());
+      }
+      UI.toast(`Role + Profession updated to Admin + ${profession}!`, 'success');
+      const targetRoute = Router.currentRoute || 'admin-profile';
+      setTimeout(() => Router.navigate(targetRoute), 300);
+    } catch (err) {
+      UI.toast('Error updating Role + Profession: ' + err.message, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-floppy-disk"></i> Save Role + Profession'; }
+    }
   },
 
   copyMasterCode(code) {
@@ -3058,14 +3238,14 @@ Object.assign(window.Pages, {
       const base64 = e.target.result;
       try {
         const result = await API.put('/auth/upload-photo', { photo: base64 });
-        // Update session
-        const sess = Auth.getSession();
-        if (sess) { sess.profilePhoto = base64; Store.set(STORAGE.SESSION, JSON.parse(sessionStorage.getItem(STORAGE.SESSION))); }
-        // Update in sessionStorage directly
+        // Update session in sessionStorage only (never write JWT to localStorage)
         const raw = sessionStorage.getItem(STORAGE.SESSION);
         if (raw) {
           const data = JSON.parse(raw);
-          data.user.profilePhoto = base64;
+          if (data.user) {
+            data.user.profilePhoto = result?.profilePhotoUrl || base64;
+            data.user.profilePhotoUrl = result?.profilePhotoUrl || base64;
+          }
           sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
         }
         // Update avatar on page

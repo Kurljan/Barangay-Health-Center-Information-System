@@ -13,10 +13,11 @@ const { invalidateUserAuthCache } = require('../middleware/auth');
 const { getActiveConfig, invalidateConfigCache } = require('../utils/configHelper');
 const Settings = require('../models/Settings');
 const { getMailer, maskEmail, sendOtpEmail } = require('../utils/mailer');
-const { sendSms, normalizePhone } = require('../utils/sms');
-const { ADMIN_PROFESSIONS, getEffectiveProfession, getPermissions } = require('../utils/permissions');
+const { sendSms, normalizePhNumber } = require('../utils/sms');
+const { ADMIN_PROFESSIONS, SUPER_ADMIN_EMAIL, isSuperAdmin, getEffectiveProfession, getPermissions } = require('../utils/permissions');
 
 function formatUserPayload(user) {
+  const photoUrl = user.profilePhotoUrl || user.profilePhoto || null;
   return {
     id: user._id,
     name: user.name,
@@ -26,7 +27,8 @@ function formatUserPayload(user) {
     profession: getEffectiveProfession(user),
     permissions: getPermissions(user),
     contact: user.contact || '',
-    profilePhoto: user.profilePhoto || null,
+    profilePhotoUrl: photoUrl,
+    profilePhoto: photoUrl,
     mustChangePassword: user.mustChangePassword || false,
   };
 }
@@ -660,14 +662,23 @@ async function verifyFirstLoginGoogle(req, res) {
 
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (user.status !== 'Active') {
+      return res.status(403).json({ error: 'Account is inactive. Please contact the administrator.' });
+    }
+    if (!user.isFirstLogin) {
+      return res.status(403).json({ error: 'First-login verification is already completed. Please use normal sign in.' });
+    }
+    if (user.email && user.email.toLowerCase().trim() !== googleEmail) {
+      return res.status(403).json({ error: 'Google account email does not match the registered email for this staff account.' });
+    }
 
     // Link Google ID and email
     user.googleId = googleId;
     user.googleEmail = googleEmail;
     user.isGoogleVerified = true;
 
-    // Check if OTP is also verified
-    if (user.isOtpVerified) {
+    // Check if OTP is also verified (or email service is disabled / user has no email)
+    if (!config.email.enabled || !user.email || user.isOtpVerified) {
       user.isFirstLogin = false;
       user.lastLogin = new Date();
       await user.save();
@@ -775,20 +786,26 @@ async function sendForgotPasswordOtp(req, res) {
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
     if (mode === 'sms') {
-      const targetPhone = (phone && String(phone).trim())
-        ? String(phone).trim()
-        : (user.contact && String(user.contact).trim() ? String(user.contact).trim() : (last10 ? cleanInput : ''));
-
-      if (!targetPhone || !normalizePhone(targetPhone)) {
+      const registeredContact = user.contact && String(user.contact).trim() ? String(user.contact).trim() : '';
+      if (!registeredContact) {
         return res.status(400).json({
-          error: 'Please enter a valid Philippine mobile number (e.g. 09171234567) to receive the SMS verification code.',
+          error: 'This account has no registered mobile number. Please use Gmail OTP or contact your System Administrator.',
         });
       }
-
-      // If the user account did not have a contact number saved yet, store it on their profile
-      if (!user.contact || !String(user.contact).trim()) {
-        user.contact = targetPhone;
-        await user.save();
+      const normalizedRegistered = normalizePhNumber(registeredContact);
+      if (phone && String(phone).trim()) {
+        const normalizedProvided = normalizePhNumber(String(phone).trim());
+        if (!normalizedProvided || normalizedProvided !== normalizedRegistered) {
+          return res.status(403).json({
+            error: 'The mobile number provided does not match the registered contact number for this account.',
+          });
+        }
+      }
+      const targetPhone = registeredContact;
+      if (!normalizedRegistered) {
+        return res.status(400).json({
+          error: 'Registered mobile number on this account is invalid. Please contact your System Administrator.',
+        });
       }
 
       await OtpToken.create({
@@ -1125,7 +1142,7 @@ async function logout(req, res) {
  * GET /api/auth/me
  */
 function getMe(req, res) {
-  res.json({ user: req.user });
+  res.json({ user: formatUserPayload(req.user) });
 }
 
 /**
@@ -1178,9 +1195,19 @@ async function changeEmail(req, res) {
     }
 
     const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const cleanNewEmail = String(email).toLowerCase().trim();
+    if (cleanNewEmail === SUPER_ADMIN_EMAIL && !isSuperAdmin(user)) {
+      return res.status(403).json({ error: 'This email address is reserved for the Super Administrator.' });
+    }
+    const existingEmailUser = await User.findOne({ email: cleanNewEmail, _id: { $ne: user._id } }).select('_id').lean();
+    if (existingEmailUser) {
+      return res.status(400).json({ error: 'That email address is already linked to another account.' });
+    }
 
     const old = user.email || 'None';
-    user.email = email.toLowerCase().trim();
+    user.email = cleanNewEmail;
     await user.save();
     invalidateUserAuthCache(user._id);
 
@@ -1201,25 +1228,33 @@ async function changeEmail(req, res) {
 }
 
 /**
- * Update personal profile (Name, Contact Number)
+ * Update personal profile (Name, Contact Number, and Admin Role+Profession)
  * PUT /api/auth/update-profile
  */
 async function updateProfile(req, res) {
   try {
-    const { name, contact } = req.body;
-    if (!name || !name.trim()) {
-      return res.status(400).json({ error: 'Full name is required.' });
-    }
-
+    const { name, contact, role, profession } = req.body;
     const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ error: 'User not found.' });
 
     const oldName = user.name;
     const oldContact = user.contact || '';
-    user.name = name.trim();
-    if (contact !== undefined) {
-      user.contact = contact.trim();
+    const oldProf = user.profession || '';
+
+    if (name !== undefined && String(name).trim()) {
+      user.name = String(name).trim();
     }
+    if (contact !== undefined) {
+      user.contact = String(contact).trim();
+    }
+    if (user.role === 'Admin' && profession !== undefined) {
+      if (ADMIN_PROFESSIONS.includes(profession)) {
+        user.profession = profession;
+      } else if (profession === '') {
+        user.profession = '';
+      }
+    }
+
     await user.save();
     invalidateUserAuthCache(user._id);
 
@@ -1229,11 +1264,11 @@ async function updateProfile(req, res) {
       role: user.role,
       action: 'update',
       target: `User: ${user.username}`,
-      details: `Updated personal profile (Name: "${oldName}" -> "${user.name}", Contact: "${oldContact}" -> "${user.contact}")`,
+      details: `Updated personal profile (Name: "${oldName}" -> "${user.name}", Profession: "${oldProf}" -> "${user.profession || ''}", Contact: "${oldContact}" -> "${user.contact}")`,
     });
 
     res.json({
-      message: 'Profile information updated successfully.',
+      message: 'Profile & role+profession updated successfully.',
       user: formatUserPayload(user),
     });
   } catch (err) {
@@ -1282,8 +1317,8 @@ async function changePassword(req, res) {
         const config = await getActiveConfig();
         if (config.email.enabled) {
           const mailer = await getMailer();
-          if (mailer) {
-            await mailer.sendMail({
+          if (mailer && mailer.transport) {
+            await mailer.transport.sendMail({
               from: config.email.from || `BHIS System <${config.email.user}>`,
               to: user.email,
               subject: '[BHIS Security Confirmation] Your Password Was Changed',
@@ -1363,15 +1398,41 @@ async function uploadPhoto(req, res) {
   try {
     const { photo } = req.body;
     if (!photo) return res.status(400).json({ error: 'No photo provided.' });
-    if (!photo.startsWith('data:image/')) {
+    let photoUrl = String(photo).trim();
+
+    if (photoUrl.startsWith('data:image/')) {
+      if (photoUrl.length > 2 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Image too large. Maximum 1.5MB.' });
+      }
+      const match = photoUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+      if (!match) {
+        return res.status(400).json({ error: 'Invalid image format.' });
+      }
+      const rawExt = match[1].toLowerCase().replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+      const ext = ['jpg', 'png', 'webp', 'gif', 'svg'].includes(rawExt) ? rawExt : 'png';
+      const buf = Buffer.from(match[2], 'base64');
+      try {
+        const fs = require('fs');
+        const path = require('path');
+        const avatarsDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'avatars');
+        fs.mkdirSync(avatarsDir, { recursive: true });
+        const fileName = `avatar_${req.user._id}.${ext}`;
+        fs.writeFileSync(path.join(avatarsDir, fileName), buf);
+        photoUrl = `/uploads/avatars/${fileName}?v=${Date.now()}`;
+      } catch (fsErr) {
+        // Fallback if filesystem is read-only (e.g., serverless runtime)
+        photoUrl = `/uploads/avatars/avatar_${req.user._id}.${ext}`;
+      }
+    } else if (!photoUrl.startsWith('/') && !photoUrl.startsWith('http://') && !photoUrl.startsWith('https://') && !photoUrl.startsWith('assets/')) {
       return res.status(400).json({ error: 'Invalid image format.' });
     }
-    if (photo.length > 2 * 1024 * 1024) {
-      return res.status(400).json({ error: 'Image too large. Maximum 1.5MB.' });
-    }
-    await User.findByIdAndUpdate(req.user._id, { profilePhoto: photo });
+
+    await User.updateOne(
+      { _id: req.user._id },
+      { $set: { profilePhotoUrl: photoUrl }, $unset: { profilePhoto: '' } }
+    );
     invalidateUserAuthCache(req.user._id);
-    res.json({ message: 'Profile photo updated.', profilePhoto: photo });
+    res.json({ message: 'Profile photo updated.', profilePhotoUrl: photoUrl, profilePhoto: photoUrl });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error.' });
@@ -1384,9 +1445,12 @@ async function uploadPhoto(req, res) {
  */
 async function removePhoto(req, res) {
   try {
-    await User.findByIdAndUpdate(req.user._id, { profilePhoto: null });
+    await User.updateOne(
+      { _id: req.user._id },
+      { $set: { profilePhotoUrl: null }, $unset: { profilePhoto: '' } }
+    );
     invalidateUserAuthCache(req.user._id);
-    res.json({ message: 'Profile photo removed.' });
+    res.json({ message: 'Profile photo removed.', profilePhotoUrl: null, profilePhoto: null });
   } catch (err) {
     res.status(500).json({ error: 'Server error.' });
   }
@@ -1427,8 +1491,11 @@ async function forgotPassword(req, res) {
     const resetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/reset-password?token=${rawToken}&uid=${target._id}`;
 
     // Send email
-    const mailer = getMailer();
-    await mailer.sendMail({
+    const mailer = await getMailer();
+    if (!mailer || !mailer.transport) {
+      return res.status(503).json({ error: 'Email service is not configured. Check Admin Settings or .env EMAIL_* credentials.' });
+    }
+    await mailer.transport.sendMail({
       from: process.env.EMAIL_FROM || 'BHIS System <maxismad63@gmail.com>',
       to: target.email,
       subject: 'BHIS — Password Reset Request',

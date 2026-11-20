@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="design-style/bhis-core.css?v=16">
   <link rel="stylesheet" href="design-style/bhis-dashboard.css?v=4">
   <link rel="stylesheet" href="design-style/bhis-clinical.css?v=9">
-  <link rel="stylesheet" href="design-style/bhis-mobile.css?v=3">
+  <link rel="stylesheet" href="design-style/bhis-mobile.css?v=5">
 
   <!-- jsPDF + AutoTable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -170,6 +170,26 @@
   <!-- ===== APP SHELL ===== -->
   <div id="app-shell">
 
+    <!-- Mobile App Top Bar (visible ONLY on <= 768px) -->
+    <header id="mobile-app-topbar" class="mobile-app-topbar" role="banner" aria-label="Mobile app header">
+      <button type="button" class="mobile-app-menu-btn" onclick="UI.toggleSidebar()" aria-label="Open navigation menu">
+        <i class="ph-bold ph-list"></i>
+      </button>
+      <div class="mobile-app-brand" onclick="UI.navigateToHome()">
+        <img src="assets/logo/KibalabagLogo.svg" alt="BHIS" class="mobile-app-brand-logo">
+        <div class="mobile-app-brand-text">
+          <span class="mobile-app-brand-title" id="mobile-topbar-title">BHIS Health</span>
+          <span class="mobile-app-brand-sub" id="mobile-topbar-sub">Barangay Kibalabag</span>
+        </div>
+      </div>
+      <div class="mobile-app-actions">
+        <span class="mobile-app-net-dot" id="mobile-net-dot" title="Connection Status"></span>
+        <button type="button" class="mobile-app-avatar-btn" id="mobile-topbar-avatar" onclick="UI.navigateToProfile()" aria-label="My Profile">
+          U
+        </button>
+      </div>
+    </header>
+
     <!-- Mobile sidebar toggle -->
     <button id="sidebar-toggle" onclick="UI.toggleSidebar()" aria-label="Toggle menu">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -201,6 +221,9 @@
 
     <!-- MAIN CONTENT AREA (dynamically rendered) -->
     <main id="main-content" role="main"></main>
+
+    <!-- Mobile App Bottom Navigation Bar (visible ONLY on <= 768px) -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" role="navigation" aria-label="Mobile bottom navigation"></nav>
   </div>
 
   <!-- ===== MODAL OVERLAY ===== -->
@@ -214,20 +237,20 @@
   <!-- ==================== BHIS MODULAR ARCHITECTURE ==================== -->
   <!-- 1. Core Foundational Services -->
   <script src="js/core/config.js?v=7"></script>
-  <script src="js/core/permissions.js?v=1"></script>
+  <script src="js/core/permissions.js?v=2"></script>
   <script src="js/core/utils.js?v=10"></script>
   <script src="js/core/api.js?v=8"></script>
-  <script src="js/core/auth.js?v=23"></script>
-  <script src="js/core/ui.js?v=10"></script>
-  <script src="js/modules/immunization-helpers.js?v=6"></script>
+  <script src="js/core/auth.js?v=24"></script>
+  <script src="js/core/ui.js?v=13"></script>
+  <script src="js/modules/immunization-helpers.js?v=7"></script>
 
   <!-- 2. Domain Feature Modules -->
-  <script src="js/modules/dashboard.js?v=10"></script>
-  <script src="js/modules/users.js?v=8"></script>
-  <script src="js/modules/settings-audit.js?v=23"></script>
-  <script src="js/modules/prenatal.js?v=18"></script>
-  <script src="js/modules/immunization.js?v=12"></script>
-  <script src="js/modules/reports.js?v=8"></script>
+  <script src="js/modules/dashboard.js?v=12"></script>
+  <script src="js/modules/users.js?v=11"></script>
+  <script src="js/modules/settings-audit.js?v=31"></script>
+  <script src="js/modules/prenatal.js?v=19"></script>
+  <script src="js/modules/immunization.js?v=17"></script>
+  <script src="js/modules/reports.js?v=9"></script>
 
   <!-- 3. Router & Application Bootstrap -->
   <script src="js/core/router.js?v=11"></script>
@@ -275,7 +298,12 @@
       const badge = document.getElementById('pwa-network-badge');
       if (badge) {
         badge.style.color = isOnline ? '#16a34a' : '#d97706';
-        badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${isOnline ? '#16a34a' : '#d97706'};"></span> \${isOnline ? 'Online' : 'Field Mode (Offline)'}`;
+        badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${isOnline ? '#16a34a' : '#d97706'};"></span> ${isOnline ? 'Online' : 'Field Mode (Offline)'}`;
+      }
+      const mobNetDot = document.getElementById('mobile-net-dot');
+      if (mobNetDot) {
+        mobNetDot.style.background = isOnline ? '#22c55e' : '#f59e0b';
+        mobNetDot.title = isOnline ? 'Online' : 'Field Mode (Offline)';
       }
       if (!isOnline) {
         if (window.UI) UI.toast('You are now in Offline Field Mode. Cached patient records are accessible.', 'warning');

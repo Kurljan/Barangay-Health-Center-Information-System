@@ -316,7 +316,8 @@ async function getSettings(req, res) {
           },
           sms: {
             enabled: activeConfig.sms.enabled,
-            apiKey: settings.smsApiKey || '',
+            apiKey: settings.smsApiKey ? '••••••••' : '',
+            hasApiKey: !!(settings.smsApiKey || process.env.TEXTBEE_API_KEY || process.env.SEMAPHORE_API_KEY),
             senderName: settings.smsSenderName || activeConfig.sms.senderName || '',
             hasEnvFallback: !!(process.env.TEXTBEE_API_KEY || process.env.SEMAPHORE_API_KEY),
             isOverridden: !!(settings.smsApiKey && settings.smsApiKey.trim()),
@@ -350,7 +351,17 @@ async function getSettings(req, res) {
           },
           security: {
             suEmail: (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase(),
-            isCurrentUserSuperAdmin: req.user ? (req.user.email || '').trim().toLowerCase() === (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase() : false,
+            isCurrentUserSuperAdmin: await (async () => {
+              if (!req.user) return false;
+              const su = (process.env.SU_EMAIL || 'maxismad63@gmail.com').trim().toLowerCase();
+              let email = (req.user.email || '').trim().toLowerCase();
+              if (!email && (req.user.id || req.user._id)) {
+                const User = require('../models/User');
+                const uDoc = await User.findById(req.user.id || req.user._id).select('email role').lean().catch(() => null);
+                if (uDoc && uDoc.email) email = uDoc.email.trim().toLowerCase();
+              }
+              return req.user.role === 'Admin' && email === su;
+            })(),
           }
         }
       });
@@ -463,7 +474,7 @@ async function updateSettings(req, res) {
     }
     const tokenFields = ['googleCalendarAccessToken', 'googleDriveAccessToken'];
     for (const tf of tokenFields) {
-      if (body[tf] && String(body[tf]).trim()) {
+      if (body[tf] && String(body[tf]).trim() && !String(body[tf]).includes('••••')) {
         try {
           const vRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(String(body[tf]).trim())}`);
           if (!vRes.ok) {
@@ -543,6 +554,8 @@ async function updateSettings(req, res) {
           const appUrl = process.env.APP_URL || 'http://localhost:3000';
           const approvalUrl = `${appUrl}/api/settings/direct-approve-env?requestId=${reqDoc._id}&code=${confirmationCode}`;
 
+          let emailSent = true;
+          let emailError = '';
           try {
             await sendSuperAdminApprovalRequest({
               to: suEmail,
@@ -552,6 +565,8 @@ async function updateSettings(req, res) {
               changeSummary,
             });
           } catch (e) {
+            emailSent = false;
+            emailError = e.message || 'SMTP delivery failed';
             console.warn('sendSuperAdminApprovalRequest error:', e.message);
           }
 
@@ -559,7 +574,11 @@ async function updateSettings(req, res) {
             pendingApproval: true,
             requestId: reqDoc._id,
             targetEmail: maskEmail(suEmail),
-            message: `Super Admin Approval Required: Only the Super Admin (${maskEmail(suEmail)}) can authorize environment variable changes. An alert email containing the confirmation code has been sent to ${maskEmail(suEmail)}. You will be notified via email once approved.`,
+            emailSent,
+            emailError: emailSent ? undefined : emailError,
+            message: emailSent
+              ? `Super Admin Approval Required: Only the Super Admin (${maskEmail(suEmail)}) can authorize environment variable changes. An alert email containing the confirmation code has been sent to ${maskEmail(suEmail)}. You will be notified via email once approved.`
+              : `Super Admin Approval Required: Request was created, but the email to ${maskEmail(suEmail)} failed to send (${emailError}). Check SMTP credentials or enter the Super Admin Master PIN.`,
           });
         }
       }
@@ -568,7 +587,7 @@ async function updateSettings(req, res) {
     // Apply settings changes
     applySettingsBody(settings, body);
     await settings.save();
-    await commitWriteTimestamp(Settings, settings._id);
+    await commitWriteTimestamp(Settings, settings._id, req.user);
     if (hasEnvChanges) {
       syncEnvFile(body);
       // Always notify Super Admin / IT Specialist when API & Cloud Integration settings are modified
@@ -580,8 +599,8 @@ async function updateSettings(req, res) {
         const changeSummary = summarizeChanges(body);
         const summaryText = Array.isArray(changeSummary) ? changeSummary.join('\n') : (changeSummary || 'Configuration updated.');
         const mailer = await require('../utils/mailer').getMailer();
-        if (mailer && recipients.length) {
-          await mailer.sendMail({
+        if (mailer && mailer.transport && recipients.length) {
+          await mailer.transport.sendMail({
             from: process.env.EMAIL_FROM || `BHIS System <${suEmail}>`,
             to: recipients.join(','),
             subject: '[BHIS Security Alert] API & Cloud Integration Settings Modified',
@@ -627,7 +646,8 @@ async function updateSettings(req, res) {
         },
         sms: {
           enabled: !!settings.smsEnabled,
-          apiKey: settings.smsApiKey || '',
+          apiKey: settings.smsApiKey ? '••••••••' : '',
+          hasApiKey: !!settings.smsApiKey,
           senderName: settings.smsSenderName || '',
           isOverridden: !!(settings.smsApiKey && settings.smsApiKey.trim()),
         },
@@ -781,7 +801,7 @@ async function directApproveEnvLink(req, res) {
     let settings = await Settings.findOne() || await Settings.create({});
     applySettingsBody(settings, request.requestedChanges);
     await settings.save();
-    await commitWriteTimestamp(Settings, settings._id);
+    await commitWriteTimestamp(Settings, settings._id, req.user);
     syncEnvFile(request.requestedChanges);
     invalidateConfigCache();
 
@@ -920,24 +940,28 @@ async function restoreDefaultEnv(req, res) {
     } else {
       if (confirmationCode && requestId) {
         const request = await EnvChangeRequest.findById(requestId);
-        if (request && request.status === 'pending') {
-          const cleanCode = confirmationCode.trim();
-          if (cleanCode === request.confirmationCode || cleanCode === suPin) {
-            request.status = 'approved';
-            request.approvedBy = suEmail;
-            request.approvedAt = new Date();
-            await request.save();
+        if (!request || request.status !== 'pending') {
+          return res.status(400).json({ error: 'Approval request not found or already processed.' });
+        }
+        if (request.expiresAt && new Date(request.expiresAt) < new Date()) {
+          return res.status(410).json({ error: 'Approval request has expired. Please submit a new restore request.' });
+        }
+        const cleanCode = confirmationCode.trim();
+        if (cleanCode === request.confirmationCode || cleanCode === suPin) {
+          request.status = 'approved';
+          request.approvedBy = suEmail;
+          request.approvedAt = new Date();
+          await request.save();
 
-            try {
-              await sendAdminApprovalNotification({
-                to: request.adminEmail,
-                adminName: request.adminName,
-                approvedBy: suEmail,
-              });
-            } catch (e) {}
-          } else {
-            return res.status(400).json({ error: 'Invalid confirmation code. The Super Admin must confirm this request.' });
-          }
+          try {
+            await sendAdminApprovalNotification({
+              to: request.adminEmail,
+              adminName: request.adminName,
+              approvedBy: suEmail,
+            });
+          } catch (e) {}
+        } else {
+          return res.status(400).json({ error: 'Invalid confirmation code. The Super Admin must confirm this request.' });
         }
       } else {
         const confCode = Math.floor(100000 + Math.random() * 900000).toString();

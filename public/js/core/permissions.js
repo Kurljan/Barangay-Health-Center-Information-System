@@ -20,9 +20,19 @@ window.Permissions = {
     if (!session) return '';
     if (session.role === 'Admin') {
       if (this.ADMIN_PROFESSIONS.includes(session.profession)) return session.profession;
-      return this.isSuperAdmin(session) ? 'IT Specialist' : 'Midwife';
+      return this.isSuperAdmin(session) ? 'IT Specialist' : '';
     }
     return session.role || '';
+  },
+
+  isClinicalVaccinator(userOrSession) {
+    if (!userOrSession) return false;
+    const role = userOrSession.role;
+    if (role === 'Midwife' || role === 'BHW') return true;
+    if (role === 'Admin' && (userOrSession.profession === 'Midwife' || userOrSession.profession === 'BHW')) {
+      return true;
+    }
+    return false;
   },
 
   get(session) {

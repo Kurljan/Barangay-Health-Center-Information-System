@@ -1242,7 +1242,8 @@ Object.assign(window.Pages, {
     }
 
     const session = Auth.getSession();
-    const canManage = session && (session.role === 'Admin' || session.role === 'Midwife');
+    const canRestore = window.Permissions ? Permissions.has('canWriteMedical', session) : (session && (session.role === 'Admin' || session.role === 'Midwife'));
+    const canDelete = window.Permissions ? Permissions.has('canDeleteMedical', session) : false;
 
     container.innerHTML = `
       <div class="prenatal-table-card">
@@ -1295,10 +1296,12 @@ Object.assign(window.Pages, {
                       <button type="button" class="btn-prenatal-view" onclick="Pages.showPrenatalDetail('${p.id}','${routeKey}')" title="View Full Record">
                         <i class="ph-bold ph-eye"></i> View
                       </button>
-                      ${canManage ? `
+                      ${canRestore ? `
                         <button type="button" class="btn-prenatal-action" onclick="Pages.restorePrenatal('${p.id}','${routeKey}')" title="Restore back to active maternal care list" style="color:#059669;border-color:#a7f3d0;">
                           <i class="ph-bold ph-arrow-counter-clockwise"></i> Restore
                         </button>
+                      ` : ''}
+                      ${canDelete ? `
                         <button type="button" class="btn-prenatal-action" onclick="Pages.deletePrenatal('${p.id}','${routeKey}')" title="Delete record permanently" style="color:#dc2626;border-color:#fecaca;">
                           <i class="ph-bold ph-trash"></i> Delete
                         </button>
@@ -3340,8 +3343,8 @@ Object.assign(window.Pages, {
     const session = Auth.getSession() || {};
     const bpVal = (document.getElementById('lv-bp')?.value || '').trim();
     const bpMatch = bpVal.match(/^(\d{2,3})\/(\d{2,3})$/);
-    if (!bpMatch || Number(bpMatch[1]) < 60 || Number(bpMatch[1]) > 250 || Number(bpMatch[2]) < 40 || Number(bpMatch[2]) > 150) {
-      UI.toast('Blood Pressure must be valid systolic/diastolic mmHg (e.g. 120/80).', 'error');
+    if (!bpMatch || Number(bpMatch[1]) < 70 || Number(bpMatch[1]) > 250 || Number(bpMatch[2]) < 40 || Number(bpMatch[2]) > 150 || Number(bpMatch[1]) <= Number(bpMatch[2])) {
+      UI.toast('Blood Pressure must be valid systolic/diastolic mmHg with systolic > diastolic (e.g. 120/80).', 'error');
       document.getElementById('lv-bp')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
       return;
@@ -3350,20 +3353,25 @@ Object.assign(window.Pages, {
     const wtVal = parseFloat(document.getElementById('lv-weight').value) || 0;
     const fhVal = parseInt(document.getElementById('lv-fh').value) || 0;
     const fhrVal = parseInt(document.getElementById('lv-fhr').value) || 0;
-    if (aogVal < 0 || aogVal > 45) {
-      UI.toast('AOG (weeks) must be between 0 and 45.', 'error');
+    if (aogVal < 1 || aogVal > 45) {
+      UI.toast('AOG (weeks) must be between 1 and 45.', 'error');
       document.getElementById('lv-aog')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
       return;
     }
-    if (wtVal < 25 || wtVal > 200) {
-      UI.toast('Weight (kg) must be between 25 and 200.', 'error');
+    const expectedTrimester = aogVal <= 13 ? '1st' : (aogVal <= 27 ? '2nd' : '3rd');
+    const trimEl = document.getElementById('lv-trimester');
+    if (trimEl && trimEl.value && trimEl.value !== expectedTrimester) {
+      trimEl.value = expectedTrimester;
+    }
+    if (wtVal < 30 || wtVal > 115) {
+      UI.toast('Weight (kg) must be within realistic maternal bounds (30 to 115 kg).', 'error');
       document.getElementById('lv-weight')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
       return;
     }
-    if (fhVal < 0 || fhVal > 55) {
-      UI.toast('Fundal Height (cm) must be between 0 and 55.', 'error');
+    if (fhVal < 0 || fhVal > 45) {
+      UI.toast('Fundal Height (cm) must be between 0 and 45 cm.', 'error');
       document.getElementById('lv-fh')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Visit & Schedule'; }
       return;

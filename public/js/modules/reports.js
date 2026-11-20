@@ -426,17 +426,17 @@ Object.assign(window.Pages, {
           subset = subset.filter(r => r.highRisk || r.status === 'High-Risk');
         }
 
-        if (month !== 'all') {
-          const monthFiltered = subset.filter(p => {
-            const regMatch = (p.dateOfRegistration || '').startsWith(prefix) || String(p.createdAt || '').startsWith(prefix);
-            const visitMatch = (p.visits || []).some(v => v.date && v.date.startsWith(prefix));
-            const ifaMatch = (p.ironFolicAcid || []).some(x => x.date && x.date.startsWith(prefix));
-            const ttMatch = (p.immunizations || []).some(x => x.dateGiven && x.dateGiven.startsWith(prefix));
-            const delMatch = (p.delivery?.deliveryDate || p.delivery?.dateTerminated || '').startsWith(prefix);
-            const ppMatch = (p.postpartumCheckups || []).some(x => x.date && x.date.startsWith(prefix));
+        const datePrefix = month !== 'all' ? prefix : String(year);
+        if (datePrefix) {
+          subset = subset.filter(p => {
+            const regMatch = (p.dateOfRegistration || '').startsWith(datePrefix) || String(p.createdAt || '').startsWith(datePrefix);
+            const visitMatch = (p.visits || []).some(v => v.date && v.date.startsWith(datePrefix));
+            const ifaMatch = (p.ironFolicAcid || []).some(x => x.date && x.date.startsWith(datePrefix));
+            const ttMatch = (p.immunizations || []).some(x => x.dateGiven && x.dateGiven.startsWith(datePrefix));
+            const delMatch = (p.delivery?.deliveryDate || p.delivery?.dateTerminated || '').startsWith(datePrefix);
+            const ppMatch = (p.postpartumCheckups || []).some(x => x.date && x.date.startsWith(datePrefix));
             return regMatch || visitMatch || ifaMatch || ttMatch || delMatch || ppMatch;
           });
-          subset = monthFiltered;
         }
 
         const { headers, rows } = Pages._buildMaternalReportRows(subset, settings);
@@ -472,8 +472,9 @@ Object.assign(window.Pages, {
         } else if (scope === 'pending') {
           subset = subset.filter(c => !Imm.isFIC(c));
         }
-        if (month !== 'all') {
-          subset = subset.filter(c => (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(prefix)) || (c.dob || '').startsWith(prefix) || String(c.createdAt || '').startsWith(prefix));
+        const datePrefix = month !== 'all' ? prefix : String(year);
+        if (datePrefix) {
+          subset = subset.filter(c => (c.vaccines || []).some(v => (v.date || v.dateGiven || '').startsWith(datePrefix)) || (c.dob || '').startsWith(datePrefix) || String(c.createdAt || '').startsWith(datePrefix));
         }
         const finalChildren = subset;
 
@@ -498,10 +499,13 @@ Object.assign(window.Pages, {
               </thead>
               <tbody>
                 ${finalChildren.length ? finalChildren.map((c, i) => {
-                  const vaccines = (c.vaccines || []).map(v => {
-                    const s = VACCINE_SCHEDULE.find(x => x.id === v.vaccineId);
-                    return `${s?.name || v.vaccineId} D${v.dose}${v.dateGiven ? ' (' + fmtMDY(v.dateGiven) + ')' : ''}`;
-                  }).join(', ') || 'None';
+                  const vaccines = (c.vaccines || [])
+                    .filter(v => v.status === 'Given' || !v.status)
+                    .map(v => {
+                      const s = VACCINE_SCHEDULE.find(x => typeof Imm !== 'undefined' && Imm.isMatch ? Imm.isMatch(v.vaccineId, x) : (x.id === v.vaccineId || x.code === v.vaccineId));
+                      const dDate = v.dateGiven || v.date || '';
+                      return `${s?.name || v.vaccineId} D${v.dose ?? v.doseNumber}${dDate ? ' (' + fmtMDY(dDate) + ')' : ''}`;
+                    }).join(', ') || 'None';
                   return `
                     <tr style="background:${i % 2 === 0 ? '#fff' : '#f8fafc'};border-bottom:1px solid #e2e8f0;">
                       <td style="padding:5px 8px;">${i + 1}</td>
