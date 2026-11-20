@@ -146,7 +146,9 @@ Object.assign(window.Pages, {
     }
 
     const rowsHtml = items.length ? items.map(u => {
-      const isSelf = u.id === session.id;
+      const isSelf = u.id === session.id || String(u._id) === String(session.id || session._id);
+      const isSuperAdmin = window.Permissions ? Permissions.isSuperAdmin(session) : ((session.email || '').toLowerCase().trim() === 'maxismad63@gmail.com');
+      const canEditStaffRow = session.role === 'Admin' && (isSuperAdmin || isSelf || u.role === 'Midwife' || u.role === 'BHW');
 
       let roleTheme = {
         bg: '#eff6ff',
@@ -217,7 +219,8 @@ Object.assign(window.Pages, {
           </td>
           <td style="padding:10px 10px;text-align:right;white-space:nowrap;">
             <div style="display:inline-flex;align-items:center;gap:4px;justify-content:flex-end;">
-              <button class="btn-prenatal-view" style="padding:5px 8px;font-size:0.72rem;height:auto;white-space:nowrap;" onclick="Pages.showEditUserModal('${u.id}')" title="Edit Staff Profile &amp; Contact">
+              ${canEditStaffRow ? `
+              <button class="btn-prenatal-view" style="padding:5px 8px;font-size:0.72rem;height:auto;white-space:nowrap;" onclick="Pages.showEditUserModal('${u.id}')" title="Edit Staff Profile, Role &amp; Contact">
                 <i class="ph-bold ph-pencil-simple"></i> Edit
               </button>
               <button class="btn-prenatal-action" style="padding:5px 8px;font-size:0.72rem;height:auto;white-space:nowrap;" onclick="Pages.showResetPwModal('${u.id}')" title="Reset Staff Password">
@@ -234,6 +237,7 @@ Object.assign(window.Pages, {
                   </button>
                 `}
               ` : ''}
+              ` : `<span style="font-size:0.72rem;color:#94a3b8;font-weight:600;"><i class="ph-bold ph-lock-key"></i> Protected Admin</span>`}
             </div>
           </td>
         </tr>`;
@@ -265,12 +269,48 @@ Object.assign(window.Pages, {
       ${UI.paginationHtml(pg, totalPages, '_UPg')}
     `;
 
-    // In-place refresh update
+    // In-place refresh update (keep toolbar inputs, pills, counts & status dropdown in sync with State.users)
     const curTbody = el.querySelector('#users-tbody');
     const curFooter = el.querySelector('#users-footer');
     if (isRefresh && curTbody && curFooter) {
       curTbody.innerHTML = rowsHtml;
       curFooter.innerHTML = footerHtml;
+
+      // Sync search input if not actively focused
+      const searchEl = el.querySelector('#uf-search-input');
+      if (searchEl && document.activeElement !== searchEl) {
+        searchEl.value = State.users.search || '';
+      }
+
+      // Sync role radio pills
+      const activeRoleVal = State.users.filter || 'all';
+      el.querySelectorAll('input[name="uf-role"]').forEach(r => {
+        r.checked = (r.value === activeRoleVal);
+      });
+
+      // Sync status dropdown
+      const statusSel = el.querySelector('#uf-status-select');
+      if (statusSel) {
+        statusSel.value = State.users.statusFilter || 'all';
+      }
+
+      // Sync role pill counts
+      const cAll = el.querySelector('#uf-count-all');
+      const cAdm = el.querySelector('#uf-count-admin');
+      const cMw = el.querySelector('#uf-count-mw');
+      const cBhw = el.querySelector('#uf-count-bhw');
+      if (cAll) cAll.textContent = totalStaff;
+      if (cAdm) cAdm.textContent = adminCount;
+      if (cMw) cMw.textContent = midwifeCount;
+      if (cBhw) cBhw.textContent = bhwCount;
+
+      // Sync Reset button visibility
+      const resetBtn = el.querySelector('#uf-reset-btn');
+      if (resetBtn) {
+        const hasAnyFilter = Boolean((State.users.search && State.users.search.trim()) || activeRoleVal !== 'all' || (State.users.statusFilter && State.users.statusFilter !== 'all'));
+        resetBtn.style.display = hasAnyFilter ? 'inline-flex' : 'none';
+      }
+
       window._UPg = p => Pages._usersPage(el, session, p);
       if (window.lucide) lucide.createIcons();
       return;
@@ -298,11 +338,11 @@ Object.assign(window.Pages, {
 
       <div class="page-content">
         <!-- Filter & Search Toolbar -->
-        <div class="prenatal-filter-card" style="margin-bottom:18px;">
-          <div class="prenatal-filter-left" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;">
-            <div class="prenatal-search-input-wrap" style="min-width:280px;flex:1;max-width:420px;">
+        <div class="prenatal-filter-card" style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div class="prenatal-filter-left" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1;min-width:260px;">
+            <div class="prenatal-search-input-wrap" style="min-width:240px;flex:1;max-width:380px;">
               <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
-              <input type="text" class="prenatal-search-input" placeholder="Search staff name, username, or email…" value="${esc(State.users.search)}"
+              <input type="text" id="uf-search-input" class="prenatal-search-input" placeholder="Search staff name, username, or email…" value="${esc(State.users.search)}"
                 oninput="State.users.search=this.value; clearTimeout(window._usrTmr); window._usrTmr=setTimeout(()=>Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1), 300);"
                 onkeydown="if(event.key==='Enter'){clearTimeout(window._usrTmr);Pages._usersPage(document.getElementById('main-content'),Auth.getSession(),1);}">
             </div>
@@ -310,34 +350,33 @@ Object.assign(window.Pages, {
             <!-- Role Pills -->
             <div class="prenatal-status-pills" onchange="Pages.setUserFilter(event.target.value)">
               <input type="radio" class="prenatal-status-pill-input visually-hidden" name="uf-role" id="uf-all" value="all" ${State.users.filter === 'all' ? 'checked' : ''}>
-              <label class="prenatal-status-pill-label" for="uf-all"><i class="ph-bold ph-users-three"></i> All Roles (${totalStaff})</label>
+              <label class="prenatal-status-pill-label" for="uf-all"><i class="ph-bold ph-users-three"></i> All Roles (<span id="uf-count-all">${totalStaff}</span>)</label>
 
               <input type="radio" class="prenatal-status-pill-input visually-hidden" name="uf-role" id="uf-admin" value="Admin" ${State.users.filter === 'Admin' ? 'checked' : ''}>
-              <label class="prenatal-status-pill-label" for="uf-admin"><i class="ph-bold ph-shield-check" style="color:#2563eb;"></i> Admins (${adminCount})</label>
+              <label class="prenatal-status-pill-label" for="uf-admin"><i class="ph-bold ph-shield-check" style="color:#2563eb;"></i> Admins (<span id="uf-count-admin">${adminCount}</span>)</label>
 
               <input type="radio" class="prenatal-status-pill-input visually-hidden" name="uf-role" id="uf-mw" value="Midwife" ${State.users.filter === 'Midwife' ? 'checked' : ''}>
-              <label class="prenatal-status-pill-label" for="uf-mw"><i class="ph-bold ph-heartbeat" style="color:#059669;"></i> Midwives (${midwifeCount})</label>
+              <label class="prenatal-status-pill-label" for="uf-mw"><i class="ph-bold ph-heartbeat" style="color:#059669;"></i> Midwives (<span id="uf-count-mw">${midwifeCount}</span>)</label>
 
               <input type="radio" class="prenatal-status-pill-input visually-hidden" name="uf-role" id="uf-bhw" value="BHW" ${State.users.filter === 'BHW' ? 'checked' : ''}>
-              <label class="prenatal-status-pill-label" for="uf-bhw"><i class="ph-bold ph-identification-card" style="color:#d97706;"></i> BHW (${bhwCount})</label>
+              <label class="prenatal-status-pill-label" for="uf-bhw"><i class="ph-bold ph-identification-card" style="color:#d97706;"></i> BHW (<span id="uf-count-bhw">${bhwCount}</span>)</label>
             </div>
           </div>
 
-          <div style="display:flex;align-items:center;gap:12px;margin-left:auto;">
+          <div style="display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;">
-              <label for="uf-status-select" style="font-size:0.8rem;font-weight:600;color:#64748b;margin:0;display:flex;align-items:center;gap:4px;">
+              <label for="uf-status-select" style="font-size:0.8rem;font-weight:600;color:#64748b;margin:0;display:flex;align-items:center;gap:4px;white-space:nowrap;">
                 <i class="ph-bold ph-funnel"></i> Status:
               </label>
-              <select id="uf-status-select" class="form-select form-select-sm" style="border-radius:8px;font-size:0.82rem;font-weight:500;padding:6px 12px;border:1px solid #e2e8f0;background-color:#ffffff;color:#1e293b;cursor:pointer;" onchange="Pages.setUserStatusFilter(this.value)">
+              <select id="uf-status-select" class="form-select form-select-sm" style="border-radius:8px;font-size:0.82rem;font-weight:600;padding:6px 34px 6px 12px;min-width:148px;width:auto;border:1px solid #cbd5e1;background-color:#ffffff;color:#1e293b;cursor:pointer;" onchange="Pages.setUserStatusFilter(this.value)">
                 <option value="all" ${State.users.statusFilter === 'all' ? 'selected' : ''}>All Accounts</option>
                 <option value="Active" ${State.users.statusFilter === 'Active' ? 'selected' : ''}>Active Only</option>
                 <option value="Archived" ${State.users.statusFilter === 'Archived' ? 'selected' : ''}>Archived Only</option>
               </select>
             </div>
-            ${(State.users.search || State.users.filter !== 'all' || State.users.statusFilter !== 'all') ? `
-              <button class="btn-prenatal-action" style="padding:6px 12px;font-size:0.78rem;height:auto;color:#64748b;" onclick="Pages.resetUserFilters()" title="Reset Filters">
-                <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
-              </button>` : ''}
+            <button id="uf-reset-btn" class="btn-prenatal-action" style="padding:6px 12px;font-size:0.78rem;height:auto;color:#64748b;display:${(State.users.search || State.users.filter !== 'all' || State.users.statusFilter !== 'all') ? 'inline-flex' : 'none'};" onclick="Pages.resetUserFilters()" title="Reset Filters">
+              <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset
+            </button>
           </div>
         </div>
 
@@ -634,13 +673,16 @@ Object.assign(window.Pages, {
 
         <div class="form-group" id="eu-profession-wrap" style="display:${u.role === 'Admin' ? 'block' : 'none'};margin-bottom:16px;">
           <label style="font-weight:600;font-size:0.85rem;color:#1e293b;">
-            Admin Profession <span style="font-size:0.74rem;color:#64748b;font-weight:400;">(Requires Super Admin IT confirmation to change)</span>
+            Admin Role + Profession <span class="req">*</span>
           </label>
           <select class="form-control" id="eu-profession" style="border-radius:8px;">
-            <option value="Midwife" ${(u.profession || 'Midwife') === 'Midwife' ? 'selected' : ''}>Midwife (Full System + Read/Write Medical)</option>
-            <option value="IT Specialist" ${u.profession === 'IT Specialist' ? 'selected' : ''}>IT Specialist (Full System Only — No Medical Access)</option>
-            <option value="BHW" ${u.profession === 'BHW' ? 'selected' : ''}>BHW (Full System + Read-Only Medical)</option>
+            <option value="Midwife" ${(u.profession || 'Midwife') === 'Midwife' ? 'selected' : ''}>Admin + Midwife (Full System + Clinical Vaccinator &amp; Maternal Care)</option>
+            <option value="BHW" ${u.profession === 'BHW' ? 'selected' : ''}>Admin + BHW (Full System + Clinical Vaccinator &amp; Community Health)</option>
+            <option value="IT Specialist" ${u.profession === 'IT Specialist' ? 'selected' : ''}>Admin + IT Specialist (System Only — Non-Clinical)</option>
           </select>
+          <small style="display:block;margin-top:5px;font-size:0.75rem;color:#047857;font-weight:600;">
+            <i class="ph-bold ph-syringe"></i> Assigning <strong>Admin + Midwife</strong> or <strong>Admin + BHW</strong> authorizes this administrator as a clinical vaccinator.
+          </small>
         </div>
 
         <div class="form-row">
@@ -695,6 +737,11 @@ Object.assign(window.Pages, {
       const expectedWriteTS = window.Concurrency ? Concurrency.getExpectedWriteTS() : null;
       const res = await API.put('/users/' + userId, { name, role, profession, contact, email, expectedWriteTS });
       State.cache.allUsers = null; // Clear metrics cache
+      State.cache.staff = null; // Clear vaccinator staff cache so dropdowns reflect new role+profession immediately
+      const curSess = Auth.getSession();
+      if (curSess && String(curSess.id || curSess._id) === String(userId)) {
+        if (window.Auth && Auth.syncSession) await Auth.syncSession().catch(() => {});
+      }
       UI.closeModal();
       if (res && res.pendingSuperAdminApproval) {
         this.showConfirmProfessionModal(userId, res.requestedProfession, res.message);
