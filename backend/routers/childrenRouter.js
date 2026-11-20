@@ -14,7 +14,7 @@ router.post('/', requirePermission('canWriteMedical'), childrenController.create
 router.put('/:id', requirePermission('canWriteMedical'), childrenController.updateChild);
 router.put('/:id/archive', requirePermission('canWriteMedical'), childrenController.archiveChild);
 router.put('/:id/restore', requirePermission('canWriteMedical'), childrenController.restoreChild);
-router.delete('/:id', requirePermission('canWriteMedical'), childrenController.deleteChild);
+router.delete('/:id', requirePermission('canDeleteMedical'), childrenController.deleteChild);
 
 router.put('/:id/vaccines', requirePermission('canWriteMedical'), childrenController.syncVaccines);
 router.post('/:id/schedule', requirePermission('canWriteMedical'), childrenController.addOrUpdateSchedule);
