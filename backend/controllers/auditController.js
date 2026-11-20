@@ -23,21 +23,24 @@ async function getAuditLogs(req, res) {
     if (dateFrom || dateTo) {
       filter.timestamp = {};
       if (dateFrom) {
-        const fromDateStr = dateFrom.includes('T') ? dateFrom : `${dateFrom}T00:00:00.000`;
+        const fromDateStr = dateFrom.includes('T') ? dateFrom : `${dateFrom}T00:00:00.000+08:00`;
         filter.timestamp.$gte = new Date(fromDateStr);
       }
       if (dateTo) {
-        const toDateStr = dateTo.includes('T') ? dateTo : `${dateTo}T23:59:59.999`;
+        const toDateStr = dateTo.includes('T') ? dateTo : `${dateTo}T23:59:59.999+08:00`;
         filter.timestamp.$lte = new Date(toDateStr);
       }
     }
+
+    const pNum = Math.max(1, Number(page) || 1);
+    const lNum = Math.max(1, Number(limit) || 50);
 
     const [total, rawLogs, usersList, summaryFacet] = await Promise.all([
       AuditLog.countDocuments(filter),
       AuditLog.find(filter)
         .sort({ timestamp: -1 })
-        .skip((page - 1) * limit)
-        .limit(Number(limit))
+        .skip((pNum - 1) * lNum)
+        .limit(lNum)
         .lean(),
       User.find({}).select('_id username name').lean().catch(() => []),
       AuditLog.aggregate([
@@ -161,22 +164,24 @@ async function getMyActivityLogs(req, res) {
     if (dateFrom || dateTo) {
       const ts = {};
       if (dateFrom) {
-        ts.$gte = new Date(dateFrom.includes('T') ? dateFrom : `${dateFrom}T00:00:00.000`);
+        ts.$gte = new Date(dateFrom.includes('T') ? dateFrom : `${dateFrom}T00:00:00.000+08:00`);
       }
       if (dateTo) {
-        ts.$lte = new Date(dateTo.includes('T') ? dateTo : `${dateTo}T23:59:59.999`);
+        ts.$lte = new Date(dateTo.includes('T') ? dateTo : `${dateTo}T23:59:59.999+08:00`);
       }
       clauses.push({ timestamp: ts });
     }
 
     const filter = clauses.length === 1 ? ownerScope : { $and: clauses };
+    const pNum = Math.max(1, Number(page) || 1);
+    const lNum = Math.max(1, Number(limit) || 30);
 
     const [total, rawLogs, usersList, summaryFacet] = await Promise.all([
       AuditLog.countDocuments(filter),
       AuditLog.find(filter)
         .sort({ timestamp: -1 })
-        .skip((page - 1) * limit)
-        .limit(Number(limit))
+        .skip((pNum - 1) * lNum)
+        .limit(lNum)
         .lean(),
       User.find({}).select('_id username name').lean().catch(() => []),
       AuditLog.aggregate([

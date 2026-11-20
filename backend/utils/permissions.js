@@ -15,9 +15,18 @@ function getEffectiveProfession(user) {
   if (!user) return '';
   if (user.role === 'Admin') {
     if (ADMIN_PROFESSIONS.includes(user.profession)) return user.profession;
-    return isSuperAdmin(user) ? 'IT Specialist' : 'Midwife';
+    return isSuperAdmin(user) ? 'IT Specialist' : '';
   }
   return user.role || '';
+}
+
+function isClinicalStaff(user) {
+  if (!user) return false;
+  if (user.role === 'Midwife' || user.role === 'BHW') return true;
+  if (user.role === 'Admin' && (user.profession === 'Midwife' || user.profession === 'BHW')) {
+    return true;
+  }
+  return false;
 }
 
 function getPermissions(user) {
@@ -67,6 +76,7 @@ module.exports = {
   SUPER_ADMIN_EMAIL,
   isSuperAdmin,
   getEffectiveProfession,
+  isClinicalStaff,
   getPermissions,
   getExpectedMasterCode,
 };
