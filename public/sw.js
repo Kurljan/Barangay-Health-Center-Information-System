@@ -3,7 +3,7 @@
    Barangay Kibalabag Health Information System
    ========================================================================== */
 
-const CACHE_NAME = 'bhis-pwa-v5';
+const CACHE_NAME = 'bhis-pwa-v6';
 const API_CACHE_NAME = 'bhis-api-cache-v1';
 
 const APP_SHELL = [
@@ -11,11 +11,14 @@ const APP_SHELL = [
   '/app.html',
   '/index.html',
   '/staff.html',
-  '/app.css',
-  '/css/design-system.css',
+  '/design-style/bhis-core.css',
+  '/design-style/bhis-dashboard.css',
+  '/design-style/bhis-clinical.css',
+  '/design-style/bhis-mobile.css',
   '/manifest.json',
   '/assets/logo/KibalabagLogo.svg',
   '/js/core/config.js',
+  '/js/core/permissions.js',
   '/js/core/api.js',
   '/js/core/auth.js',
   '/js/core/router.js',
@@ -103,13 +106,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. App Shell HTML / JS / CSS: Network-First so code updates apply immediately
+  // 2. SPA Navigations & App Shell HTML / JS / CSS: Network-First so Vercel updates apply immediately
   if (
     url.origin === self.location.origin &&
-    (url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css'))
+    (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css'))
   ) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const respClone = networkResponse.clone();
@@ -119,7 +122,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match('/app.html') : undefined)))
     );
     return;
   }
