@@ -4846,28 +4846,38 @@ Object.assign(window.Pages, {
       const overdue = isPrenatalOverdue(p);
       const statusBadge = overdue
         ? `<span class="badge badge-overdue">Overdue Visit</span>`
-        : `<span class="badge badge-${p.status === 'Active' ? 'active' : 'high-risk'}">${p.status}</span>`;
+        : `<span class="badge badge-${p.status === 'Active' ? 'active' : 'high-risk'}">${esc(p.status)}</span>`;
       const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
-      return `<tr class="${overdue ? 'row-overdue' : p.highRisk ? 'row-highrisk' : ''}">
+      const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PT';
+      return `<tr>
                     <td>
-                      <div style="font-weight:600;">${esc(displayName)}</div>
-                      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">
-                        ${p.socioEconomicStatus ? `<span class="badge badge-info" style="font-size:0.65rem;">${esc(p.socioEconomicStatus)}</span>` : ''}
-                        ${p.highRisk ? `<span class="badge badge-high-risk" style="font-size:0.65rem;">⚠ High-Risk</span>` : ''}
+                      <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:34px;height:34px;border-radius:10px;background:${p.highRisk ? '#fee2e2' : '#ecfdf5'};color:${p.highRisk ? '#dc2626' : '#0e382c'};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.78rem;flex-shrink:0;">${esc(initials)}</div>
+                        <div style="min-width:0;">
+                          <div style="font-weight:700;color:#0f172a;">${esc(displayName)}</div>
+                          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
+                            ${p.socioEconomicStatus ? `<span class="badge badge-info" style="font-size:0.65rem;">${esc(p.socioEconomicStatus)}</span>` : ''}
+                            ${p.highRisk ? `<span class="badge badge-high-risk" style="font-size:0.65rem;"><i class="ph-bold ph-warning"></i> High-Risk</span>` : ''}
+                          </div>
+                        </div>
                       </div>
                     </td>
-                    <td><span style="font-family:monospace;font-size:0.85rem;">${esc(p.familySerialNo || '—')}</span></td>
-                    <td>${p.ageCategory ? esc(p.ageCategory) : (p.age ? p.age + ' y/o' : '—')}</td>
-                    <td>${fmtMDY(p.lmp)}</td>
-                    <td>${fmtMDY(p.edc || p.edd)}</td>
-                    <td>G${p.gravida || 1}P${p.para || 0}</td>
-                    <td>${statusBadge}</td>
-                    <td><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewPrenatalDetail('${p.id}')">View</button></td>
+                    <td><span style="font-family:monospace;font-size:0.82rem;font-weight:600;color:#475569;background:#f8fafc;padding:3px 8px;border-radius:6px;border:1px solid #e2e8f0;white-space:nowrap;">${esc(p.familySerialNo || '—')}</span></td>
+                    <td style="white-space:nowrap;color:#334155;font-weight:500;">${p.ageCategory ? esc(p.ageCategory) : (p.age ? p.age + ' y/o' : '—')}</td>
+                    <td style="white-space:nowrap;color:#475569;">${fmtMDY(p.lmp)}</td>
+                    <td style="white-space:nowrap;color:#475569;">${fmtMDY(p.edc || p.edd)}</td>
+                    <td style="white-space:nowrap;font-weight:700;color:#0f172a;">G${p.gravida || 1}P${p.para || 0}</td>
+                    <td style="white-space:nowrap;">${statusBadge}</td>
+                    <td style="white-space:nowrap;text-align:right;">
+                      <button type="button" class="btn-prenatal-action" onclick="Pages.bhwViewPrenatalDetail('${p.id}')" title="View patient record">
+                        <i class="ph-bold ph-eye"></i> View
+                      </button>
+                    </td>
                   </tr>`;
-    }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🤰</div><p>No active prenatal patients found.</p></div></td></tr>`;
+    }).join('') : `<tr><td colspan="8"><div class="empty-state" style="padding:40px 16px;"><div class="empty-state-icon"><i class="ph-bold ph-baby" style="font-size:2rem;color:#94a3b8;"></i></div><p style="margin-top:8px;color:#64748b;font-weight:600;">No active prenatal patients found.</p></div></td></tr>`;
 
     const footerHtml = `
-      <span class="table-info">Showing ${items.length} of ${total} patients</span>
+      <span class="table-info">Showing <strong>${items.length}</strong> of <strong>${total}</strong> prenatal patients</span>
       ${UI.paginationHtml(pg, totalPages, '_BPPg')}
     `;
 
@@ -4882,38 +4892,50 @@ Object.assign(window.Pages, {
     }
 
     const activeEl = document.activeElement;
-    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const wasSearchFocused = activeEl && (activeEl.classList.contains('prenatal-search-input') || activeEl.classList.contains('search-input'));
     const selStart = wasSearchFocused ? activeEl.selectionStart : null;
     const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>Prenatal Records</h1>
-        <p>View active prenatal patients in the barangay. <em>Read-only access.</em></p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-heart-straight"></i> Maternal Care Registry &middot; View Only</div>
+          <h1 class="prenatal-title">Prenatal Records</h1>
+          <p class="prenatal-subtitle">View active prenatal patients in the barangay for community follow-up and home visits.</p>
+        </div>
       </div>
+
       <div class="page-content">
-        <div class="alert alert-info">ℹ️ You have <strong>read-only</strong> access to prenatal records. To register or update patients, please contact the Midwife.</div>
-        <div class="table-wrapper">
-          <div class="table-toolbar">
-            <div class="search-input-wrapper">
-              <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" class="search-input" placeholder="Search by patient name or address…" value="${esc(State.prenatal.search || '')}"
-                oninput="State.prenatal.search=this.value; clearTimeout(window._bhwPrenatalTmr); window._bhwPrenatalTmr=setTimeout(()=>Pages._bhwPrenatalList(document.getElementById('main-content'),null,1), 300);"
-                onkeydown="if(event.key==='Enter'){clearTimeout(window._bhwPrenatalTmr);Pages._bhwPrenatalList(document.getElementById('main-content'),null,1);}">
-            </div>
+        <div style="display:flex;align-items:center;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:12px;padding:11px 16px;margin-bottom:16px;font-size:0.84rem;">
+          <i class="ph-bold ph-info" style="font-size:1.1rem;flex-shrink:0;"></i>
+          <span>You have <strong>read-only</strong> access to prenatal records. To register or update patients, please coordinate with the Rural Health Midwife.</span>
+        </div>
+
+        <div class="prenatal-filter-card" style="margin-bottom:16px;">
+          <div class="prenatal-search-input-wrap" style="max-width:460px;flex:1;">
+            <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+            <input type="text" class="prenatal-search-input" id="bhw-prenatal-search" placeholder="Search by patient name, FSN, or address…" value="${esc(State.prenatal.search || '')}"
+              oninput="State.prenatal.search=this.value; clearTimeout(window._bhwPrenatalTmr); window._bhwPrenatalTmr=setTimeout(()=>Pages._bhwPrenatalList(document.getElementById('main-content'),null,1), 300);"
+              onkeydown="if(event.key==='Enter'){clearTimeout(window._bhwPrenatalTmr);Pages._bhwPrenatalList(document.getElementById('main-content'),null,1);}">
           </div>
+          <div style="font-size:0.8rem;color:#64748b;font-weight:600;margin-left:auto;">
+            <i class="ph-bold ph-users" style="color:#0e382c;"></i> ${total} active record${total === 1 ? '' : 's'}
+          </div>
+        </div>
+
+        <div class="prenatal-table-card">
           <div style="overflow-x:auto;">
-            <table>
+            <table class="prenatal-table">
               <thead>
                 <tr>
-                  <th>Patient Name</th>
-                  <th>Family Serial No.</th>
-                  <th>Age / Category</th>
+                  <th><i class="ph-bold ph-user"></i> Patient Name</th>
+                  <th><i class="ph-bold ph-identification-card"></i> Family Serial No.</th>
+                  <th><i class="ph-bold ph-calendar"></i> Age / Category</th>
                   <th>LMP (mm/dd/yy)</th>
                   <th>EDC (mm/dd/yy)</th>
                   <th>G/P</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th><i class="ph-bold ph-tag"></i> Status</th>
+                  <th style="text-align:right;">Action</th>
                 </tr>
               </thead>
               <tbody id="bhw-prenatal-tbody">
@@ -4921,7 +4943,7 @@ Object.assign(window.Pages, {
               </tbody>
             </table>
           </div>
-          <div class="table-footer" id="bhw-prenatal-footer">
+          <div class="prenatal-table-footer" id="bhw-prenatal-footer">
             ${footerHtml}
           </div>
         </div>
@@ -4930,7 +4952,7 @@ Object.assign(window.Pages, {
     if (window.lucide) lucide.createIcons();
 
     if (wasSearchFocused) {
-      const newSearch = el.querySelector('.search-input');
+      const newSearch = el.querySelector('#bhw-prenatal-search');
       if (newSearch) {
         newSearch.focus();
         try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }

@@ -2,15 +2,15 @@
 const mongoose = require('mongoose');
 
 const childSchema = new mongoose.Schema({
-  firstName:   { type: String, required: true, trim: true },
-  middleName:  { type: String, trim: true, default: '' },
-  lastName:    { type: String, required: true, trim: true },
-  suffix:      { type: String, trim: true, default: '' },
+  firstName:   { type: String, required: true, trim: true, maxlength: 50 },
+  middleName:  { type: String, trim: true, default: '', maxlength: 50 },
+  lastName:    { type: String, required: true, trim: true, maxlength: 50 },
+  suffix:      { type: String, trim: true, default: '', maxlength: 10 },
   dob:         { type: String, required: true },    // Date of birth (ISO date string)
   sex:         { type: String, required: true, enum: ['Male', 'Female'] },
   motherId:    { type: mongoose.Schema.Types.ObjectId, ref: 'PrenatalPatient', default: null },
   purokId:     { type: mongoose.Schema.Types.ObjectId, ref: 'Purok', default: null },
-  contact:     { type: String, default: '' },
+  contact:     { type: String, default: '', trim: true, maxlength: 20 },
   archived:    { type: Boolean, default: false },
   createdById: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
@@ -31,6 +31,11 @@ childSchema.pre('validate', function(next) {
   }
   if (this.archived === undefined || this.archived === null) {
     this.archived = false;
+  }
+  const rawMid = (this.middleName || '').trim();
+  const invalidNameRe = /[^A-Za-zÀ-ÿ\s'\-.]/;
+  if (invalidNameRe.test(this.firstName || '') || (rawMid && rawMid !== 'N/A' && invalidNameRe.test(rawMid)) || invalidNameRe.test(this.lastName || '')) {
+    return next(new Error('Child First Name, Middle Name, and Last Name can only contain letters, spaces, hyphens, apostrophes, and periods.'));
   }
   if (this.dob) {
     const cleanDob = String(this.dob).split('T')[0].trim();
