@@ -2897,7 +2897,7 @@ Object.assign(window.Pages, {
                   </div>
                   <div class="profile-info-content">
                     <div class="profile-info-label">Current Session Started</div>
-                    <div class="profile-info-val" style="font-size:0.80rem;">${fmtDT(s.loginTime)}</div>
+                    <div class="profile-info-val" style="font-size:0.80rem;">${fmtDT(s.loginTime || s.lastLogin)}</div>
                   </div>
                 </div>
               </div>
@@ -2926,7 +2926,34 @@ Object.assign(window.Pages, {
                 </div>
               </div>
 
-              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:20px;">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:20px;">
+                <!-- Change Full Name Form -->
+                <div style="background:#f8fafc;padding:20px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                      <i class="ph-bold ph-user-circle" style="color:#0e382c;font-size:1.1rem;"></i>
+                      <strong style="font-size:0.95rem;color:#0f172a;">Change Full Name</strong>
+                    </div>
+                    <p style="font-size:0.80rem;color:#64748b;margin:0 0 14px 0;">Update your display name shown across records, logs, and your profile.</p>
+
+                    <form onsubmit="Pages.changeDisplayName(event)" novalidate>
+                      <div class="form-group" style="margin-bottom:12px;">
+                        <label style="font-weight:700;font-size:0.83rem;color:#0f172a;">Full Name *</label>
+                        <div class="profile-input-wrap" style="margin-top:6px;">
+                          <span class="profile-input-icon"><i class="ph-bold ph-user"></i></span>
+                          <input type="text" class="profile-input-field" id="dn-new" maxlength="80" required autocomplete="off" value="${esc(s.name || '')}" placeholder="e.g. Maria Santos" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'')">
+                        </div>
+                        <small style="display:block;margin-top:5px;font-size:0.75rem;color:#64748b;">Current name: <strong style="color:#0f172a;">${esc(s.name || '—')}</strong></small>
+                        <small id="dn-error" style="display:none;margin-top:5px;font-size:0.78rem;color:#dc2626;font-weight:600;"></small>
+                      </div>
+
+                      <button type="submit" id="dn-submit-btn" class="btn-prenatal-action" style="background:#0e382c;color:#ffffff;border-color:#0e382c;width:100%;justify-content:center;">
+                        <i class="ph-bold ph-floppy-disk"></i> Update Name
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
                 <!-- Change Username Form -->
                 <div style="background:#f8fafc;padding:20px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-direction:column;justify-content:space-between;">
                   <div>
@@ -3199,6 +3226,62 @@ Object.assign(window.Pages, {
       UI.toast('Error updating Role + Profession: ' + err.message, 'error');
     } finally {
       if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-floppy-disk"></i> Save Role + Profession'; }
+    }
+  },
+
+  async changeDisplayName(e) {
+    e.preventDefault();
+    const inp = document.getElementById('dn-new');
+    const errEl = document.getElementById('dn-error');
+    const btn = document.getElementById('dn-submit-btn');
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+    const newName = (inp ? inp.value : '').trim();
+    const s = Auth.getSession() || {};
+
+    if (!newName || newName.length < 2) {
+      if (errEl) { errEl.textContent = 'Full Name must be at least 2 characters.'; errEl.style.display = 'block'; }
+      return;
+    }
+    if (newName.length > 80) {
+      if (errEl) { errEl.textContent = 'Full Name must be 80 characters or fewer.'; errEl.style.display = 'block'; }
+      return;
+    }
+    if (/[^A-Za-zÀ-ÿ '\-.]/.test(newName)) {
+      if (errEl) { errEl.textContent = 'Full Name can only contain letters, spaces, hyphens, apostrophes, and periods.'; errEl.style.display = 'block'; }
+      return;
+    }
+    if (newName === (s.name || '').trim()) {
+      UI.toast('Your display name is already set to that value.', 'info');
+      return;
+    }
+
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph-bold ph-spinner spin"></i> Saving...'; }
+    try {
+      const res = await API.put('/auth/update-profile', { name: newName });
+      const raw = sessionStorage.getItem(STORAGE.SESSION);
+      if (raw) {
+        const data = JSON.parse(raw);
+        if (data.user) {
+          data.user.name = (res && res.user && res.user.name) || newName;
+        }
+        sessionStorage.setItem(STORAGE.SESSION, JSON.stringify(data));
+      }
+      if (window.Auth && Auth.syncSession) {
+        await Auth.syncSession().catch(() => {});
+      }
+      if (window.UI && UI.renderSidebar) {
+        UI.renderSidebar(Auth.getSession());
+      }
+      UI.toast('Full name updated successfully!', 'success');
+      const mainEl = document.getElementById('main-content');
+      if (mainEl) Pages.profilePage(mainEl, Auth.getSession());
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message || 'Failed to update name.'; errEl.style.display = 'block'; }
+      UI.toast('Error updating name: ' + err.message, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="ph-bold ph-floppy-disk"></i> Update Name'; }
     }
   },
 
@@ -3483,8 +3566,8 @@ Object.assign(window.Pages, {
         <div class="med-card">
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;">
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-              <input type="text" class="form-control" id="mylog-search" value="${esc(State.myLog.search)}" placeholder="Search target or details..." style="width:220px;">
-              <select class="form-control" id="mylog-action" style="width:150px;">
+              <input type="text" class="form-control" id="mylog-search" value="${esc(State.myLog.search)}" placeholder="Search target or details..." style="width:220px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;border-radius:10px;height:38px;font-size:0.84rem;">
+              <select class="form-control" id="mylog-action" style="width:155px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;border-radius:10px;height:38px;font-size:0.84rem;">
                 <option value="all" ${State.myLog.action === 'all' ? 'selected' : ''}>All Actions</option>
                 <option value="login" ${State.myLog.action === 'login' ? 'selected' : ''}>Login</option>
                 <option value="logout" ${State.myLog.action === 'logout' ? 'selected' : ''}>Logout</option>
@@ -3494,10 +3577,10 @@ Object.assign(window.Pages, {
                 <option value="view" ${State.myLog.action === 'view' ? 'selected' : ''}>View</option>
                 <option value="export" ${State.myLog.action === 'export' ? 'selected' : ''}>Export</option>
               </select>
-              <input type="date" class="form-control" id="mylog-from" value="${esc(State.myLog.dateFrom)}" style="width:145px;">
-              <input type="date" class="form-control" id="mylog-to" value="${esc(State.myLog.dateTo)}" style="width:145px;">
-              <button class="btn btn-dark btn-sm" style="background:#0e382c;border-color:#0e382c;" onclick="State.myLog.search=document.getElementById('mylog-search').value.trim();State.myLog.action=document.getElementById('mylog-action').value;State.myLog.dateFrom=document.getElementById('mylog-from').value;State.myLog.dateTo=document.getElementById('mylog-to').value;Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),1)">Filter</button>
-              <button class="btn btn-outline btn-sm" onclick="State.myLog={search:'',action:'all',dateFrom:'',dateTo:''};Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),1)">Reset</button>
+              <input type="date" class="form-control" id="mylog-from" value="${esc(State.myLog.dateFrom)}" style="width:150px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;border-radius:10px;height:38px;font-size:0.84rem;">
+              <input type="date" class="form-control" id="mylog-to" value="${esc(State.myLog.dateTo)}" style="width:150px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;border-radius:10px;height:38px;font-size:0.84rem;">
+              <button class="btn btn-dark btn-sm" style="background:#0e382c;border-color:#0e382c;height:38px;padding:0 16px;border-radius:10px;font-weight:600;" onclick="State.myLog.search=document.getElementById('mylog-search').value.trim();State.myLog.action=document.getElementById('mylog-action').value;State.myLog.dateFrom=document.getElementById('mylog-from').value;State.myLog.dateTo=document.getElementById('mylog-to').value;Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),1)">Filter</button>
+              <button class="btn btn-outline btn-sm" style="height:38px;padding:0 14px;border-radius:10px;border:1.5px solid #cbd5e1;color:#334155;font-weight:600;" onclick="State.myLog={search:'',action:'all',dateFrom:'',dateTo:''};Pages.myActivityLog(document.getElementById('main-content'),Auth.getSession(),1)">Reset</button>
             </div>
             <span style="font-size:0.8rem;color:var(--med-text-muted);">${data.total || 0} entries</span>
           </div>

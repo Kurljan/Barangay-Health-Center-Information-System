@@ -1242,7 +1242,14 @@ async function updateProfile(req, res) {
     const oldProf = user.profession || '';
 
     if (name !== undefined && String(name).trim()) {
-      user.name = String(name).trim();
+      const cleanName = String(name).trim();
+      if (cleanName.length < 2 || cleanName.length > 80) {
+        return res.status(400).json({ error: 'Full Name must be between 2 and 80 characters.' });
+      }
+      if (/[^A-Za-zÀ-ÿ '\-.]/.test(cleanName)) {
+        return res.status(400).json({ error: 'Full Name can only contain letters, spaces, hyphens, apostrophes, and periods.' });
+      }
+      user.name = cleanName;
     }
     if (contact !== undefined) {
       user.contact = String(contact).trim();

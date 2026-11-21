@@ -418,6 +418,9 @@ const Auth = {
         sessionStorage.removeItem(STORAGE.SESSION);
         return null;
       }
+      if (parsed.user && !parsed.user.loginTime) {
+        parsed.user.loginTime = parsed.sessionStartedAt || parsed.user.lastLogin || parsed.lastActivity || null;
+      }
       return parsed.user;
     } catch (e) {
       return null;
@@ -425,7 +428,14 @@ const Auth = {
   },
 
   setSession(token, user) {
-    sessionStorage.setItem(STORAGE.SESSION, JSON.stringify({ token, user, lastActivity: new Date().toISOString() }));
+    const nowIso = new Date().toISOString();
+    const enrichedUser = user ? { ...user, loginTime: user.loginTime || nowIso } : user;
+    sessionStorage.setItem(STORAGE.SESSION, JSON.stringify({
+      token,
+      user: enrichedUser,
+      sessionStartedAt: nowIso,
+      lastActivity: nowIso,
+    }));
   },
 
   clearSession() { sessionStorage.removeItem(STORAGE.SESSION); },
@@ -451,6 +461,8 @@ const Auth = {
           status: u.status,
           profilePhoto: u.profilePhotoUrl || u.profilePhoto || null,
           profilePhotoUrl: u.profilePhotoUrl || u.profilePhoto || null,
+          lastLogin: u.lastLogin || data.user?.lastLogin || null,
+          loginTime: data.user?.loginTime || data.sessionStartedAt || u.lastLogin || data.lastActivity || new Date().toISOString(),
         };
         const roleChanged = data.user && (data.user.role !== freshUser.role || data.user.profession !== freshUser.profession);
         data.user = freshUser;
