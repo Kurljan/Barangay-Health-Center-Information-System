@@ -658,7 +658,7 @@ Object.assign(window.Pages, {
                 'Action Alerts',
                 overdueList.length + highRiskList.length,
                 [
-                  ...highRiskList.slice(0, 3).map(p => ({
+                  ...highRiskList.map(p => ({
                     kind: 'prenatal',
                     id: p.id || p._id,
                     route: 'admin-prenatal',
@@ -670,7 +670,7 @@ Object.assign(window.Pages, {
                     sub: `Gravida ${p.gravida || 1} • ${p.address || 'Barangay'}`,
                     btnLabel: 'View'
                   })),
-                  ...overdueList.slice(0, 3).map(c => ({
+                  ...overdueList.map(c => ({
                     kind: 'child',
                     id: c.id || c._id,
                     route: 'admin-immunization',
@@ -1691,7 +1691,7 @@ Object.assign(window.Pages, {
                 'Clinical Action Alerts',
                 overdueVaccine.length + overdueVisit.length + highRiskList.length,
                 [
-                  ...highRiskList.slice(0, 3).map(p => ({
+                  ...highRiskList.map(p => ({
                     kind: 'prenatal',
                     id: p.id || p._id,
                     route: 'midwife-prenatal',
@@ -1703,7 +1703,7 @@ Object.assign(window.Pages, {
                     sub: `Gravida ${p.gravida || 1} • ${p.address || 'Barangay'}`,
                     btnLabel: 'Review'
                   })),
-                  ...overdueVisit.slice(0, 3).map(p => ({
+                  ...overdueVisit.map(p => ({
                     kind: 'prenatal',
                     id: p.id || p._id,
                     route: 'midwife-prenatal',
@@ -1715,7 +1715,7 @@ Object.assign(window.Pages, {
                     sub: `LMP: ${fmtDate(p.lmp)}`,
                     btnLabel: 'Record'
                   })),
-                  ...overdueVaccine.slice(0, 3).map(c => ({
+                  ...overdueVaccine.map(c => ({
                     kind: 'child',
                     id: c.id || c._id,
                     route: 'midwife-immunization',
@@ -2619,11 +2619,42 @@ Object.assign(window.Pages, {
               <input type="text" class="med-search-input" id="donezo-search-input" placeholder="Search child, mother, or purok..." oninput="UI.handleGlobalSearch(event)" autocomplete="off">
               <div id="donezo-search-dropdown" style="display:none; position:absolute; top:40px; left:0; right:0; background:#ffffff; border:1px solid var(--med-card-border); border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,0.1); z-index:1100; max-height:300px; overflow-y:auto; padding:6px;"></div>
             </div>
-            <div class="med-pill-right">
-              <button class="med-pill-icon-btn" onclick="Router.navigate('bhw-children')" title="Search Children" style="position:relative;">
+            <div class="med-pill-right" style="position:relative;">
+              <button class="med-pill-icon-btn" onclick="UI.toggleNotifications(event)" title="Field Visit Alerts" style="position:relative;">
                 <i class="ph-bold ph-bell"></i>
-                ${overdueC.length ? '<span style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
+                ${(overdueC.length || dueC.length) && sessionStorage.getItem('bhis_notif_seen') !== '1' ? '<span id="notif-bell-dot" style="position:absolute; top:3px; right:3px; width:7px; height:7px; background:#dc2626; border-radius:50%;"></span>' : ''}
               </button>
+              ${Pages._renderNotifDropdownHtml(
+                'Field Visit Alerts',
+                overdueC.length + dueC.filter(c => !Imm.isOverdue(c)).length,
+                [
+                  ...overdueC.map(c => ({
+                    kind: 'child',
+                    id: c.id || c._id,
+                    route: 'bhw-children',
+                    icon: 'ph-syringe',
+                    iconBg: '#fef2f2',
+                    iconColor: '#dc2626',
+                    titleColor: '#dc2626',
+                    title: `Vaccine Overdue: ${c.name}`,
+                    sub: `${c.purok || 'Barangay'} • Mother: ${c.motherName || '—'}`,
+                    btnLabel: 'View'
+                  })),
+                  ...dueC.filter(c => !Imm.isOverdue(c)).map(c => ({
+                    kind: 'child',
+                    id: c.id || c._id,
+                    route: 'bhw-children',
+                    icon: 'ph-clock-countdown',
+                    iconBg: '#fffbeb',
+                    iconColor: '#d97706',
+                    titleColor: '#b45309',
+                    title: `Due Soon: ${c.name}`,
+                    sub: `${c.purok || 'Barangay'} • Mother: ${c.motherName || '—'}`,
+                    btnLabel: 'View'
+                  }))
+                ],
+                'All children in your purok are up to date!'
+              )}
               <div class="med-avatar-circle" style="background:#0284c7; color:#ffffff;" title="${esc(bhwName)} (BHW)">${userInitials}</div>
             </div>
           </div>

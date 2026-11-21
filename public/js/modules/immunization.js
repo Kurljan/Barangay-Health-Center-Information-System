@@ -1429,7 +1429,7 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="rc-fname">First Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="rc-fname" required placeholder="e.g. Juan" oninput="Pages.syncChildFullNamePreview()">
+              <input type="text" class="maternal-input" id="rc-fname" maxlength="50" required placeholder="e.g. Juan" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'');Pages.syncChildFullNamePreview()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
@@ -1439,13 +1439,13 @@ Object.assign(window.Pages, {
                   <span>N/A</span>
                 </label>
               </div>
-              <input type="text" class="maternal-input" id="rc-mname" placeholder="e.g. Santos" oninput="Pages.syncChildFullNamePreview()">
+              <input type="text" class="maternal-input" id="rc-mname" maxlength="50" placeholder="e.g. Santos" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'');Pages.syncChildFullNamePreview()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="rc-lname">Last Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="rc-lname" required placeholder="e.g. Dela Cruz" oninput="Pages.syncChildFullNamePreview()">
+              <input type="text" class="maternal-input" id="rc-lname" maxlength="50" required placeholder="e.g. Dela Cruz" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'');Pages.syncChildFullNamePreview()">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
@@ -1560,13 +1560,13 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="rc-mother">Mother's Full Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="rc-mother" required placeholder="e.g. Maria Santos Dela Cruz">
+              <input type="text" class="maternal-input" id="rc-mother" maxlength="100" required placeholder="e.g. Maria Santos Dela Cruz" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="rc-contact">Contact Number</label>
               </div>
-              <input type="text" class="maternal-input" id="rc-contact" placeholder="e.g. 0917-123-4567">
+              <input type="tel" inputmode="numeric" class="maternal-input" id="rc-contact" maxlength="13" placeholder="e.g. 0917-123-4567" oninput="this.value=this.value.replace(/[^0-9+\\-]/g,'')">
             </div>
           </div>
 
@@ -1575,13 +1575,13 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="rc-address">Address <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="rc-address" required placeholder="e.g. Purok 2, Brgy. San Jose">
+              <input type="text" class="maternal-input" id="rc-address" maxlength="120" required placeholder="e.g. Purok 2, Brgy. San Jose" oninput="this.value=this.value.replace(/[^A-Za-z0-9À-ÿ ,.\\-#/']/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="rc-purok">Purok / Zone</label>
               </div>
-              <input type="text" class="maternal-input" id="rc-purok" placeholder="e.g. Purok 2">
+              <input type="text" class="maternal-input" id="rc-purok" maxlength="40" placeholder="e.g. Purok 2" oninput="this.value=this.value.replace(/[^A-Za-z0-9À-ÿ ,.\\-#/']/g,'')">
             </div>
           </div>
         </div>
@@ -2164,7 +2164,7 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="ec-fname">First Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ec-fname" value="${esc(fname)}" required placeholder="e.g. Juan">
+              <input type="text" class="maternal-input" id="ec-fname" maxlength="50" value="${esc(fname)}" required placeholder="e.g. Juan" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
@@ -2174,13 +2174,13 @@ Object.assign(window.Pages, {
                   <span>N/A</span>
                 </label>
               </div>
-              <input type="text" class="maternal-input" id="ec-mname" value="${esc(isMnameNA ? 'N/A' : mname)}" ${isMnameNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g. Santos">
+              <input type="text" class="maternal-input" id="ec-mname" maxlength="50" value="${esc(isMnameNA ? 'N/A' : mname)}" ${isMnameNA ? 'disabled style="opacity:0.6;background-color:#f1f5f9;"' : ''} placeholder="e.g. Santos" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="ec-lname">Last Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ec-lname" value="${esc(lname)}" required placeholder="e.g. Dela Cruz">
+              <input type="text" class="maternal-input" id="ec-lname" maxlength="50" value="${esc(lname)}" required placeholder="e.g. Dela Cruz" oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
@@ -2212,13 +2212,13 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="ec-mother">Mother's Full Name <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ec-mother" value="${esc(c.motherName)}" required>
+              <input type="text" class="maternal-input" id="ec-mother" maxlength="100" value="${esc(c.motherName)}" required oninput="this.value=this.value.replace(/[^A-Za-zÀ-ÿ '\\-.]/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="ec-contact">Contact Number</label>
               </div>
-              <input type="text" class="maternal-input" id="ec-contact" value="${esc(c.contact || '')}" placeholder="e.g. 0917-123-4567">
+              <input type="tel" inputmode="numeric" class="maternal-input" id="ec-contact" maxlength="13" value="${esc(c.contact || '')}" placeholder="e.g. 0917-123-4567" oninput="this.value=this.value.replace(/[^0-9+\\-]/g,'')">
             </div>
           </div>
 
@@ -2227,13 +2227,13 @@ Object.assign(window.Pages, {
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="ec-address">Address <span class="req">*</span></label>
               </div>
-              <input type="text" class="maternal-input" id="ec-address" value="${esc(c.address)}" required>
+              <input type="text" class="maternal-input" id="ec-address" maxlength="120" value="${esc(c.address)}" required oninput="this.value=this.value.replace(/[^A-Za-z0-9À-ÿ ,.\\-#/']/g,'')">
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <div class="maternal-label-wrapper">
                 <label class="maternal-label" for="ec-purok">Purok / Zone</label>
               </div>
-              <input type="text" class="maternal-input" id="ec-purok" value="${esc(c.purok || '')}">
+              <input type="text" class="maternal-input" id="ec-purok" maxlength="40" value="${esc(c.purok || '')}" oninput="this.value=this.value.replace(/[^A-Za-z0-9À-ÿ ,.\\-#/']/g,'')">
             </div>
           </div>
         </div>
@@ -3595,12 +3595,18 @@ Object.assign(window.Pages, {
       const barBg = ov ? 'linear-gradient(90deg, #fbbf24, #f59e0b)' : (fic.isCoreFIC ? 'linear-gradient(90deg, #10b981, #059669)' : 'linear-gradient(90deg, #0e382c, #10b981)');
       const pctColor = ov ? '#d97706' : (fic.isCoreFIC ? '#059669' : '#0e382c');
 
-      return `<tr class="${ov ? 'row-overdue' : ''}">
-                    <td><strong style="color:#0f172a;white-space:nowrap;">${esc(c.name)}</strong></td>
-                    <td style="white-space:nowrap;">${fmtDate(c.dob)}</td>
-                    <td><span class="badge" style="background:#f1f5f9;color:#334155;font-weight:700;font-size:0.75rem;">${c.sex}</span></td>
+      const initials = (c.name || 'C').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      return `<tr>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:34px;height:34px;border-radius:10px;background:${ov ? '#ffedd5' : '#ecfdf5'};color:${ov ? '#c2410c' : '#0e382c'};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.78rem;flex-shrink:0;">${esc(initials)}</div>
+                        <strong style="color:#0f172a;white-space:nowrap;">${esc(c.name)}</strong>
+                      </div>
+                    </td>
+                    <td style="white-space:nowrap;color:#475569;">${fmtDate(c.dob)}</td>
+                    <td><span class="badge" style="background:#f1f5f9;color:#334155;font-weight:700;font-size:0.75rem;">${esc(c.sex)}</span></td>
                     <td style="white-space:nowrap;font-weight:600;color:#334155;">${esc(c.motherName || '—')}</td>
-                    <td style="white-space:nowrap;"><span style="font-family:monospace;font-size:0.84rem;font-weight:600;color:#475569;background:#f1f5f9;padding:3px 7px;border-radius:6px;border:1px solid #e2e8f0;white-space:nowrap;">${esc(c.purok || '—')}</span></td>
+                    <td style="white-space:nowrap;"><span style="font-family:monospace;font-size:0.82rem;font-weight:600;color:#475569;background:#f8fafc;padding:3px 8px;border-radius:6px;border:1px solid #e2e8f0;white-space:nowrap;">${esc(c.purok || '—')}</span></td>
                     <td>
                       <div style="min-width:145px;max-width:185px;">
                         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
@@ -3615,12 +3621,16 @@ Object.assign(window.Pages, {
                       </div>
                     </td>
                     <td style="white-space:nowrap;">${ov ? '<span class="badge badge-overdue">Overdue</span>' : (fic.isCoreFIC || pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;">Fully Protected</span>' : '<span class="badge badge-active">On Track</span>')}</td>
-                    <td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick="Pages.bhwViewSchedule('${c.id}')">View Schedule</button></td>
+                    <td style="white-space:nowrap;text-align:right;">
+                      <button type="button" class="btn-prenatal-action" onclick="Pages.bhwViewSchedule('${c.id}')" title="View vaccination schedule">
+                        <i class="ph-bold ph-calendar-check"></i> View Schedule
+                      </button>
+                    </td>
                   </tr>`;
-    }).join('') : `<tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon">🔍</div><p>No children found. Try a different search.</p></div></td></tr>`;
+    }).join('') : `<tr><td colspan="8"><div class="empty-state" style="padding:40px 16px;"><div class="empty-state-icon"><i class="ph-bold ph-magnifying-glass" style="font-size:2rem;color:#94a3b8;"></i></div><p style="margin-top:8px;color:#64748b;font-weight:600;">No children found. Try a different search.</p></div></td></tr>`;
 
     const footerHtml = `
-      <span class="table-info">Showing ${items.length} of ${total} children</span>
+      <span class="table-info">Showing <strong>${items.length}</strong> of <strong>${total}</strong> children</span>
       ${UI.paginationHtml(pg, totalPages, '_BPg')}
     `;
 
@@ -3635,35 +3645,58 @@ Object.assign(window.Pages, {
     }
 
     const activeEl = document.activeElement;
-    const wasSearchFocused = activeEl && activeEl.classList.contains('search-input');
+    const wasSearchFocused = activeEl && (activeEl.classList.contains('prenatal-search-input') || activeEl.classList.contains('search-input'));
     const selStart = wasSearchFocused ? activeEl.selectionStart : null;
     const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
 
     el.innerHTML = `
-      <div class="page-header">
-        <h1>Search Children</h1>
-        <p>View immunization records for children in the barangay. <em>Read-only access.</em></p>
+      <div class="prenatal-header-wrap">
+        <div class="prenatal-header-left">
+          <div class="prenatal-hero-badge"><i class="ph-bold ph-syringe"></i> EPI Immunization Registry &middot; View Only</div>
+          <h1 class="prenatal-title">Child Immunization Records</h1>
+          <p class="prenatal-subtitle">Track childhood vaccination schedules, overdue doses, and purok follow-ups in the barangay.</p>
+        </div>
       </div>
+
       <div class="page-content">
-        <div class="alert alert-info">ℹ️ You have <strong>read-only</strong> access. To update records or log vaccines, please contact the Midwife at the health center.</div>
-        <div class="table-wrapper">
-          <div class="table-toolbar">
-            <div class="search-input-wrapper">
-              <span class="search-icon"><i data-lucide="search"></i></span>
-              <input type="text" class="search-input" placeholder="Search by child name, mother's name, or purok…" value="${esc(State.children.search || '')}"
-                oninput="State.children.search=this.value; clearTimeout(window._bhwChildrenTmr); window._bhwChildrenTmr=setTimeout(()=>Pages._bhwChildrenList(document.getElementById('main-content'),null,1), 300);"
-                onkeydown="if(event.key==='Enter'){clearTimeout(window._bhwChildrenTmr);Pages._bhwChildrenList(document.getElementById('main-content'),null,1);}">
-            </div>
+        <div style="display:flex;align-items:center;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:12px;padding:11px 16px;margin-bottom:16px;font-size:0.84rem;">
+          <i class="ph-bold ph-info" style="font-size:1.1rem;flex-shrink:0;"></i>
+          <span>You have <strong>read-only</strong> access. To update records or log administered vaccines, please coordinate with the Rural Health Midwife.</span>
+        </div>
+
+        <div class="prenatal-filter-card" style="margin-bottom:16px;">
+          <div class="prenatal-search-input-wrap" style="max-width:460px;flex:1;">
+            <span class="search-icon"><i class="ph-bold ph-magnifying-glass"></i></span>
+            <input type="text" class="prenatal-search-input" id="bhw-children-search" placeholder="Search by child name, mother's name, or purok…" value="${esc(State.children.search || '')}"
+              oninput="State.children.search=this.value; clearTimeout(window._bhwChildrenTmr); window._bhwChildrenTmr=setTimeout(()=>Pages._bhwChildrenList(document.getElementById('main-content'),null,1), 300);"
+              onkeydown="if(event.key==='Enter'){clearTimeout(window._bhwChildrenTmr);Pages._bhwChildrenList(document.getElementById('main-content'),null,1);}">
           </div>
+          <div style="font-size:0.8rem;color:#64748b;font-weight:600;margin-left:auto;">
+            <i class="ph-bold ph-baby" style="color:#0e382c;"></i> ${total} registered child${total === 1 ? '' : 'ren'}
+          </div>
+        </div>
+
+        <div class="prenatal-table-card">
           <div style="overflow-x:auto;">
-            <table>
-              <thead><tr><th>Child Name</th><th>DOB</th><th>Sex</th><th>Mother</th><th>Purok</th><th>Completion</th><th>Alert</th><th>Action</th></tr></thead>
+            <table class="prenatal-table">
+              <thead>
+                <tr>
+                  <th><i class="ph-bold ph-baby"></i> Child Name</th>
+                  <th><i class="ph-bold ph-calendar"></i> DOB</th>
+                  <th>Sex</th>
+                  <th><i class="ph-bold ph-user"></i> Mother</th>
+                  <th><i class="ph-bold ph-map-pin"></i> Purok</th>
+                  <th>Completion</th>
+                  <th><i class="ph-bold ph-bell"></i> Alert</th>
+                  <th style="text-align:right;">Action</th>
+                </tr>
+              </thead>
               <tbody id="bhw-children-tbody">
                 ${rowsHtml}
               </tbody>
             </table>
           </div>
-          <div class="table-footer" id="bhw-children-footer">
+          <div class="prenatal-table-footer" id="bhw-children-footer">
             ${footerHtml}
           </div>
         </div>
@@ -3672,7 +3705,7 @@ Object.assign(window.Pages, {
     if (window.lucide) lucide.createIcons();
 
     if (wasSearchFocused) {
-      const newSearch = el.querySelector('.search-input');
+      const newSearch = el.querySelector('#bhw-children-search');
       if (newSearch) {
         newSearch.focus();
         try { newSearch.setSelectionRange(selStart, selEnd); } catch (e) { }

@@ -764,9 +764,13 @@ Object.assign(window.Pages, {
       </div>
       <p class="text-muted" style="font-size:0.82rem;margin-bottom:16px;">Upload a clear photo or scanned PDF of a physical paper health report, DOH tally sheet, or handwritten log.</p>
       <form onsubmit="Pages.saveScannedReport(event,'${routeKey}')" novalidate>
+        <div id="sr-error-box" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:10px 14px;font-size:0.82rem;font-weight:600;margin-bottom:14px;display:none;align-items:flex-start;gap:8px;">
+          <i class="ph-bold ph-warning-circle" style="font-size:1.05rem;flex-shrink:0;margin-top:1px;"></i>
+          <span id="sr-error-text"></span>
+        </div>
         <div class="form-group">
           <label style="font-weight:600;font-size:0.83rem;">Title / Description *</label>
-          <input type="text" class="form-control" id="sr-title" required placeholder="e.g., January 2026 Prenatal Tally Sheet">
+          <input type="text" class="form-control" id="sr-title" maxlength="120" required placeholder="e.g., January 2026 Prenatal Tally Sheet">
         </div>
         <div class="form-group">
           <label style="font-weight:600;font-size:0.83rem;">Document Type</label>
@@ -780,7 +784,8 @@ Object.assign(window.Pages, {
         </div>
         <div class="form-group">
           <label style="font-weight:600;font-size:0.83rem;">Image / PDF File *</label>
-          <input type="file" class="form-control" id="sr-file" required accept="image/*,application/pdf">
+          <input type="file" class="form-control" id="sr-file" required accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+          <span style="font-size:0.74rem;color:#64748b;display:block;margin-top:4px;">Allowed formats: JPG, PNG, WEBP, or PDF only (max 10 MB). Scripts and executable files are blocked.</span>
         </div>
         <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px;">
           <button type="button" class="btn btn-outline" onclick="UI.closeModal()">Cancel</button>
@@ -791,22 +796,58 @@ Object.assign(window.Pages, {
 
   saveScannedReport(e, routeKey) {
     e.preventDefault();
+    const errBox = document.getElementById('sr-error-box');
+    const errText = document.getElementById('sr-error-text');
+    const showErr = (msg) => {
+      if (errBox && errText) {
+        errText.textContent = msg;
+        errBox.style.display = 'flex';
+      }
+      UI.toast(msg, 'error');
+    };
+    if (errBox) errBox.style.display = 'none';
+
     const title = document.getElementById('sr-title').value.trim();
     const docType = document.getElementById('sr-type').value;
     const file = document.getElementById('sr-file').files[0];
-    if (!file) { UI.toast('Please select a file to upload.', 'error'); return; }
-    if (file.size > 10 * 1024 * 1024) { UI.toast('File is too large. Maximum size is 10 MB.', 'error'); return; }
+
+    if (!title) { showErr('Please enter a Title / Description for this report.'); return; }
+    if (title.length > 120) { showErr('Title / Description must be 120 characters or fewer.'); return; }
+    if (/[<>]|javascript:|data\s*:|on[a-z]+\s*=/i.test(title)) {
+      showErr('Invalid Title / Description: HTML tags and scripts are not allowed.');
+      return;
+    }
+    if (!file) { showErr('Please select a JPG, PNG, WEBP, or PDF file to upload.'); return; }
+
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    const allowedExts = /\.(jpe?g|png|webp|pdf)$/i;
+    if (!allowedMimes.includes(file.type) || !allowedExts.test(file.name || '')) {
+      showErr('Invalid file type. Only JPG, PNG, WEBP images and PDF documents are allowed (scripts, HTML, SVG, and executables are blocked).');
+      return;
+    }
+    if (/[<>]|javascript:|on[a-z]+\s*=/i.test(file.name || '')) {
+      showErr('Invalid file name: HTML tags and scripts are not allowed.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) { showErr('File is too large. Maximum size is 10 MB.'); return; }
+
     const btn = e.target.querySelector('[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
     const reader = new FileReader();
     reader.onload = async (ev) => {
+      const dataUrl = String(ev.target.result || '');
+      if (!/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+        showErr('Invalid or corrupted file encoding. Please upload a valid JPG, PNG, WEBP, or PDF file.');
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph-bold ph-upload-simple"></i> Upload Report'; }
+        return;
+      }
       const data = {
         type: 'scanned',
         title,
         docType,
         fileType: file.type,
         fileName: file.name,
-        dataUrl: ev.target.result,
+        dataUrl,
       };
       try {
         await API.post('/reports', data);
@@ -814,13 +855,13 @@ Object.assign(window.Pages, {
         UI.toast(`Report "${title}" uploaded!`, 'success');
         await Pages._reportsPage(document.getElementById('main-content'), Auth.getSession(), routeKey, 'scanned');
       } catch (err) {
-        UI.toast('Error: ' + err.message, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = 'Upload Report'; }
+        showErr(err.message || 'Upload failed. Please check the file and try again.');
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph-bold ph-upload-simple"></i> Upload Report'; }
       }
     };
     reader.onerror = () => {
-      UI.toast('Failed to read file. Please try again.', 'error');
-      if (btn) { btn.disabled = false; btn.textContent = 'Upload Report'; }
+      showErr('Failed to read file. Please try again.');
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph-bold ph-upload-simple"></i> Upload Report'; }
     };
     reader.readAsDataURL(file);
   },
@@ -828,7 +869,8 @@ Object.assign(window.Pages, {
   viewScannedReport(reportId) {
     const r = State.cache.scanned.find(x => x.id === reportId);
     if (!r) return;
-    const isImg = r.fileType && r.fileType.startsWith('image/');
+    const safeDataUrl = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(String(r.dataUrl || '')) ? r.dataUrl : '';
+    const isImg = safeDataUrl.startsWith('data:image/');
     UI.showModal(`
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:10px;">
@@ -842,14 +884,16 @@ Object.assign(window.Pages, {
         </div>
         <button class="modal-close" onclick="UI.closeModal()"><i class="ph-bold ph-x"></i></button>
       </div>
-      ${isImg
-        ? `<div style="text-align:center;background:#0f172a;padding:12px;border-radius:8px;"><img src="${r.dataUrl}" alt="${esc(r.title)}" style="max-width:100%;max-height:70vh;border-radius:4px;object-fit:contain;"></div>`
+      ${!safeDataUrl
+        ? `<div class="alert alert-danger">This attachment failed security validation and cannot be previewed.</div>`
+        : isImg
+        ? `<div style="text-align:center;background:#0f172a;padding:12px;border-radius:8px;"><img src="${safeDataUrl}" alt="${esc(r.title)}" style="max-width:100%;max-height:70vh;border-radius:4px;object-fit:contain;"></div>`
         : `<div class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
             <div>
               <i class="ph-bold ph-file-pdf" style="font-size:1.4rem;color:#dc2626;vertical-align:middle;margin-right:6px;"></i>
               <strong>${esc(r.fileName || 'Scanned Document.pdf')}</strong>
             </div>
-            <a href="${r.dataUrl}" download="${esc(r.fileName || 'report.pdf')}" class="btn-prenatal-primary" style="padding:6px 14px;font-size:0.82rem;">
+            <a href="${safeDataUrl}" download="${esc(r.fileName || 'report.pdf')}" class="btn-prenatal-primary" style="padding:6px 14px;font-size:0.82rem;">
               <i class="ph-bold ph-download-simple"></i> Download PDF
             </a>
           </div>`}
