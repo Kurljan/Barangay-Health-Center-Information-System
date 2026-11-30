@@ -361,6 +361,18 @@ function validateAndNormalizeInfantSite({ site, childDob, adminDate, vaccineDoc,
     return rawSite || 'Mouth (Oral Drops)';
   }
 
+  // DOH EPI standard exceptions for <12 months:
+  // - BCG is Intradermal (ID) in the Right Deltoid at birth (0 mos)
+  // - MMR is Subcutaneous (SC) in the Left/Right Upper Arm (Deltoid) starting at 9 mos
+  const isBcgOrId = vCode === 'bcg' || vRoute.includes('intradermal');
+  const isMmrOrSc = vCode === 'mmr' || vRoute.includes('subcutaneous');
+  if (isBcgOrId) {
+    return rawSite || (status === 'Given' ? (vaccineDoc?.site || 'Right Deltoid') : '');
+  }
+  if (isMmrOrSc) {
+    return rawSite || (status === 'Given' ? (vaccineDoc?.site || 'Left Upper Arm (Deltoid)') : '');
+  }
+
   const ageMonths = calculateAgeInMonths(childDob, adminDate);
   if (ageMonths !== null && ageMonths < 12) {
     if (/deltoid|upper\s*arm|triceps/i.test(rawSite)) {

@@ -2625,6 +2625,7 @@ Object.assign(window.Pages, {
         <button class="modal-close" onclick="UI.closeModal()" title="Close"><i class="ph-bold ph-x"></i></button>
       </div>
       <form onsubmit="Pages.addVaccine(event,'${c.id}','${routeKey}')" novalidate style="padding-top:4px;">
+        <div id="lv2-error-box" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:10px 14px;font-size:0.82rem;font-weight:600;margin-bottom:12px;"></div>
         
         <div class="form-group" style="margin-bottom:12px;">
           <label style="font-weight:600;font-size:0.82rem;margin-bottom:4px;display:block;">Select Vaccine &amp; Dose *</label>
@@ -2878,6 +2879,11 @@ Object.assign(window.Pages, {
         await Pages._immList(document.getElementById('main-content'), Auth.getSession(), routeKey, State.children.page || 1);
       }
     } catch (err) {
+      const errBox = document.getElementById('lv2-error-box');
+      if (errBox) {
+        errBox.textContent = err.message || 'Failed to record vaccine dose.';
+        errBox.style.display = 'block';
+      }
       UI.toast('Error: ' + err.message, 'error');
       if (btn) { btn.disabled = false; btn.innerHTML = origHtml || 'Record Vaccine Dose'; }
     }
