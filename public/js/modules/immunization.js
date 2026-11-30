@@ -4391,55 +4391,31 @@ Object.assign(window.Pages, {
 
     const { headers, rows } = Pages._buildImmunizationReportRows(records, settings);
 
-    doc.autoTable({
+    const finalY = BHISReportPDF.renderSectionedTable(doc, {
+      headers,
+      rows,
       startY: 51,
-      head: [headers],
-      body: rows,
-      theme: 'grid',
-      styles: {
-        fontSize: 6,
-        cellPadding: 1.5,
-        textColor: [30, 41, 59],
-        lineColor: [226, 232, 240],
-        lineWidth: 0.15,
-        overflow: 'linebreak'
-      },
-      headStyles: {
-        fillColor: [14, 56, 44],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        halign: 'left',
-        fontSize: 6.2
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252]
-      },
-      horizontalPageBreak: true,
-      horizontalPageBreakRepeat: 2,
-      margin: { left: 10, right: 10, bottom: 25 },
-      didDrawPage: (data) => {
-        const pageCount = doc.internal.getNumberOfPages();
-        const curPage = data.pageNumber;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(140);
-        doc.text(
-          `${barangay} Health Information System (BHIS) · Confidential Child Immunization Registry`,
-          10,
-          doc.internal.pageSize.getHeight() - 8
-        );
-        doc.text(
-          `Page ${curPage} of ${pageCount}`,
-          doc.internal.pageSize.getWidth() - 32,
-          doc.internal.pageSize.getHeight() - 8
-        );
-      }
+      headFillColor: [14, 56, 44],
+      accentColor: [14, 56, 44],
+      facilityLine: healthCenter.toUpperCase(),
+      reportTitle: `CHILD IMMUNIZATION & EPI NATIONAL REGISTRY REPORT | Filter: ${opts.filterLabel || 'All Records'}`,
+      footerLeft: `${barangay} Health Information System (BHIS) | Confidential Child Immunization Registry`,
     });
 
-    const finalY = doc.lastAutoTable.finalY || 150;
     const pageHeight = doc.internal.pageSize.getHeight();
     if (finalY + 35 > pageHeight) {
       doc.addPage();
+      const totalP = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalP; i++) {
+        doc.setPage(i);
+        doc.setFillColor(255, 255, 255);
+        doc.rect(doc.internal.pageSize.getWidth() - 35, pageHeight - 10, 30, 6, 'F');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(130);
+        doc.text(`Page ${i} of ${totalP}`, doc.internal.pageSize.getWidth() - 28, pageHeight - 6);
+      }
+      doc.setPage(totalP);
     }
     const sigY = (finalY + 35 > pageHeight) ? 30 : Math.max(finalY + 15, pageHeight - 32);
 

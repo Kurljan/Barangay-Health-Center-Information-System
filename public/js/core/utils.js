@@ -551,3 +551,253 @@ window.Concurrency = {
 };
 window.rk_esc = rk_esc;
 window.GoogleCalendar = GoogleCalendar;
+
+// ──────────────────────────────────────────────────────────────
+// SHARED SECTIONED PDF REPORT RENDERER (Pinned Name per Section)
+// ──────────────────────────────────────────────────────────────
+const BHISReportPDF = {
+  cleanCell(v) {
+    return String(v == null ? '' : v)
+      .replace(/—/g, '-')
+      .replace(/–/g, '-')
+      .replace(/≥/g, '>=')
+      .replace(/≤/g, '<=')
+      .replace(/½/g, '1/2')
+      .replace(/·/g, '|')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  _buildSections(headers) {
+    const cleanHeaders = headers.map((h) => this.cleanCell(h));
+    const findIdx = (patterns) => cleanHeaders.findIndex((h) => patterns.some((rx) => rx.test(h)));
+
+    const numIdx = findIdx([/^#$/]);
+    const nameIdx = findIdx([/^patient name$/i, /^child name$/i, /^full name$/i, /^name$/i]);
+    const pinIndices = [];
+    if (numIdx !== -1) pinIndices.push(numIdx);
+    if (nameIdx !== -1 && nameIdx !== numIdx) pinIndices.push(nameIdx);
+
+    const isPrenatal = cleanHeaders.some((h) => /iron folic acid/i.test(h) || /tetanus toxoid/i.test(h) || /^lmp/i.test(h));
+    const isImmunization = !isPrenatal && cleanHeaders.some((h) => /^child name$/i.test(h)) && cleanHeaders.some((h) => /vaccines/i.test(h));
+
+    const matchGroup = (patterns, used) => {
+      const cols = [];
+      patterns.forEach((rx) => {
+        cleanHeaders.forEach((h, idx) => {
+          if (!used.has(idx) && !pinIndices.includes(idx) && rx.test(h)) {
+            cols.push(idx);
+            used.add(idx);
+          }
+        });
+      });
+      return cols;
+    };
+
+    const used = new Set(pinIndices);
+    const sections = [];
+
+    if (isPrenatal && cleanHeaders.length > 10) {
+      const defs = [
+        {
+          title: 'Client Profile & Obstetric History',
+          patterns: [
+            /family serial/i, /^age category$/i, /^address/i, /socio-economic/i,
+            /^gravida/i, /^para/i, /^lmp/i, /^edc/i, /current aog/i, /^status$/i, /^high-risk$/i,
+          ],
+        },
+        {
+          title: 'Prenatal Care & Supplementation',
+          patterns: [
+            /nutritional assessment/i, /iron folic acid/i, /calcium carbonate/i,
+            /iodine capsule/i, /deworming tablet/i,
+          ],
+        },
+        {
+          title: 'Maternal Immunization & Infectious Disease Surveillance',
+          patterns: [
+            /tetanus toxoid/i, /^fim status$/i, /syphilis/i, /hepatitis b/i,
+            /hiv screening/i, /gestational diabetes/i,
+          ],
+        },
+        {
+          title: 'Laboratory, Clinic Visits, Delivery & Postpartum Care',
+          patterns: [
+            /cbc/i, /given iron/i, /clinic visits/i, /last visit/i,
+            /delivery date/i, /delivery outcome/i, /delivery type/i,
+            /birth weight/i, /postpartum/i, /date registered/i,
+          ],
+        },
+      ];
+
+      defs.forEach((d) => {
+        const cols = matchGroup(d.patterns, used);
+        if (cols.length) sections.push({ title: d.title, indices: [...pinIndices, ...cols] });
+      });
+
+      // Ignore redundant empty 'Age' or 'Barangay' if already shown in header, or append truly unmapped columns
+      const leftover = cleanHeaders
+        .map((_, idx) => idx)
+        .filter((idx) => !used.has(idx) && !/^age$/i.test(cleanHeaders[idx]) && !/^barangay$/i.test(cleanHeaders[idx]));
+      if (leftover.length) {
+        if (sections.length) sections[sections.length - 1].indices.push(...leftover);
+        else sections.push({ title: 'Additional Clinical Details', indices: [...pinIndices, ...leftover] });
+      }
+    } else if (isImmunization && cleanHeaders.length > 7) {
+      const s1Cols = matchGroup([
+        /^sex$/i, /^dob$/i, /date of birth/i, /^age/i, /mother/i,
+        /^address/i, /^barangay$/i, /doh benchmark/i, /completion/i,
+        /doses administered/i, /^status$/i, /date registered/i,
+      ], used);
+      if (s1Cols.length) {
+        sections.push({ title: 'Child Profile, Guardian & Immunization Status', indices: [...pinIndices, ...s1Cols] });
+      }
+
+      const vaxCol = cleanHeaders.findIndex((h) => /vaccines/i.test(h));
+      if (vaxCol !== -1) {
+        used.add(vaxCol);
+        const contextCols = [];
+        [
+          cleanHeaders.findIndex((h) => /doh benchmark/i.test(h)),
+          cleanHeaders.findIndex((h) => /doses administered/i.test(h)),
+          cleanHeaders.findIndex((h) => /completion/i.test(h)),
+          cleanHeaders.findIndex((h) => /^status$/i.test(h)),
+        ].forEach((idx) => {
+          if (idx !== -1 && !pinIndices.includes(idx) && idx !== vaxCol) contextCols.push(idx);
+        });
+        sections.push({
+          title: 'Detailed Vaccination History (Doses & Dates)',
+          indices: [...pinIndices, ...contextCols, vaxCol],
+        });
+      }
+    } else if (cleanHeaders.length > 10 && pinIndices.length > 0) {
+      const remaining = cleanHeaders.map((_, idx) => idx).filter((idx) => !pinIndices.includes(idx));
+      const chunkSize = 7;
+      for (let i = 0; i < remaining.length; i += chunkSize) {
+        const part = Math.floor(i / chunkSize) + 1;
+        sections.push({
+          title: `Report Details — Part ${part}`,
+          indices: [...pinIndices, ...remaining.slice(i, i + chunkSize)],
+        });
+      }
+    } else {
+      sections.push({
+        title: '',
+        indices: cleanHeaders.map((_, idx) => idx),
+      });
+    }
+
+    return { cleanHeaders, sections, numIdx, nameIdx };
+  },
+
+  renderSectionedTable(doc, {
+    headers = [],
+    rows = [],
+    startY = 28,
+    headFillColor = [13, 115, 119],
+    accentColor = [13, 115, 119],
+    reportTitle = '',
+    facilityLine = '',
+    footerLeft = 'Barangay Health Information System (BHIS)',
+  } = {}) {
+    const { cleanHeaders, sections, numIdx, nameIdx } = this._buildSections(headers);
+    const cleanRows = (rows || []).map((r) => (Array.isArray(r) ? r.map((c) => this.cleanCell(c)) : []));
+    const totalSections = sections.length;
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const marginX = 10;
+
+    sections.forEach((sec, sIdx) => {
+      let curY = startY;
+      if (sIdx > 0) {
+        doc.addPage();
+        // Compact continuation header on each section page
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text(this.cleanCell(facilityLine || 'Barangay Health Center'), marginX, 12);
+        if (reportTitle) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(71, 85, 105);
+          doc.text(this.cleanCell(reportTitle), marginX, 17);
+        }
+        curY = 21;
+      }
+
+      if (sec.title && totalSections > 1) {
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(203, 213, 225);
+        doc.roundedRect(marginX, curY, pageWidth - marginX * 2, 7, 1.2, 1.2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        doc.text(`SECTION ${sIdx + 1} OF ${totalSections}  —  ${sec.title.toUpperCase()}`, marginX + 3, curY + 4.8);
+        curY += 9;
+      }
+
+      const secHeaders = sec.indices.map((idx) => cleanHeaders[idx] || '');
+      const secBody = cleanRows.map((row) => sec.indices.map((idx) => (row[idx] != null ? row[idx] : '-')));
+
+      // Build column styles so # and Name are cleanly pinned & highlighted on every section
+      const columnStyles = {};
+      sec.indices.forEach((origIdx, localIdx) => {
+        const hName = cleanHeaders[origIdx] || '';
+        if (origIdx === numIdx) {
+          columnStyles[localIdx] = { cellWidth: 8, halign: 'center', fontStyle: 'bold', fillColor: [241, 245, 249] };
+        } else if (origIdx === nameIdx) {
+          columnStyles[localIdx] = { cellWidth: 36, fontStyle: 'bold', textColor: [15, 23, 42], fillColor: [248, 250, 252] };
+        } else if (/family serial/i.test(hName)) {
+          columnStyles[localIdx] = { cellWidth: 22 };
+        } else if (/iron folic|calcium|tetanus|vaccines|postpartum/i.test(hName)) {
+          columnStyles[localIdx] = { cellWidth: 'auto', minCellWidth: 32 };
+        }
+      });
+
+      doc.autoTable({
+        startY: curY,
+        head: [secHeaders],
+        body: secBody,
+        theme: 'grid',
+        tableWidth: pageWidth - marginX * 2,
+        styles: {
+          fontSize: 6.6,
+          cellPadding: 1.8,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.15,
+          overflow: 'linebreak',
+          valign: 'middle',
+        },
+        headStyles: {
+          fillColor: headFillColor,
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          halign: 'left',
+          fontSize: 6.8,
+        },
+        alternateRowStyles: {
+          fillColor: [250, 252, 254],
+        },
+        columnStyles,
+        margin: { left: marginX, right: marginX, top: 16, bottom: 16 },
+        showHead: 'everyPage',
+      });
+    });
+
+    // Stamp accurate "Page X of Y" footers on every page AFTER all sections finish
+    const pageCount = doc.internal.getNumberOfPages();
+    const generatedStr = new Date().toLocaleDateString('en-PH');
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      const ph = doc.internal.pageSize.getHeight();
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(130);
+      doc.text(`${this.cleanCell(footerLeft)} | Generated: ${generatedStr}`, marginX, ph - 6);
+      doc.text(`Page ${i} of ${pageCount}`, pageWidth - 28, ph - 6);
+    }
+
+    return doc.lastAutoTable ? doc.lastAutoTable.finalY : startY + 50;
+  },
+};
+window.BHISReportPDF = BHISReportPDF;
