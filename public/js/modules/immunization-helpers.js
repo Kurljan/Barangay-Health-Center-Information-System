@@ -107,7 +107,13 @@ const Imm = {
       // Already FIC/CIC Complete: only flag overdue if an explicit appointment/booster was marked Overdue or past Scheduled
       return rows.some(r => r.status === 'overdue' && r.entry && (r.entry.status === 'Overdue' || r.entry.status === 'Scheduled'));
     }
-    return rows.some(r => r.status === 'overdue');
+    // Exclude optional/supplementary Rotavirus from automatic overdue unless explicitly scheduled/marked Overdue
+    return rows.some(r => {
+      if (r.status !== 'overdue') return false;
+      const isOptional = r.code === 'rotavirus' || (r.vaccineName || '').toLowerCase().includes('rotavirus');
+      if (isOptional && !(r.entry && (r.entry.status === 'Overdue' || r.entry.status === 'Scheduled'))) return false;
+      return true;
+    });
   },
 
   // DOH Fully Immunized Child (FIC) & Completely Immunized Child (CIC) Status
