@@ -92,11 +92,41 @@ const Imm = {
     return rows.filter(r => r.status !== 'given');
   },
 
-  isOverdue(c) { return this.scheduleRows(c).some(r => r.status === 'overdue'); },
+  isOverdue(c) {
+    const rows = this.scheduleRows(c);
+    // Core DOH EPI completion check
+    const bcg = rows.some(r => (r.code === 'bcg' || r.vaccineName.includes('BCG')) && r.status === 'given');
+    const pentaCount = rows.filter(r => (r.code === 'pentavalent' || r.vaccineName.includes('Pentavalent')) && r.status === 'given').length;
+    const opvCount = rows.filter(r => (r.code === 'opv' || r.vaccineName.includes('OPV')) && r.status === 'given').length;
+    const ipvCount = rows.filter(r => (r.code === 'ipv' || r.vaccineName.includes('IPV')) && r.status === 'given').length;
+    const pcvCount = rows.filter(r => (r.code === 'pcv' || r.vaccineName.includes('PCV')) && r.status === 'given').length;
+    const mmrCount = rows.filter(r => (r.code === 'mmr' || r.vaccineName.includes('MMR')) && r.status === 'given').length;
+    const isCoreFIC = bcg && pentaCount >= 3 && opvCount >= 3 && ipvCount >= 1 && pcvCount >= 3 && mmrCount >= 1;
+
+    if (isCoreFIC) {
+      // Already FIC/CIC Complete: only flag overdue if an explicit appointment/booster was marked Overdue or past Scheduled
+      return rows.some(r => r.status === 'overdue' && r.entry && (r.entry.status === 'Overdue' || r.entry.status === 'Scheduled'));
+    }
+    // Exclude optional/supplementary Rotavirus from automatic overdue unless explicitly scheduled/marked Overdue
+    return rows.some(r => {
+      if (r.status !== 'overdue') return false;
+      const isOptional = r.code === 'rotavirus' || (r.vaccineName || '').toLowerCase().includes('rotavirus');
+      if (isOptional && !(r.entry && (r.entry.status === 'Overdue' || r.entry.status === 'Scheduled'))) return false;
+      return true;
+    });
+  },
 
   // DOH Fully Immunized Child (FIC) & Completely Immunized Child (CIC) Status
   ficStatus(c) {
     const rows = this.scheduleRows(c);
+    const isCoreRow = (r) =>
+      r.code === 'bcg' || r.vaccineName.includes('BCG') ||
+      r.code === 'pentavalent' || r.vaccineName.includes('Pentavalent') ||
+      r.code === 'opv' || r.vaccineName.includes('OPV') ||
+      ((r.code === 'ipv' || r.vaccineName.includes('IPV')) && Number(r.dose) === 1) ||
+      r.code === 'pcv' || r.vaccineName.includes('PCV') ||
+      ((r.code === 'mmr' || r.vaccineName.includes('MMR')) && Number(r.dose) === 1);
+
     const bcg = rows.some(r => (r.code === 'bcg' || r.vaccineName.includes('BCG')) && r.status === 'given');
     const pentaCount = rows.filter(r => (r.code === 'pentavalent' || r.vaccineName.includes('Pentavalent')) && r.status === 'given').length;
     const opvCount = rows.filter(r => (r.code === 'opv' || r.vaccineName.includes('OPV')) && r.status === 'given').length;
@@ -108,18 +138,18 @@ const Imm = {
     const givenCount = rows.filter(r => r.status === 'given').length;
     const totalCount = rows.length;
 
-    // Age calculation at last FIC completion dose (so FIC achieved <1yr is not downgraded after turning 1)
+    // Age calculation at last core FIC dose (so FIC achieved <1yr is not downgraded by a 12-month booster)
     const dob = new Date(c.dob);
-    const givenDates = rows
-      .filter(r => r.status === 'given' && r.dateGiven)
+    const coreGivenDates = rows
+      .filter(r => isCoreRow(r) && r.status === 'given' && r.dateGiven)
       .map(r => new Date(r.dateGiven))
       .filter(dt => !isNaN(dt.getTime()));
-    const refDate = (isCoreFIC && givenDates.length)
-      ? new Date(Math.max(...givenDates.map(dt => dt.getTime())))
+    const refDate = (isCoreFIC && coreGivenDates.length)
+      ? new Date(Math.max(...coreGivenDates.map(dt => dt.getTime())))
       : new Date();
     const ageDays = (refDate - dob) / 86400000;
     const isUnder1Year = ageDays <= 365.25;
-    const hasOverdue = rows.some(r => r.status === 'overdue');
+    const hasOverdue = this.isOverdue(c);
 
     let badge = 'Progress';
     let label = 'Immunization in Progress';

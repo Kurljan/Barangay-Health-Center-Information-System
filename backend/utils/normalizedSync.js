@@ -627,7 +627,15 @@ async function hydratePrenatalRecords(records) {
       if (out.scheduledVisitNotes === undefined) out.scheduledVisitNotes = '';
     }
 
-    // Hydrate Visits with backward-compatible virtual aliases (bp, aog, weight, fundalHeight, fhr, remarks, givenBy)
+    // Pre-fetch supplements & maternal immunizations for both visit-level badges and summary fields
+    const sList = sMap.get(k) || [];
+    const mImms = mImmMap.get(k) || [];
+    const getSuppType = (x) => x.supplementType || x.category || '';
+    const getSuppLabel = (x) => x.visitLabel || x.label || '';
+    const getSuppDate = (x) => x.dateGiven || x.date || '';
+    const getSuppQty = (x) => Number(x.quantity ?? x.tabletsGiven ?? 0);
+
+    // Hydrate Visits with backward-compatible virtual aliases (bp, aog, weight, fundalHeight, fhr, remarks, givenBy, supplements/TT)
     if ((!out.visits || !out.visits.length) && vMap.has(k)) {
       out.visits = vMap.get(k).map((v) => {
         const aogVal = v.aogWeeks ?? v.aog ?? null;
@@ -640,6 +648,20 @@ async function hydratePrenatalRecords(records) {
           : (v.bp || '');
         const recUser = (v.recordedById || v.attendedBy) ? userMap.get(String(v.recordedById || v.attendedBy)) : null;
         const givenByStr = v.givenBy || (recUser ? recUser.name : '');
+
+        // Match 3NF supplements & Td immunizations given on this visit (by visitId or exact date)
+        const vIdStr = String(v._id);
+        const matchSupp = (types) => sList.find((x) => {
+          if (!types.includes(getSuppType(x))) return false;
+          if (x.visitId && String(x.visitId) === vIdStr) return true;
+          return v.date && getSuppDate(x) === v.date;
+        });
+        const vIfa = matchSupp(['ironFolicAcid', 'ironFolic']);
+        const vCalc = matchSupp(['calciumCarbonate', 'calcium']);
+        const vIodine = matchSupp(['iodineCapsule']);
+        const vDeworm = matchSupp(['dewormingTablet']);
+        const vTd = mImms.find((m) => v.date && (m.dateGiven === v.date));
+
         return {
           ...v,
           _id: v.legacySubId || v._id,
@@ -658,6 +680,11 @@ async function hydratePrenatalRecords(records) {
           remarks: findingsVal,
           recordedById: v.recordedById || v.attendedBy || null,
           givenBy: givenByStr,
+          ironFolicTablets: v.ironFolicTablets || (vIfa ? getSuppQty(vIfa) : 0),
+          calciumTablets: v.calciumTablets || (vCalc ? getSuppQty(vCalc) : 0),
+          iodineGiven: Boolean(v.iodineGiven || vIodine),
+          dewormingGiven: Boolean(v.dewormingGiven || vDeworm),
+          tetanusDose: v.tetanusDose || (vTd ? (vTd.remarks || `Td${vTd.doseNumber}/TT${vTd.doseNumber}`) : ''),
         };
       });
     } else if (!out.visits) {
@@ -665,12 +692,6 @@ async function hydratePrenatalRecords(records) {
     }
 
     // Hydrate Supplements
-    const sList = sMap.get(k) || [];
-    const getSuppType = (x) => x.supplementType || x.category || '';
-    const getSuppLabel = (x) => x.visitLabel || x.label || '';
-    const getSuppDate = (x) => x.dateGiven || x.date || '';
-    const getSuppQty = (x) => Number(x.quantity ?? x.tabletsGiven ?? 0);
-
     if (!out.ironFolicAcid || !out.ironFolicAcid.length) {
       out.ironFolicAcid = sList
         .filter((x) => ['ironFolicAcid', 'ironFolic'].includes(getSuppType(x)))
@@ -696,7 +717,6 @@ async function hydratePrenatalRecords(records) {
     if (!out.givenIron) out.givenIron = givenIronRow ? (getSuppLabel(givenIronRow) || String(getSuppQty(givenIronRow))) : '';
 
     // Hydrate Maternal Immunizations (Td/TT) and auto-derive fimStatus
-    const mImms = mImmMap.get(k) || [];
     if ((!out.immunizations || !out.immunizations.length) && mImms.length) {
       out.immunizations = mImms.map((m) => ({
         doseLabel: m.remarks || `Td${m.doseNumber}/TT${m.doseNumber}`,

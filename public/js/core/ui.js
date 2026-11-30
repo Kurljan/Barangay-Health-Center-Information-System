@@ -947,6 +947,7 @@ const UI = {
     }
 
     const prenatalCount = canReadMed ? (State.cache.prenatal?.length || '') : '';
+    const childrenCount = canReadMed ? (State.cache.children?.length || '') : '';
     const overdueCount = canReadMed ? (State.cache.children || []).filter(c => Imm.isOverdue(c)).length : 0;
 
     navEl.innerHTML = `
@@ -961,7 +962,7 @@ const UI = {
       </button>
       <button class="med-sidebar-item ${isImm ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-immunization' : (role === 'BHW' ? 'bhw-children' : 'admin-immunization')}');UI.closeSidebar()">
         <i class="ph-bold ph-syringe"></i> <span>Immunization</span>
-        ${overdueCount ? `<span style="background:#fee2e2; color:#dc2626; font-size:0.68rem; font-weight:700; margin-left:auto; border-radius:12px; padding:2px 8px;">${overdueCount}</span>` : ''}
+        ${childrenCount ? `<span style="background:var(--med-mint-subtle); color:var(--med-forest); font-size:0.68rem; font-weight:700; margin-left:auto; border-radius:12px; padding:2px 8px;">${childrenCount}</span>` : ''}
       </button>
       ${role !== 'BHW' ? `
       <button class="med-sidebar-item ${isReports ? 'active' : ''}" onclick="Router.navigate('${role === 'Midwife' ? 'midwife-reports' : 'admin-reports'}');UI.closeSidebar()">
