@@ -4394,59 +4394,35 @@ Object.assign(window.Pages, {
     doc.setTextColor(30, 41, 59);
     doc.text(`Total: ${total}   |   Active: ${active}   |   High-Risk: ${highRisk}   |   Delivered: ${delivered}   |   Pending Info: ${pending}   |   Fully Immunized (FIM): ${fim}`, 18, 44.5);
 
-    // Complete 35-column Maternal Care Registry Table Data
+    // Complete Maternal Care Registry grouped into 4 readable clinical sections with # + Patient Name pinned on every section
     const { headers, rows } = Pages._buildMaternalReportRows(records, settings);
 
-    doc.autoTable({
+    const finalY = BHISReportPDF.renderSectionedTable(doc, {
+      headers,
+      rows,
       startY: 51,
-      head: [headers],
-      body: rows,
-      theme: 'grid',
-      styles: {
-        fontSize: 6,
-        cellPadding: 1.5,
-        textColor: [30, 41, 59],
-        lineColor: [226, 232, 240],
-        lineWidth: 0.15,
-        overflow: 'linebreak',
-      },
-      headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        halign: 'left',
-        fontSize: 6.2,
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
-      horizontalPageBreak: true,
-      horizontalPageBreakRepeat: 2,
-      margin: { left: 10, right: 10, bottom: 25 },
-      didDrawPage: (data) => {
-        const pageCount = doc.internal.getNumberOfPages();
-        const curPage = data.pageNumber;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(140);
-        doc.text(
-          `${barangay} Health Information System (BHIS) · Confidential Maternal Health Registry`,
-          10,
-          doc.internal.pageSize.getHeight() - 8
-        );
-        doc.text(
-          `Page ${curPage} of ${pageCount}`,
-          doc.internal.pageSize.getWidth() - 32,
-          doc.internal.pageSize.getHeight() - 8
-        );
-      }
+      headFillColor: [15, 23, 42],
+      accentColor: [13, 115, 119],
+      facilityLine: healthCenter.toUpperCase(),
+      reportTitle: `MATERNAL CARE & PRENATAL HEALTH REGISTRY REPORT | Filter: ${opts.filterLabel || 'All Records'}`,
+      footerLeft: `${barangay} Health Information System (BHIS) | Confidential Maternal Health Registry`,
     });
 
     // Signature section on last page
-    const finalY = doc.lastAutoTable.finalY || 150;
     const pageHeight = doc.internal.pageSize.getHeight();
     if (finalY + 35 > pageHeight) {
       doc.addPage();
+      const totalP = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalP; i++) {
+        doc.setPage(i);
+        doc.setFillColor(255, 255, 255);
+        doc.rect(doc.internal.pageSize.getWidth() - 35, pageHeight - 10, 30, 6, 'F');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(130);
+        doc.text(`Page ${i} of ${totalP}`, doc.internal.pageSize.getWidth() - 28, pageHeight - 6);
+      }
+      doc.setPage(totalP);
     }
     const sigY = (finalY + 35 > pageHeight) ? 30 : Math.max(finalY + 15, pageHeight - 32);
     

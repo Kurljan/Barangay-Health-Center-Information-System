@@ -625,34 +625,31 @@ Object.assign(window.Pages, {
     const tableHtml = r.dataSnapshot?.tableHtml || '';
     const { hdr, bdy } = Pages._parseReportTable(tableHtml);
 
-    // Sanitize non-standard unicode characters that corrupt in standard jsPDF WinAnsi encoding
-    const cleanCell = (v) => String(v || '').replace(/—/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/½/g, '1/2');
-    const cleanHdr = hdr.map(cleanCell);
-    const cleanBdy = bdy.map(row => row.map(cleanCell));
+    const cleanCell = (v) => (window.BHISReportPDF ? BHISReportPDF.cleanCell(v) : String(v || '').replace(/—/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/½/g, '1/2'));
+    const healthCenter = cleanCell(settings.healthCenterName || 'Barangay Health Center');
+    const barangayLine = `Barangay: ${cleanCell(settings.barangayName || '')}${settings.municipality ? ', ' + cleanCell(settings.municipality) : ''}`;
+    const reportSub = `${r.program} Care Report - ${cleanCell(r.title)}`;
 
-    doc.setFontSize(11);
+    doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
-    doc.text(cleanCell(settings.healthCenterName || 'Barangay Health Center'), 14, 12);
+    doc.setTextColor(15, 23, 42);
+    doc.text(healthCenter, 10, 12);
     doc.setFontSize(8.5);
     doc.setFont('helvetica', 'normal');
-    doc.text(`${r.program} Care Report - ${cleanCell(r.title)}`, 14, 17);
-    doc.text(`Barangay: ${cleanCell(settings.barangayName || '')}${settings.municipality ? ', ' + cleanCell(settings.municipality) : ''}`, 14, 22);
-    doc.autoTable({
-      startY: 26,
-      head: [cleanHdr],
-      body: cleanBdy,
-      theme: 'grid',
-      styles: { fontSize: 6.5, cellPadding: 1.5, lineColor: [226, 232, 240], lineWidth: 0.1 },
-      headStyles: { fillColor: [13, 115, 119], textColor: [255, 255, 255], fontStyle: 'bold' },
-      horizontalPageBreak: true,
+    doc.setTextColor(71, 85, 105);
+    doc.text(`${reportSub}  |  ${barangayLine}`, 10, 17.5);
+
+    const headColor = r.program === 'Immunization' ? [14, 56, 44] : [13, 115, 119];
+    BHISReportPDF.renderSectionedTable(doc, {
+      headers: hdr,
+      rows: bdy,
+      startY: 22,
+      headFillColor: headColor,
+      accentColor: headColor,
+      facilityLine: healthCenter,
+      reportTitle: `${reportSub} | ${barangayLine}`,
+      footerLeft: `${cleanCell(settings.barangayName || '')} BHIS | ${reportSub}`,
     });
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      doc.setFontSize(7.5);
-      doc.setTextColor(140);
-      doc.text(`Page ${i} of ${pageCount} | Generated: ${new Date().toLocaleDateString('en-PH')} | ${cleanCell(settings.barangayName || '')} BHIS`, 14, doc.internal.pageSize.getHeight() - 6);
-    }
     const cleanTitle = (r.title || 'report').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     doc.save(`bhis-${r.program.toLowerCase()}-${cleanTitle}.pdf`);
     if (typeof Audit !== 'undefined' && Audit.log) {
