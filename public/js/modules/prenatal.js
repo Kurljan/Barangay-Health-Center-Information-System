@@ -1443,7 +1443,7 @@ Object.assign(window.Pages, {
       if (!hasMaternalInfo && p.status !== 'Delivered') {
         statusBadge = `<span class="badge badge-warning" title="Client information registered; maternal record pending"><i class="ph-bold ph-hourglass-medium"></i> Pending Info</span>`;
       }
-      const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
+      const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
       return `<tr class="${overdue ? 'row-overdue' : p.highRisk ? 'row-highrisk' : ''}">
                     <td style="width:36px;text-align:center;">
                       <input type="checkbox" class="prenatal-row-cb" value="${p.id}" ${isSelected ? 'checked' : ''} onchange="Pages.togglePrenatalSelect('${p.id}', this.checked)">
@@ -2147,7 +2147,7 @@ Object.assign(window.Pages, {
     }
     if (!p) { UI.toast('Patient not found.', 'error'); return; }
     const visits = p.visits && p.visits.length ? [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date)) : [];
-    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
+    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
 
     // Helper to find iron visit
     const getIron = (lbl) => (p.ironFolicAcid || []).find(x => x.visitLabel === lbl) || {};
@@ -4220,7 +4220,7 @@ Object.assign(window.Pages, {
     ];
 
     const rows = records.map((p, idx) => {
-      const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
+      const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
       const visits = (p.visits || []).filter(v => v && v.date);
       const lastV = visits.length ? [...visits].sort((a, b) => new Date(b.date) - new Date(a.date))[0] : null;
       const del = p.delivery || {};
@@ -4496,7 +4496,7 @@ Object.assign(window.Pages, {
     const healthCenter = settings.healthCenterName || 'Barangay Health Center';
     const barangay = settings.barangayName || '';
     const municipality = settings.municipality || '';
-    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
+    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
 
     // Header
     doc.setFont('helvetica', 'normal');
@@ -4730,7 +4730,7 @@ Object.assign(window.Pages, {
     if (!window.XLSX) { UI.toast('Excel library not loaded.', 'error'); return; }
 
     const settings = await Pages.getSettings();
-    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
+    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
     const cleanName = displayName.replace(/[^a-z0-9]/gi, '_');
 
     const wb = XLSX.utils.book_new();
@@ -4847,7 +4847,7 @@ Object.assign(window.Pages, {
       const statusBadge = overdue
         ? `<span class="badge badge-overdue">Overdue Visit</span>`
         : `<span class="badge badge-${p.status === 'Active' ? 'active' : 'high-risk'}">${esc(p.status)}</span>`;
-      const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
+      const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Unnamed';
       const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PT';
       return `<tr>
                     <td>
@@ -4964,7 +4964,7 @@ Object.assign(window.Pages, {
     const p = State.cache.prenatal.find(x => x.id === patientId);
     if (!p) return;
     const visits = p.visits && p.visits.length ? [...p.visits].sort((a, b) => new Date(b.date) - new Date(a.date)) : [];
-    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? ' ' + p.middleInitial + '.' : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
+    const displayName = p.name || `${p.firstName || ''}${p.middleInitial && p.middleInitial !== 'N/A' ? (p.middleInitial.trim().length === 1 ? ' ' + p.middleInitial.trim() + '.' : ' ' + p.middleInitial.trim()) : ''} ${p.lastName || ''}`.trim() || 'Patient Record';
 
     const getIron = (lbl) => (p.ironFolicAcid || []).find(x => x.visitLabel === lbl) || {};
     const getCalc = (lbl) => (p.calciumCarbonate || []).find(x => x.visitLabel === lbl) || {};

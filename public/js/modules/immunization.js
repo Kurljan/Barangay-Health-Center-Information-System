@@ -278,7 +278,7 @@ Object.assign(window.Pages, {
                       </div>
                     </td>
                     <td style="white-space:nowrap;">
-                      ${ov ? '<span class="badge badge-overdue"><i class="ph-bold ph-clock"></i> Overdue</span>' : (fic.isCoreFIC || pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;"><i class="ph-bold ph-shield-check"></i> Fully Protected</span>' : '<span class="badge badge-active"><i class="ph-bold ph-check"></i> On Track</span>')}
+                      ${ov ? '<span class="badge badge-overdue"><i class="ph-bold ph-clock"></i> Overdue</span>' : (pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;"><i class="ph-bold ph-shield-check"></i> Fully Protected</span>' : (fic.isCoreFIC ? '<span class="badge badge-active" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;"><i class="ph-bold ph-check-circle"></i> Core Complete</span>' : '<span class="badge badge-active"><i class="ph-bold ph-check"></i> On Track</span>'))}
                     </td>
                     <td style="white-space:nowrap;text-align:right;">
                       <div style="display:inline-flex;gap:5px;align-items:center;">
@@ -1735,7 +1735,7 @@ Object.assign(window.Pages, {
 
     if (mIdInp) mIdInp.value = motherId;
 
-    const fullName = mother.name || ((mother.firstName || '') + (mother.middleInitial && mother.middleInitial !== 'N/A' ? ' ' + mother.middleInitial + '.' : '') + ' ' + (mother.lastName || '')).trim();
+    const fullName = mother.name || ((mother.firstName || '') + (mother.middleInitial && mother.middleInitial !== 'N/A' ? (mother.middleInitial.trim().length === 1 ? ' ' + mother.middleInitial.trim() + '.' : ' ' + mother.middleInitial.trim()) : '') + ' ' + (mother.lastName || '')).trim();
     if (mNameInp) mNameInp.value = fullName;
     if (mAddrInp) mAddrInp.value = mother.address || '';
     if (mContactInp && mother.contact) mContactInp.value = mother.contact;
@@ -3620,7 +3620,7 @@ Object.assign(window.Pages, {
                         </div>
                       </div>
                     </td>
-                    <td style="white-space:nowrap;">${ov ? '<span class="badge badge-overdue">Overdue</span>' : (fic.isCoreFIC || pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;">Fully Protected</span>' : '<span class="badge badge-active">On Track</span>')}</td>
+                    <td style="white-space:nowrap;">${ov ? '<span class="badge badge-overdue">Overdue</span>' : (pct >= 100 ? '<span class="badge badge-active" style="background:#ecfdf5;color:#047857;border-color:#a7f3d0;">Fully Protected</span>' : (fic.isCoreFIC ? '<span class="badge badge-active" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;">Core Complete</span>' : '<span class="badge badge-active">On Track</span>'))}</td>
                     <td style="white-space:nowrap;text-align:right;">
                       <button type="button" class="btn-prenatal-action" onclick="Pages.bhwViewSchedule('${c.id}')" title="View vaccination schedule">
                         <i class="ph-bold ph-calendar-check"></i> View Schedule
@@ -4250,7 +4250,7 @@ Object.assign(window.Pages, {
         ? givenDoses.map(r => `${r.vaccineName} D${r.dose}${r.dateGiven ? ' (' + fmtDate(r.dateGiven) + ')' : ''}`).join('; ')
         : 'None';
 
-      const statusLabel = ov ? 'Overdue' : (fic.isCoreFIC || pct >= 100 ? 'Fully Protected' : 'On Track');
+      const statusLabel = ov ? 'Overdue' : (pct >= 100 ? 'Fully Protected' : (fic.isCoreFIC ? 'Core Complete' : 'On Track'));
 
       return [
         idx + 1,
@@ -4534,7 +4534,7 @@ Object.assign(window.Pages, {
     const benchmarkLabel = fic.isCoreFIC ? (mos < 12 ? 'FIC Complete (Fully Immunized Child)' : 'CIC Complete (Completely Immunized Child)') : (mos < 12 ? 'FIC Target' : mos < 24 ? 'CIC Catch-up' : 'Routine EPI');
     doc.text(`DOH Benchmark: ${benchmarkLabel}`, 108, 48);
     doc.text(`Completion: ${pct}% (${fic.givenCount} of ${fic.totalCount} doses given)`, 108, 53);
-    doc.text(`Status: ${Imm.isOverdue(c) ? 'Overdue Dose(s)' : (fic.isCoreFIC || pct >= 100 ? 'Fully Protected' : 'On Track')}`, 108, 58);
+    doc.text(`Status: ${Imm.isOverdue(c) ? 'Overdue Dose(s)' : (pct >= 100 ? 'Fully Protected' : (fic.isCoreFIC ? 'Core Complete' : 'On Track'))}`, 108, 58);
     doc.text(`Date Enrolled: ${fmtDate(c.createdAt || c.dob)}`, 108, 63);
 
     let curY = 75;
@@ -4668,7 +4668,7 @@ Object.assign(window.Pages, {
       ['Contact No.', c.contact || '—'],
       ['DOH Benchmark Status', fic.isCoreFIC ? (mos < 12 ? 'FIC Complete' : 'CIC Complete') : (mos < 12 ? 'FIC Target' : 'Routine EPI')],
       ['Overall Completion', `${pct}% (${fic.givenCount} of ${fic.totalCount} doses administered)`],
-      ['Routine Schedule Status', Imm.isOverdue(c) ? 'Overdue' : (fic.isCoreFIC || pct >= 100 ? 'Fully Protected' : 'On Track')],
+      ['Routine Schedule Status', Imm.isOverdue(c) ? 'Overdue' : (pct >= 100 ? 'Fully Protected' : (fic.isCoreFIC ? 'Core Complete' : 'On Track'))],
       [],
       ['VACCINE SCHEDULE & ADMINISTRATION MATRIX', ''],
       ['#', 'Vaccine / Antigen', 'Dose Number', 'Recommended Target Age', 'Scheduled / Due Date', 'Date Administered', 'Vaccine Lot / Batch No.', 'Route & Site', 'Vaccinator', 'Status', 'Clinical Remarks'],
