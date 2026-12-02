@@ -3032,8 +3032,15 @@ Object.assign(window.Pages, {
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
       return;
     }
-    if (!data.age || data.age < 10 || data.age > 60) {
+    if (data.age != null && data.age !== '' && (data.age < 10 || data.age > 60)) {
       UI.toast('Maternal age must be between 10 and 60 years.', 'error');
+      Pages.switchMaternalTab(1, null, 'ep');
+      document.getElementById('ep-age')?.focus();
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+      return;
+    }
+    if (!data.age && !data.ageCategory) {
+      UI.toast('Please provide maternal age or age category.', 'error');
       Pages.switchMaternalTab(1, null, 'ep');
       document.getElementById('ep-age')?.focus();
       if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }

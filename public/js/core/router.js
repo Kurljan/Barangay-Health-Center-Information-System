@@ -9,10 +9,10 @@ const Router = {
   pendingExport: null,
 
   init() {
-    // 0. Handle Google OAuth2 redirect callback (?code=... or #access_token=...) before resolving routes
+    // 0. Handle Google OAuth2 redirect callback (?code=..., ?error=..., or #access_token=...) before resolving routes
     const hasOAuthCallback =
-      (window.location.search && window.location.search.includes('code=')) ||
-      (window.location.hash && window.location.hash.includes('access_token='));
+      (window.location.search && (window.location.search.includes('code=') || window.location.search.includes('error='))) ||
+      (window.location.hash && (window.location.hash.includes('access_token=') || window.location.hash.includes('error=')));
     if (hasOAuthCallback && window.Auth && window.Auth.handleGoogleOAuthRedirect) {
       window.Auth.handleGoogleOAuthRedirect();
     }

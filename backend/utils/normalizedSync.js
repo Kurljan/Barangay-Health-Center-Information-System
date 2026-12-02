@@ -208,14 +208,19 @@ async function syncPrenatalCollections(patientDoc, rawPayload = null) {
     });
   }
 
-  for (const row of suppRows) {
-    await PrenatalSupplement.updateOne(
-      { patientId, supplementType: row.supplementType, visitLabel: row.visitLabel },
-      {
-        $set: { ...row, patientId },
-        $unset: { category: '', label: '', date: '', tabletsGiven: '' },
-      },
-      { upsert: true }
+  if (suppRows.length) {
+    await PrenatalSupplement.bulkWrite(
+      suppRows.map((row) => ({
+        updateOne: {
+          filter: { patientId, supplementType: row.supplementType, visitLabel: row.visitLabel },
+          update: {
+            $set: { ...row, patientId },
+            $unset: { category: '', label: '', date: '', tabletsGiven: '' },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
     );
   }
 
@@ -321,11 +326,12 @@ async function syncPrenatalCollections(patientDoc, rawPayload = null) {
     },
   };
 
-  for (const [testType, val] of Object.entries(canonicalLabMap)) {
-    if (val.screeningDate || val.result) {
-      await PrenatalLab.updateOne(
-        { patientId, testType },
-        {
+  const labOps = Object.entries(canonicalLabMap)
+    .filter(([, val]) => val.screeningDate || val.result)
+    .map(([testType, val]) => ({
+      updateOne: {
+        filter: { patientId, testType },
+        update: {
           $set: {
             patientId,
             testType,
@@ -335,9 +341,11 @@ async function syncPrenatalCollections(patientDoc, rawPayload = null) {
           },
           $unset: { testKey: '', testName: '', dateScreened: '' },
         },
-        { upsert: true }
-      );
-    }
+        upsert: true,
+      },
+    }));
+  if (labOps.length) {
+    await PrenatalLab.bulkWrite(labOps, { ordered: false });
   }
 
   // 4. Delivery & Postpartum -> deliveries & postpartum_visits
@@ -478,16 +486,62 @@ async function syncChildImmunizationRecords(childDoc, rawVaccines = null) {
     : (Array.isArray(childDoc.vaccines) ? childDoc.vaccines : null);
   if (!Array.isArray(vaccinesList)) return;
 
+  // Pre-load vaccines, users, and existing records ONCE in parallel (1 round-trip instead of 50+)
+  const [allVaccines, allUsers, existing] = await Promise.all([
+    Vaccine.find({}).select('_id code name aliases site allowedSites').lean(),
+    User.find({}).select('_id name username role profession').lean(),
+    ImmunizationRecord.find({ childId }).select('_id vaccineId doseNumber').lean(),
+  ]);
+
+  const vacById = new Map();
+  const vacByKey = new Map();
+  for (const v of allVaccines) {
+    vacById.set(String(v._id), v._id);
+    if (v.code) vacByKey.set(String(v.code).toLowerCase(), v._id);
+    if (v.name) vacByKey.set(String(v.name).toLowerCase(), v._id);
+    if (Array.isArray(v.aliases)) {
+      for (const a of v.aliases) if (a) vacByKey.set(String(a).toLowerCase(), v._id);
+    }
+  }
+  const userById = new Map(allUsers.map((u) => [String(u._id), u._id]));
+  const findVacId = (raw, site) => {
+    const clean = String(raw || '').trim();
+    if (clean) {
+      if (vacById.has(clean)) return vacById.get(clean);
+      const low = clean.toLowerCase();
+      if (vacByKey.has(low)) return vacByKey.get(low);
+    }
+    if (site) {
+      const sLow = String(site).trim().toLowerCase();
+      const found = allVaccines.find((v) =>
+        (v.site && v.site.toLowerCase() === sLow) ||
+        (Array.isArray(v.allowedSites) && v.allowedSites.some((s) => String(s).toLowerCase() === sLow))
+      );
+      if (found) return found._id;
+    }
+    return null;
+  };
+  const findUserId = (raw) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return null;
+    if (userById.has(clean)) return userById.get(clean);
+    const base = clean.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+    const u = allUsers.find((x) => (x.name && x.name.toLowerCase() === base) || (x.username && x.username.toLowerCase() === base));
+    return u ? u._id : null;
+  };
+
   const keepKeys = [];
+  const bulkOps = [];
 
   for (const v of vaccinesList) {
     if (!v || (!v.vaccineId && !v.vaccineRef)) continue;
     const obj = typeof v.toObject === 'function' ? v.toObject() : { ...v };
     const subId = obj._id && mongoose.Types.ObjectId.isValid(String(obj._id)) ? obj._id : null;
-    const resolvedVaccineId = await resolveVaccineRef(obj.vaccineRef || obj.vaccineId, obj.site).catch(() => null);
+    const resolvedVaccineId = findVacId(obj.vaccineRef || obj.vaccineId, obj.site)
+      || await resolveVaccineRef(obj.vaccineRef || obj.vaccineId, obj.site).catch(() => null);
     if (!resolvedVaccineId) continue;
 
-    const administeredById = obj.administeredById || obj.administeredBy || (obj.givenBy ? await resolveUserId(obj.givenBy).catch(() => null) : null);
+    const administeredById = obj.administeredById || obj.administeredBy || (obj.givenBy ? findUserId(obj.givenBy) : null);
     const doseNumber = Number(obj.doseNumber ?? obj.dose ?? 1);
     const status = obj.status || 'Given';
     const rawDate = obj.date || '';
@@ -495,45 +549,47 @@ async function syncChildImmunizationRecords(childDoc, rawVaccines = null) {
     const dateGiven = obj.dateGiven || (status === 'Given' ? rawDate : '');
 
     keepKeys.push(`${String(resolvedVaccineId)}::${doseNumber}`);
-    await ImmunizationRecord.updateOne(
-      { childId, vaccineId: resolvedVaccineId, doseNumber },
-      {
-        $set: {
-          childId,
-          patientId: null,
-          vaccineId: resolvedVaccineId,
-          doseNumber,
-          status,
-          scheduledDate,
-          scheduledTime: obj.scheduledTime || '',
-          venue: obj.venue || '',
-          dateGiven,
-          lotNumber: obj.lotNumber || '',
-          site: obj.site || '',
-          administeredById: administeredById || null,
-          remarks: obj.remarks || '',
-          legacySubId: subId,
+    bulkOps.push({
+      updateOne: {
+        filter: { childId, vaccineId: resolvedVaccineId, doseNumber },
+        update: {
+          $set: {
+            childId,
+            patientId: null,
+            vaccineId: resolvedVaccineId,
+            doseNumber,
+            status,
+            scheduledDate,
+            scheduledTime: obj.scheduledTime || '',
+            venue: obj.venue || '',
+            dateGiven,
+            lotNumber: obj.lotNumber || '',
+            site: obj.site || '',
+            administeredById: administeredById || null,
+            remarks: obj.remarks || '',
+            legacySubId: subId,
+          },
+          $unset: {
+            vaccineRef: '',
+            administeredBy: '',
+            dose: '',
+            date: '',
+            givenBy: '',
+          },
         },
-        $unset: {
-          vaccineRef: '',
-          administeredBy: '',
-          dose: '',
-          date: '',
-          givenBy: '',
-        },
+        upsert: true,
       },
-      { upsert: true }
-    );
+    });
   }
 
-  // Remove records no longer present in vaccinesList
-  const existing = await ImmunizationRecord.find({ childId }).select('_id vaccineId doseNumber').lean();
   const toDelete = existing
     .filter((e) => !keepKeys.includes(`${String(e.vaccineId)}::${Number(e.doseNumber)}`))
     .map((e) => e._id);
-  if (toDelete.length) {
-    await ImmunizationRecord.deleteMany({ _id: { $in: toDelete } });
-  }
+
+  await Promise.all([
+    bulkOps.length ? ImmunizationRecord.bulkWrite(bulkOps, { ordered: false }) : Promise.resolve(),
+    toDelete.length ? ImmunizationRecord.deleteMany({ _id: { $in: toDelete } }) : Promise.resolve(),
+  ]);
 }
 
 async function hydratePrenatalRecords(records) {

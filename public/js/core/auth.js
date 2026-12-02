@@ -18,6 +18,7 @@ const Auth = {
   SESSION_TIMEOUT: 20 * 60 * 1000, // 20 minutes idle auto-logout
 
   _apiFlagsApplied: false,
+  _apiFlagsPromise: null,
   _googleButtonRendered: false,
   _recaptchaWidgetId: null,
   _idleTimerInitialized: false,
@@ -27,10 +28,12 @@ const Auth = {
    * Fetch public settings, then show/hide login-page
    * UI elements depending on which APIs the admin has enabled.
    */
-  async applyApiFlags(force = false) {
-    if (this._apiFlagsApplied && !force) return;
+  applyApiFlags(force = false) {
+    if (this._apiFlagsPromise && !force) return this._apiFlagsPromise;
+    if (this._apiFlagsApplied && !force) return Promise.resolve();
     this._apiFlagsApplied = true;
 
+    this._apiFlagsPromise = (async () => {
     try {
       // Always fetch fresh public flags directly from API to prevent stale localStorage cache
       let s = null;
@@ -112,7 +115,11 @@ const Auth = {
 
     } catch (e) {
       console.warn('[applyApiFlags] Could not load API flags:', e);
+    } finally {
+      this._apiFlagsPromise = null;
     }
+    })();
+    return this._apiFlagsPromise;
   },
 
   toggleLoginFacilityMap(e) {
@@ -123,7 +130,8 @@ const Auth = {
   },
 
   /**
-   * Render the Google Sign-In button on the login page with retry timeout protection.
+   * Render the official Google Identity Services (GIS) Sign-In button.
+   * Uses ID Token verification (works on both localhost and Vercel without redirect_uri_mismatch).
    */
   _renderGoogleLoginButton(clientId) {
     if (this._googleButtonRendered) return;
@@ -134,24 +142,75 @@ const Auth = {
     const oldCombined = document.getElementById('btn-google-oauth-combined');
     if (oldCombined) oldCombined.remove();
 
-    container.innerHTML = '';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btn-google-signin';
-    btn.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; gap:10px; background:#ffffff; color:#3c4043; border:1px solid #dadce0; border-radius:4px; padding:10px 20px; font-family:Roboto,Inter,sans-serif; font-size:14px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.08); transition:background 0.15s;';
-    btn.innerHTML = `
-      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-      </svg>
-      <span>Sign in with Google</span>
-    `;
-    btn.onmouseenter = () => { btn.style.background = '#f8f9fa'; };
-    btn.onmouseleave = () => { btn.style.background = '#ffffff'; };
-    btn.onclick = () => Auth.startGoogleOAuthWithServices(clientId);
-    container.appendChild(btn);
+    // Ensure Google Identity Services script is loaded
+    if (!window.google?.accounts?.id && !document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.defer = true;
+      document.head.appendChild(s);
+    }
+
+    const renderFallbackBtn = () => {
+      container.innerHTML = '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-google-signin';
+      btn.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; gap:10px; background:#ffffff; color:#3c4043; border:1px solid #dadce0; border-radius:4px; padding:10px 20px; font-family:Roboto,Inter,sans-serif; font-size:14px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.08); transition:background 0.15s;';
+      btn.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span>Sign in with Google</span>
+      `;
+      btn.onmouseenter = () => { btn.style.background = '#f8f9fa'; };
+      btn.onmouseleave = () => { btn.style.background = '#ffffff'; };
+      btn.onclick = () => Auth.startGoogleOAuthWithServices(clientId);
+      container.appendChild(btn);
+    };
+
+    let attempts = 0;
+    const maxAttempts = 50; // 50 * 150ms = 7.5s
+    const tryRenderGis = () => {
+      attempts++;
+      if (window.google?.accounts?.id) {
+        try {
+          container.innerHTML = '';
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response) => {
+              if (typeof window.handleGoogleLogin === 'function') {
+                window.handleGoogleLogin(response);
+              }
+            },
+            auto_select: false,
+            cancel_on_tap_outside: true,
+          });
+          window.google.accounts.id.renderButton(container, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            text: 'signin_with',
+            shape: 'rectangular',
+            width: Math.min(320, Math.max(240, (container.offsetWidth || 300))),
+          });
+          return;
+        } catch (err) {
+          console.warn('[Google Sign-In] GIS render error, using fallback:', err);
+          renderFallbackBtn();
+          return;
+        }
+      }
+      if (attempts < maxAttempts) {
+        setTimeout(tryRenderGis, 150);
+      } else {
+        renderFallbackBtn();
+      }
+    };
+    tryRenderGis();
   },
 
   /**
@@ -250,6 +309,23 @@ const Auth = {
     const hash = window.location.hash || '';
     const searchParams = new URLSearchParams(search);
     const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+
+    const oauthError = searchParams.get('error') || hashParams.get('error');
+    if (oauthError) {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+      const errDesc = searchParams.get('error_description') || oauthError;
+      const errEl = document.getElementById('login-error');
+      if (errEl) {
+        errEl.textContent = 'Google Sign-In failed: ' + errDesc;
+        errEl.style.display = 'flex';
+      }
+      if (window.UI && window.UI.toast) {
+        UI.toast('Google Sign-In failed: ' + errDesc, 'error');
+      }
+      return;
+    }
 
     const code = searchParams.get('code');
     const accessToken = hashParams.get('access_token');
@@ -657,6 +733,11 @@ const Auth = {
 
     errEl.style.display = 'none';
 
+    // Wait for /api/settings flags if still loading on initial page load
+    if (this._apiFlagsPromise) {
+      try { await this._apiFlagsPromise; } catch (_) {}
+    }
+
     // Verify reCAPTCHA token if enabled
     let recaptchaToken = '';
     if (window.BHIS_API_FLAGS?.reCaptchaEnabled) {
@@ -670,10 +751,11 @@ const Auth = {
       if (!recaptchaToken) {
         const rcWrapper = document.getElementById('recaptcha-wrapper');
         if (rcWrapper) {
+          rcWrapper.style.display = 'flex';
           rcWrapper.classList.add('error');
           rcWrapper.classList.remove('verified');
         }
-        errEl.textContent = 'Please complete the security challenge above before signing in.';
+        errEl.textContent = 'Please check the "I\'m not a robot" security box above before signing in.';
         errEl.style.display = 'flex';
         return;
       }
