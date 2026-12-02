@@ -57,7 +57,7 @@ const API = {
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
 
       const opts = { method, headers, signal: controller.signal };
       if (body) opts.body = JSON.stringify(body);

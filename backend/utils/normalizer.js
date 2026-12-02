@@ -683,11 +683,72 @@ async function normalizeChildVaccines(vaccines, options = {}) {
   const { childDob = null, authUser = null, enforceStrict = false } = options;
   await ensureDefaultVaccines().catch(() => {});
 
+  // Pre-load master vaccines & users ONCE in parallel (prevents 60+ sequential DB round-trips & Vercel timeouts)
+  const [allVaccines, allUsers] = await Promise.all([
+    Vaccine.find({}).lean(),
+    User.find({}).select('_id name username role profession status').lean(),
+  ]);
+
+  const vacById = new Map();
+  const vacByKey = new Map();
+  for (const v of allVaccines) {
+    vacById.set(String(v._id), v);
+    if (v.code) vacByKey.set(String(v.code).toLowerCase(), v);
+    if (v.name) vacByKey.set(String(v.name).toLowerCase(), v);
+    if (Array.isArray(v.aliases)) {
+      for (const a of v.aliases) {
+        if (a) vacByKey.set(String(a).toLowerCase(), v);
+      }
+    }
+  }
+
+  const findVacFast = (vaccineIdOrName, fallbackSite = '') => {
+    const clean = String(vaccineIdOrName || '').trim();
+    if (clean) {
+      if (vacById.has(clean)) return vacById.get(clean);
+      const low = clean.toLowerCase();
+      if (vacByKey.has(low)) return vacByKey.get(low);
+      if (/^td\d|^tt\d|tetanus/i.test(clean) && vacByKey.has('td')) return vacByKey.get('td');
+    }
+    if (fallbackSite) {
+      const sLow = String(fallbackSite).trim().toLowerCase();
+      const bySite = allVaccines.find((v) =>
+        (v.site && v.site.toLowerCase() === sLow) ||
+        (Array.isArray(v.allowedSites) && v.allowedSites.some((s) => String(s).toLowerCase() === sLow))
+      );
+      if (bySite) return bySite;
+    }
+    return null;
+  };
+
+  const userById = new Map(allUsers.map((u) => [String(u._id), u]));
+  const findUserFast = (givenBy) => {
+    const clean = String(givenBy || '').trim();
+    if (!clean) return null;
+    if (userById.has(clean)) return userById.get(clean);
+    const baseName = clean.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+    let u = allUsers.find((x) => (x.name && x.name.toLowerCase() === baseName) || (x.username && x.username.toLowerCase() === baseName));
+    if (u) return u;
+    if (/midwife/i.test(baseName)) {
+      u = allUsers.find((x) => x.role === 'Midwife' || x.profession === 'Midwife');
+      if (u) return u;
+    }
+    if (/bhw|health\s*worker/i.test(baseName)) {
+      u = allUsers.find((x) => x.role === 'BHW' || x.profession === 'BHW');
+      if (u) return u;
+    }
+    if (/admin/i.test(baseName)) {
+      u = allUsers.find((x) => x.role === 'Admin' && ['Midwife', 'BHW'].includes(x.profession));
+      if (u) return u;
+    }
+    return null;
+  };
+
   const result = [];
   for (const v of vaccines) {
     const entry = v && typeof v.toObject === 'function' ? v.toObject() : { ...v };
-    const resolvedVacId = await resolveVaccineRef(entry.vaccineRef || entry.vaccineId, entry.site).catch(() => null);
-    if (!resolvedVacId) {
+    const vaccineDoc = findVacFast(entry.vaccineRef || entry.vaccineId, entry.site);
+    if (!vaccineDoc) {
       if (enforceStrict) {
         const err = new Error(`Invalid vaccineId "${entry.vaccineId || ''}": vaccine does not exist in the master vaccines collection.`);
         err.status = 400;
@@ -695,15 +756,7 @@ async function normalizeChildVaccines(vaccines, options = {}) {
       }
       continue;
     }
-    const vaccineDoc = await Vaccine.findById(resolvedVacId).lean().catch(() => null);
-    if (!vaccineDoc) {
-      if (enforceStrict) {
-        const err = new Error(`Vaccine reference "${resolvedVacId}" could not be found in master vaccines collection.`);
-        err.status = 400;
-        throw err;
-      }
-      continue;
-    }
+    const resolvedVacId = vaccineDoc._id;
 
     const rawStatus = entry.status || 'Given';
     const rawDate = entry.date || (rawStatus === 'Scheduled' ? entry.scheduledDate : entry.dateGiven) || '';
@@ -717,17 +770,25 @@ async function normalizeChildVaccines(vaccines, options = {}) {
         vaccineDoc,
         status: rawStatus,
       });
-      const clinician = await resolveAndValidateClinician({
-        administeredById: entry.administeredById || entry.administeredBy,
-        givenBy: entry.givenBy,
-        authUser,
-      });
-      entry.administeredById = clinician.administeredById;
-      entry.administeredBy = clinician.administeredById;
-      if (!entry.givenBy) entry.givenBy = clinician.clinicianName;
+      const candidateUser = findUserFast(entry.administeredById || entry.administeredBy || entry.givenBy)
+        || (authUser && authUser._id ? userById.get(String(authUser._id)) : null);
+      if (candidateUser && (candidateUser.role === 'Midwife' || candidateUser.role === 'BHW' || (candidateUser.role === 'Admin' && ['Midwife', 'BHW'].includes(candidateUser.profession)))) {
+        entry.administeredById = candidateUser._id;
+        entry.administeredBy = candidateUser._id;
+        if (!entry.givenBy) entry.givenBy = `${candidateUser.name} (${candidateUser.role})`;
+      } else {
+        const clinician = await resolveAndValidateClinician({
+          administeredById: entry.administeredById || entry.administeredBy,
+          givenBy: entry.givenBy,
+          authUser,
+        });
+        entry.administeredById = clinician.administeredById;
+        entry.administeredBy = clinician.administeredById;
+        if (!entry.givenBy) entry.givenBy = clinician.clinicianName;
+      }
     } else {
-      const resolvedAdminId = await resolveUserId(entry.administeredById || entry.administeredBy || entry.givenBy).catch(() => null);
-      entry.administeredById = resolvedAdminId || (authUser && authUser._id ? authUser._id : null);
+      const resolvedUser = findUserFast(entry.administeredById || entry.administeredBy || entry.givenBy);
+      entry.administeredById = resolvedUser ? resolvedUser._id : (authUser && authUser._id ? authUser._id : null);
       entry.administeredBy = entry.administeredById;
     }
 
