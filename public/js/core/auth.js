@@ -130,8 +130,7 @@ const Auth = {
   },
 
   /**
-   * Render the official Google Identity Services (GIS) Sign-In button.
-   * Uses ID Token verification (works on both localhost and Vercel without redirect_uri_mismatch).
+   * Render the Google Sign-In button on the login page (combined OAuth2 login + Calendar/Tasks/Drive scopes).
    */
   _renderGoogleLoginButton(clientId) {
     if (this._googleButtonRendered) return;
@@ -142,75 +141,24 @@ const Auth = {
     const oldCombined = document.getElementById('btn-google-oauth-combined');
     if (oldCombined) oldCombined.remove();
 
-    // Ensure Google Identity Services script is loaded
-    if (!window.google?.accounts?.id && !document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client';
-      s.async = true;
-      s.defer = true;
-      document.head.appendChild(s);
-    }
-
-    const renderFallbackBtn = () => {
-      container.innerHTML = '';
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'btn-google-signin';
-      btn.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; gap:10px; background:#ffffff; color:#3c4043; border:1px solid #dadce0; border-radius:4px; padding:10px 20px; font-family:Roboto,Inter,sans-serif; font-size:14px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.08); transition:background 0.15s;';
-      btn.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-        </svg>
-        <span>Sign in with Google</span>
-      `;
-      btn.onmouseenter = () => { btn.style.background = '#f8f9fa'; };
-      btn.onmouseleave = () => { btn.style.background = '#ffffff'; };
-      btn.onclick = () => Auth.startGoogleOAuthWithServices(clientId);
-      container.appendChild(btn);
-    };
-
-    let attempts = 0;
-    const maxAttempts = 50; // 50 * 150ms = 7.5s
-    const tryRenderGis = () => {
-      attempts++;
-      if (window.google?.accounts?.id) {
-        try {
-          container.innerHTML = '';
-          window.google.accounts.id.initialize({
-            client_id: clientId,
-            callback: (response) => {
-              if (typeof window.handleGoogleLogin === 'function') {
-                window.handleGoogleLogin(response);
-              }
-            },
-            auto_select: false,
-            cancel_on_tap_outside: true,
-          });
-          window.google.accounts.id.renderButton(container, {
-            type: 'standard',
-            theme: 'outline',
-            size: 'large',
-            text: 'signin_with',
-            shape: 'rectangular',
-            width: Math.min(320, Math.max(240, (container.offsetWidth || 300))),
-          });
-          return;
-        } catch (err) {
-          console.warn('[Google Sign-In] GIS render error, using fallback:', err);
-          renderFallbackBtn();
-          return;
-        }
-      }
-      if (attempts < maxAttempts) {
-        setTimeout(tryRenderGis, 150);
-      } else {
-        renderFallbackBtn();
-      }
-    };
-    tryRenderGis();
+    container.innerHTML = '';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btn-google-signin';
+    btn.style.cssText = 'display:inline-flex; align-items:center; justify-content:center; gap:10px; background:#ffffff; color:#3c4043; border:1px solid #dadce0; border-radius:4px; padding:10px 20px; font-family:Roboto,Inter,sans-serif; font-size:14px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.08); transition:background 0.15s;';
+    btn.innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+      </svg>
+      <span>Sign in with Google</span>
+    `;
+    btn.onmouseenter = () => { btn.style.background = '#f8f9fa'; };
+    btn.onmouseleave = () => { btn.style.background = '#ffffff'; };
+    btn.onclick = () => Auth.startGoogleOAuthWithServices(clientId);
+    container.appendChild(btn);
   },
 
   /**
@@ -343,12 +291,24 @@ const Auth = {
 
     if (savedState && state !== savedState) return;
 
+    const loginBtn = document.getElementById('login-btn');
+    const errEl = document.getElementById('login-error');
+    if (errEl) errEl.style.display = 'none';
+    if (loginBtn && !Auth.getSession()) {
+      loginBtn.disabled = true;
+      loginBtn.innerHTML = '<span class="spinner"></span> Completing Google Sign-In...';
+    }
+
     try {
       // 1. If not logged in yet, sign into BHIS using the Google code (or accessToken)
       if (!Auth.getSession()) {
         const payload = code ? { code, redirectUri } : { accessToken };
         const data = await API.post('/auth/google-login', payload);
         if (data.requiresFirstLoginVerification) {
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
+          }
           Auth.showFirstLoginModal(data);
           return;
         }
@@ -359,23 +319,34 @@ const Auth = {
             Auth.showForceChangeModal();
             return;
           }
-          await Promise.all([
+          // Navigate immediately to dashboard, refresh settings & vaccines in background
+          const redirectUrl = sessionStorage.getItem('bhis_redirect_after_login');
+          if (redirectUrl) {
+            sessionStorage.removeItem('bhis_redirect_after_login');
+            Router.navigate(redirectUrl.replace(/^\/+/, ''));
+          } else {
+            Router.navigate(Auth.defaultRoute(data.user.role));
+          }
+          Promise.all([
             Pages.getSettings ? Pages.getSettings().catch(() => {}) : Promise.resolve(),
             Router.reloadVaccines().catch(() => {}),
-          ]);
-          Router.navigate(Auth.defaultRoute(data.user.role));
+          ]).catch(() => {});
         }
       } else if (code) {
         await API.post('/auth/google-exchange', { code, redirectUri });
         if (window.UI && window.UI.toast) {
           UI.toast('Google Calendar & Drive connected with automatic token refresh!', 'success');
         }
+        const curSess = Auth.getSession();
+        if (curSess && (window.location.pathname.includes('login') || document.getElementById('login-page')?.style.display !== 'none')) {
+          Router.navigate(Auth.defaultRoute(curSess.role));
+        }
         return;
       }
 
       if (code) {
         if (window.UI && window.UI.toast) {
-          UI.toast('Google Calendar & Drive connected with automatic token refresh!', 'success');
+          UI.toast('Signed in & Google Calendar/Drive connected!', 'success');
         }
         return;
       }
@@ -403,8 +374,17 @@ const Auth = {
         }
       }
     } catch (err) {
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = '<span>Sign In to System</span> <i class="ph-bold ph-arrow-right"></i>';
+      }
+      const msg = 'Google authorization failed: ' + (err.message || 'Unknown error');
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.style.display = 'flex';
+      }
       if (window.UI && window.UI.toast) {
-        UI.toast('Google authorization failed: ' + err.message, 'error');
+        UI.toast(msg, 'error');
       }
     }
   },

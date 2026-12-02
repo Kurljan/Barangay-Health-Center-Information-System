@@ -55,12 +55,13 @@ async function getActiveConfig() {
   // If explicitly disabled in DB, enabled = false. Default is true if undefined.
   const googleEnabled = s.googleAuthEnabled !== undefined ? Boolean(s.googleAuthEnabled) : true;
   const dbGoogleClientId = (s.googleClientId || '').trim();
-  const dbGoogleClientSecret = (s.googleClientSecret || '').trim();
+  const rawDbGoogleSecret = (s.googleClientSecret || '').trim();
+  const dbGoogleClientSecret = rawDbGoogleSecret.length >= 16 ? rawDbGoogleSecret : '';
   const envGoogleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
-  const envGoogleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const envGoogleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_CALENDAR_CLIENT_SECRET || '').trim();
 
   const googleClientId = dbGoogleClientId || envGoogleClientId;
-  const googleClientSecret = dbGoogleClientSecret || envGoogleClientSecret;
+  const googleClientSecret = dbGoogleClientSecret || envGoogleClientSecret || (s.googleCalendarClientSecret || '').trim();
   const isGoogleOverridden = !!dbGoogleClientId;
 
   // --- Email / SMTP Config ---
