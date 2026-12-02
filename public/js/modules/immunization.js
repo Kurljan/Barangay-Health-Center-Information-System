@@ -3052,11 +3052,16 @@ Object.assign(window.Pages, {
 
       const activeDose = currentSchedule || (doseOptions.find(o => (o.vaccineId === vId || o.code === vId) && Number(o.dose) === Number(dNum)) || doseOptions[0]);
 
-      let initDate = todayStr();
-      if (currentSchedule && currentSchedule.dateScheduled) {
-        initDate = currentSchedule.dateScheduled.split('T')[0];
-      } else if (activeDose && activeDose.dueDate) {
-        initDate = activeDose.dueDate > todayStr() ? activeDose.dueDate : todayStr();
+      const todayIso = todayStr();
+      let initDate = todayIso;
+      const schedIso = (currentSchedule && currentSchedule.dateScheduled)
+        ? toDateInputValue(currentSchedule.dateScheduled)
+        : (activeDose && activeDose.dateScheduled ? toDateInputValue(activeDose.dateScheduled) : '');
+      const dueIso = (activeDose && activeDose.dueDate) ? toDateInputValue(activeDose.dueDate) : '';
+      if (schedIso && schedIso >= todayIso) {
+        initDate = schedIso;
+      } else if (dueIso && dueIso >= todayIso) {
+        initDate = dueIso;
       }
 
       const initTime = currentSchedule?.scheduledTime || 'Morning (8:00 AM – 11:30 AM)';
@@ -3152,7 +3157,7 @@ Object.assign(window.Pages, {
                 <input type="date" class="form-control" id="sch-date" value="${initDate}" required min="${todayStr()}">
                 <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
                   <button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 6px;" onclick="document.getElementById('sch-date').value='${todayStr()}';">Today</button>
-                  ${activeDose?.dueDate ? `<button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 6px;" onclick="document.getElementById('sch-date').value='${activeDose.dueDate}';">Due Date (${fmtDate(activeDose.dueDate)})</button>` : ''}
+                  ${activeDose?.dueDate ? `<button type="button" id="sch-due-btn" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 6px;" onclick="const d=this.dataset.due; document.getElementById('sch-date').value=(d && d >= todayStr()) ? d : todayStr();" data-due="${toDateInputValue(activeDose.dueDate)}">Due Date (${fmtDate(activeDose.dueDate)})</button>` : ''}
                   <button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 6px;" onclick="Pages.setScheduleToNextWed();">Next Wed (Immunization Day)</button>
                   <button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 6px;" onclick="Pages.addScheduleDays(7);">+7 Days</button>
                   <button type="button" class="btn btn-outline btn-sm" style="font-size:0.7rem;padding:2px 6px;" onclick="Pages.addScheduleDays(14);">+14 Days</button>
@@ -3335,15 +3340,23 @@ Object.assign(window.Pages, {
     const rows = Imm.scheduleRows(c);
     const dObj = rows.find(r => (r.vaccineId === vId || r.code === vId) && Number(r.dose) === Number(dose));
     if (dObj) {
+      const todayIso = todayStr();
       const dateInp = document.getElementById('sch-date');
+      const schedIso = dObj.dateScheduled ? toDateInputValue(dObj.dateScheduled) : '';
+      const dueIso = dObj.dueDate ? toDateInputValue(dObj.dueDate) : '';
       if (dateInp) {
-        if (dObj.dateScheduled) {
-          dateInp.value = dObj.dateScheduled.split('T')[0];
-        } else if (dObj.dueDate && dObj.dueDate > todayStr()) {
-          dateInp.value = dObj.dueDate;
+        if (schedIso && schedIso >= todayIso) {
+          dateInp.value = schedIso;
+        } else if (dueIso && dueIso >= todayIso) {
+          dateInp.value = dueIso;
         } else {
-          dateInp.value = todayStr();
+          dateInp.value = todayIso;
         }
+      }
+      const dueBtn = document.getElementById('sch-due-btn');
+      if (dueBtn && dueIso) {
+        dueBtn.dataset.due = dueIso;
+        dueBtn.textContent = `Due Date (${fmtDate(dueIso)})`;
       }
       if (dObj.scheduledTime) {
         const timeSel = document.getElementById('sch-time');
@@ -3366,16 +3379,17 @@ Object.assign(window.Pages, {
     const now = new Date();
     let daysUntilWed = (3 - now.getDay() + 7) % 7;
     if (daysUntilWed === 0) daysUntilWed = 7;
-    const target = new Date(now.getTime() + daysUntilWed * 86400000);
-    dInp.value = target.toISOString().split('T')[0];
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilWed);
+    dInp.value = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
   },
 
   addScheduleDays(numDays) {
     const dInp = document.getElementById('sch-date');
     if (!dInp) return;
-    const current = dInp.value ? new Date(dInp.value) : new Date();
-    const target = new Date(current.getTime() + numDays * 86400000);
-    dInp.value = target.toISOString().split('T')[0];
+    const parts = dInp.value ? dInp.value.split('-').map(Number) : null;
+    const base = (parts && parts.length === 3) ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date();
+    const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + numDays);
+    dInp.value = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
   },
 
   appendScheduleRemark(text) {

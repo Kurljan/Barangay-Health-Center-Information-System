@@ -164,8 +164,9 @@ Object.assign(window.Pages, {
 
     if (p.highRisk) recWeeks = Math.min(recWeeks, cfg.highRiskIntervalWeeks || 1);
 
-    const base = lastVisit ? new Date(lastVisit.date) : (hasLmp ? new Date(p.lmp) : new Date());
-    const recDate = new Date(base.getTime() + recWeeks * 7 * 86400000).toISOString().split('T')[0];
+    const base = lastVisit ? new Date(lastVisit.date + 'T00:00:00') : (hasLmp ? new Date(p.lmp + 'T00:00:00') : new Date());
+    const recDt = new Date((isNaN(base.getTime()) ? Date.now() : base.getTime()) + recWeeks * 7 * 86400000);
+    const recDate = `${recDt.getFullYear()}-${String(recDt.getMonth() + 1).padStart(2, '0')}-${String(recDt.getDate()).padStart(2, '0')}`;
 
     infoBox.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
@@ -181,9 +182,20 @@ Object.assign(window.Pages, {
     if (lblSelect) lblSelect.value = p.targetVisitLabel || recLabel;
 
     const dateInput = document.getElementById('spv-date');
-    if (dateInput && !p.nextVisitDate) {
-      dateInput.value = recDate;
+    if (dateInput) {
+      const todayIso = todayStr();
+      const existingNext = p.nextVisitDate ? toDateInputValue(p.nextVisitDate) : '';
+      let targetDate = todayIso;
+      if (existingNext && existingNext >= todayIso) {
+        targetDate = existingNext;
+      } else if (recDate && recDate >= todayIso) {
+        targetDate = recDate;
+      }
+      dateInput.value = targetDate;
     }
+
+    const notesEl = document.getElementById('spv-notes');
+    if (notesEl) notesEl.value = p.scheduledVisitNotes || '';
     if (window.Concurrency) Concurrency.acquire('prenatal', p.id || p._id, p.writeTS || p.updatedAt || null);
   },
 
@@ -191,7 +203,7 @@ Object.assign(window.Pages, {
     const dateInput = document.getElementById('spv-date');
     if (!dateInput) return;
     const target = new Date(Date.now() + days * 86400000);
-    dateInput.value = target.toISOString().split('T')[0];
+    dateInput.value = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
   },
 
   async addToGoogleCalendarPrenatal(patientId, existingSyncResult = null) {
@@ -280,7 +292,8 @@ Object.assign(window.Pages, {
     }
 
     const selectedPatient = patientId ? patients.find(p => p.id === patientId) : patients[0];
-    const defaultDate = selectedPatient && selectedPatient.nextVisitDate ? selectedPatient.nextVisitDate : todayStr();
+    const parsedNext = selectedPatient && selectedPatient.nextVisitDate ? toDateInputValue(selectedPatient.nextVisitDate) : '';
+    const defaultDate = (parsedNext && parsedNext >= todayStr()) ? parsedNext : todayStr();
 
     UI.showModal(`
       <div class="maternal-modal-header">
